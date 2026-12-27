@@ -1,0 +1,1898 @@
+# wiki bucket dropsline
+page	page_sub	item	quantity	rarity	drop_type	name_notes
+Chicken	Chicken	Bones	1	Always	combat	
+Chicken	Chicken	Raw chicken	1	Always	combat	
+Chicken	Chicken	Feather	5	64/128	combat	
+Chicken	Chicken	Feather	15	32/128	combat	
+Chicken	Chicken	Key (medium)	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Chicken	Chicken	Clue scroll (beginner)	1	1/300	combat	
+Cow	Cow	Cowhide	1	Always	combat	
+Cow	Cow	Raw beef	1	Always	combat	
+Cow	Cow	Bones	1	Always	combat	
+Cow	Cow	Clue scroll (beginner)	1	1/128	combat	
+Goblin	Goblin#Drop table 1	Bones	1	Always	combat	
+Goblin	Goblin#Drop table 1	Bronze sq shield	1	3/128	combat	
+Goblin	Goblin#Drop table 1	Bronze spear	1	4/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 1	Water rune	6	6/128	combat	
+Goblin	Goblin#Drop table 1	Body rune	7	5/128	combat	
+Goblin	Goblin#Drop table 1	Earth rune	4	3/128	combat	
+Goblin	Goblin#Drop table 1	Bronze bolts	8	3/128	combat	
+Goblin	Goblin#Drop table 1	Coins	15	28/128	combat	
+Goblin	Goblin#Drop table 1	Coins	20	2/128	combat	
+Goblin	Goblin#Drop table 1	Coins	1	1/128	combat	
+Goblin	Goblin#Drop table 1	Hammer	1	15/128	combat	
+Goblin	Goblin#Drop table 1	Goblin mail	1	5/128	combat	
+Goblin	Goblin#Drop table 1	Chef's hat	1	3/128	combat	
+Goblin	Goblin#Drop table 1	Energy potion(3)	1	3/128	combat	
+Goblin	Goblin#Drop table 1	Energy potion(4)	1	3/128	combat	
+Goblin	Goblin#Drop table 1	Goblin book	1	2/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 1	Beer	1	2/128	combat	
+Goblin	Goblin#Drop table 1	Brass necklace	1	1/128	combat	
+Goblin	Goblin#Drop table 1	Air talisman	1	1/128	combat	
+Goblin	Goblin#Drop table 1	Goblin skull	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 1	Ensouled goblin head	1	1/35	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 1	Clue scroll (beginner)	1	1/64	combat	
+Goblin	Goblin#Drop table 1	Clue scroll (easy)	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 1	Goblin champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Bones	1	Always	combat	
+Goblin	Goblin#Drop table 2	Bronze axe	1	3/128	combat	
+Goblin	Goblin#Drop table 2	Bronze scimitar	1	1/128	combat	
+Goblin	Goblin#Drop table 2	Bronze spear	1	9/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Bronze arrow	7	3/128	combat	
+Goblin	Goblin#Drop table 2	Mind rune	2	3/128	combat	
+Goblin	Goblin#Drop table 2	Earth rune	4	3/128	combat	
+Goblin	Goblin#Drop table 2	Body rune	2	3/128	combat	
+Goblin	Goblin#Drop table 2	Bronze javelin	5	2/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Chaos rune	1	1/128	combat	
+Goblin	Goblin#Drop table 2	Nature rune	1	1/128	combat	
+Goblin	Goblin#Drop table 2	Grimy guam leaf	1	1/256	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy marrentill	1	1/341.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy tarromin	1	1/455.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy harralander	1	1/585.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy ranarr weed	1	1/744.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy irit leaf	1	1/1,024	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy avantoe	1	1/1,365.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy kwuarm	1	1/1,638.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy cadantine	1	1/2,048	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy lantadyme	1	1/2,730.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grimy dwarf weed	1	1/2,730.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Coins	8	34/128	combat	
+Goblin	Goblin#Drop table 2	Coins	5	8/128	combat	
+Goblin	Goblin#Drop table 2	Coins	16	7/128	combat	
+Goblin	Goblin#Drop table 2	Coins	24	3/128	combat	
+Goblin	Goblin#Drop table 2	Coins	10	2/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Goblin	Goblin#Drop table 2	Energy potion(2)	1	13/128	combat	
+Goblin	Goblin#Drop table 2	Goblin mail	1	10/128	combat	
+Goblin	Goblin#Drop table 2	Hammer	1	9/128	combat	
+Goblin	Goblin#Drop table 2	Goblin book	1	2/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Grapes	1	1/128	combat	
+Goblin	Goblin#Drop table 2	Red cape	1	1/128	combat	
+Goblin	Goblin#Drop table 2	Tin ore	1	1/128	combat	
+Goblin	Goblin#Drop table 2	Goblin skull	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Ensouled goblin head	1	1/30	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Clue scroll (beginner)	1	1/80	combat	
+Goblin	Goblin#Drop table 2	Clue scroll (easy)	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Goblin	Goblin#Drop table 2	Goblin champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Bones	1	Always	combat	
+Man	Man	Bronze med helm	1	2/128	combat	
+Man	Man	Iron dagger	1	1/128	combat	
+Man	Man	Bronze bolts	2–12	22/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Bronze arrow	7	3/128	combat	
+Man	Man	Earth rune	4	2/128	combat	
+Man	Man	Fire rune	6	2/128	combat	
+Man	Man	Mind rune	9	2/128	combat	
+Man	Man	Chaos rune	2	1/128	combat	
+Man	Man	Grimy guam leaf	1	1/22.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy marrentill	1	1/29.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy tarromin	1	1/39.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy harralander	1	1/50.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy ranarr weed	1	1/64.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy irit leaf	1	1/89	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy avantoe	1	1/118.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy kwuarm	1	1/142.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy cadantine	1	1/178.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy lantadyme	1	1/237.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Grimy dwarf weed	1	1/237.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Coins	3	38/128	combat	
+Man	Man	Coins	10	23/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Man	Man	Coins	15	4/128	combat	
+Man	Man	Coins	25	1/128	combat	
+Man	Man	Energy potion(3)	1	9/128	combat	
+Man	Man	Fishing bait	1	5/128	combat	
+Man	Man	Copper ore	1	2/128	combat	
+Man	Man	Earth talisman	1	2/128	combat	
+Man	Man	Cabbage	1	1/128	combat	
+Man	Man	Key (medium)	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Looting bag	1	1/15	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Clue scroll (beginner)	1	1/90	combat	
+Man	Man	Clue scroll (easy)	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Man	Man	Coins	3	Always	thieving	
+Man	Man	Rocky	1	1/257,211	thieving	
+Woman	Woman	Bones	1	Always	combat	
+Woman	Woman	Bronze med helm	1	2/128	combat	
+Woman	Woman	Iron dagger	1	1/128	combat	
+Woman	Woman	Bronze bolts	2–12	22/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Bronze arrow	7	3/128	combat	
+Woman	Woman	Earth rune	4	2/128	combat	
+Woman	Woman	Fire rune	6	2/128	combat	
+Woman	Woman	Mind rune	9	2/128	combat	
+Woman	Woman	Chaos rune	2	1/128	combat	
+Woman	Woman	Grimy guam leaf	1	1/22.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy marrentill	1	1/29.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy tarromin	1	1/39.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy harralander	1	1/50.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy ranarr weed	1	1/64.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy irit leaf	1	1/89	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy avantoe	1	1/118.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy kwuarm	1	1/142.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy cadantine	1	1/178.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy lantadyme	1	1/237.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Grimy dwarf weed	1	1/237.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Coins	3	38/128	combat	
+Woman	Woman	Coins	10	23/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Woman	Woman	Coins	15	4/128	combat	
+Woman	Woman	Coins	25	1/128	combat	
+Woman	Woman	Energy potion(3)	1	9/128	combat	
+Woman	Woman	Fishing bait	1	5/128	combat	
+Woman	Woman	Copper ore	1	2/128	combat	
+Woman	Woman	Earth talisman	1	2/128	combat	
+Woman	Woman	Cabbage	1	1/128	combat	
+Woman	Woman	Clue scroll (beginner)	1	1/90	combat	
+Woman	Woman	Clue scroll (easy)	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Woman	Woman	Coins	3	Always	thieving	
+Woman	Woman	Rocky	1	1/257,211	thieving	
+Al Kharid warrior	Al Kharid warrior	Bones	1	Always	combat	
+Al Kharid warrior	Al Kharid warrior	Bronze med helm	1	2/128	combat	
+Al Kharid warrior	Al Kharid warrior	Iron dagger	1	1/128	combat	
+Al Kharid warrior	Al Kharid warrior	Bronze bolts	2–12	22/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Bronze arrow	7	3/128	combat	
+Al Kharid warrior	Al Kharid warrior	Earth rune	4	2/128	combat	
+Al Kharid warrior	Al Kharid warrior	Fire rune	6	2/128	combat	
+Al Kharid warrior	Al Kharid warrior	Mind rune	9	2/128	combat	
+Al Kharid warrior	Al Kharid warrior	Chaos rune	2	1/128	combat	
+Al Kharid warrior	Al Kharid warrior	Grimy guam leaf	1	1/22.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy marrentill	1	1/29.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy tarromin	1	1/39.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy harralander	1	1/50.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy ranarr weed	1	1/64.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy irit leaf	1	1/89	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy avantoe	1	1/118.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy kwuarm	1	1/142.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy cadantine	1	1/178.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy lantadyme	1	1/237.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Grimy dwarf weed	1	1/237.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Coins	3	38/128	combat	
+Al Kharid warrior	Al Kharid warrior	Coins	10	23/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Al Kharid warrior	Al Kharid warrior	Coins	15	4/128	combat	
+Al Kharid warrior	Al Kharid warrior	Coins	25	1/128	combat	
+Al Kharid warrior	Al Kharid warrior	Energy potion(3)	1	9/128	combat	
+Al Kharid warrior	Al Kharid warrior	Fishing bait	1	5/128	combat	
+Al Kharid warrior	Al Kharid warrior	Copper ore	1	2/128	combat	
+Al Kharid warrior	Al Kharid warrior	Earth talisman	1	2/128	combat	
+Al Kharid warrior	Al Kharid warrior	Cabbage	1	1/128	combat	
+Al Kharid warrior	Al Kharid warrior	Clue scroll (beginner)	1	1/90	combat	
+Al Kharid warrior	Al Kharid warrior	Clue scroll (easy)	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Al Kharid warrior	Al Kharid warrior	Coins	18	Always	thieving	
+Al Kharid warrior	Al Kharid warrior	Rocky	1	1/256,586	thieving	
+Hill Giant	Hill Giant	Big bones	1	Always	combat	
+Hill Giant	Hill Giant	Giant key	1	1/128	combat	
+Hill Giant	Hill Giant	Iron dagger	1	4/128	combat	
+Hill Giant	Hill Giant#Giants' Plateau	Iron med helm	1	5/128	combat	
+Hill Giant	Hill Giant	Iron full helm	1	5/128	combat	
+Hill Giant	Hill Giant	Iron kiteshield	1	3/128	combat	
+Hill Giant	Hill Giant#Giants' Plateau	Steel scimitar	1	2/128	combat	
+Hill Giant	Hill Giant	Steel longsword	1	2/128	combat	
+Hill Giant	Hill Giant	Iron arrow	3	6/128	combat	
+Hill Giant	Hill Giant	Fire rune	15	3/128	combat	
+Hill Giant	Hill Giant	Water rune	7	3/128	combat	
+Hill Giant	Hill Giant	Law rune	2	3/128	combat	
+Hill Giant	Hill Giant	Steel arrow	10	2/128	combat	
+Hill Giant	Hill Giant	Mind rune	3	2/128	combat	
+Hill Giant	Hill Giant	Cosmic rune	2	2/128	combat	
+Hill Giant	Hill Giant	Nature rune	6	2/128	combat	
+Hill Giant	Hill Giant	Chaos rune	2	1/128	combat	
+Hill Giant	Hill Giant	Death rune	2	1/128	combat	
+Hill Giant	Hill Giant	Grimy guam leaf	1	1/73.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy marrentill	1	1/97.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy tarromin	1	1/130	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy harralander	1	1/167.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy ranarr weed	1	1/212.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy irit leaf	1	1/292.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy avantoe	1	1/390.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy kwuarm	1	1/468.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy cadantine	1	1/585.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy lantadyme	1	1/780.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Grimy dwarf weed	1	1/780.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Potato seed	4	1/19	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Onion seed	4	1/25	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Cabbage seed	4	1/38	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Tomato seed	3	1/77	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Sweetcorn seed	3	1/155	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Strawberry seed	2	1/311	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Watermelon seed	2	1/651	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Snape grass seed	2	1/896	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Coins	5	18/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Hill Giant	Hill Giant	Coins	38	14/128	combat	
+Hill Giant	Hill Giant	Coins	52	10/128	combat	
+Hill Giant	Hill Giant	Coins	15	8/128	combat	
+Hill Giant	Hill Giant	Coins	10	7/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Hill Giant	Hill Giant	Coins	8	6/128	combat	
+Hill Giant	Hill Giant	Coins	88	2/128	combat	
+Hill Giant	Hill Giant	Limpwurt root	1	11/128	combat	
+Hill Giant	Hill Giant	Beer	1	6/128	combat	
+Hill Giant	Hill Giant	Body talisman	1	2/128	combat	
+Hill Giant	Hill Giant	Uncut sapphire	1	1/170.67	combat	
+Hill Giant	Hill Giant	Uncut emerald	1	1/341.33	combat	
+Hill Giant	Hill Giant	Uncut ruby	1	1/682.67	combat	
+Hill Giant	Hill Giant	Chaos talisman	1	1/1,820.44	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Nature talisman	1	1/1,820.44	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Uncut diamond	1	1/2,730.67	combat	
+Hill Giant	Hill Giant	Rune javelin	5	1/5,461.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Loop half of key	1	1/5,461.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Tooth half of key	1	1/5,461.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Rune spear	1	1/87,381.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Shield left half	1	1/174,762.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Dragon spear	1	1/233,016.89	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Key (medium)	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Looting bag	1	1/5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Ensouled giant head	1	1/25	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Clue scroll (beginner)	1	1/50	combat	
+Hill Giant	Hill Giant	Long bone	1	1/400	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Giant champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant	Curved bone	1	1/5,012.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hill Giant	Hill Giant#Catacombs	Ancient shard	1	1/310	combat	
+Hill Giant	Hill Giant#Catacombs	Dark totem base	1	1/465	combat	
+Hill Giant	Hill Giant#Catacombs	Dark totem middle	1	1/465	combat	
+Hill Giant	Hill Giant#Catacombs	Dark totem top	1	1/465	combat	
+Hill Giant	Hill Giant	Larran's key	1	1/911	combat	
+Hill Giant	Hill Giant	Slayer's enchantment	1	1/292	combat	
+Moss giant	Moss giant#Regular	Big bones	1	Always	combat	
+Moss giant	Moss giant#Regular	Black sq shield	1	5/128	combat	
+Moss giant	Moss giant#Regular	Magic staff	1	2/128	combat	
+Moss giant	Moss giant#Regular	Steel med helm	1	2/128	combat	
+Moss giant	Moss giant#Regular	Mithril sword	1	2/128	combat	
+Moss giant	Moss giant#Regular	Mithril spear	1	2/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Steel kiteshield	1	1/128	combat	
+Moss giant	Moss giant#Regular	Law rune	3	4/128	combat	
+Moss giant	Moss giant#Regular	Air rune	18	3/128	combat	
+Moss giant	Moss giant#Regular	Earth rune	27	3/128	combat	
+Moss giant	Moss giant#Regular	Chaos rune	7	3/128	combat	
+Moss giant	Moss giant#Regular	Nature rune	6	3/128	combat	
+Moss giant	Moss giant#Regular	Cosmic rune	3	2/128	combat	
+Moss giant	Moss giant#Regular	Iron arrow	15	2/128	combat	
+Moss giant	Moss giant#Regular	Steel arrow	30	1/128	combat	
+Moss giant	Moss giant#Regular	Death rune	3	1/128	combat	
+Moss giant	Moss giant#Regular	Blood rune	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy guam leaf	1	1/102.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy marrentill	1	1/136.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy tarromin	1	1/182	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy harralander	1	1/234.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy ranarr weed	1	1/297.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy irit leaf	1	1/409.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy avantoe	1	1/546.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy kwuarm	1	1/655.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy cadantine	1	1/819.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy lantadyme	1	1/1,092.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Grimy dwarf weed	1	1/1,092.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Limpwurt seed	1	1/28	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Strawberry seed	1	1/29.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Marrentill seed	1	1/30.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Jangerberry seed	1	1/41.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Tarromin seed	1	1/45.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Wildblood seed	1	1/46.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Watermelon seed	1	1/60.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Harralander seed	1	1/68.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Snape grass seed	1	1/95.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Ranarr seed	1	1/98.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Whiteberry seed	1	1/112.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Mushroom spore	1	1/132.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Toadflax seed	1	1/142	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Belladonna seed	1	1/212.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Irit seed	1	1/212.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Poison ivy seed	1	1/294.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Avantoe seed	1	1/319.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Cactus seed	1	1/319.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Kwuarm seed	1	1/425.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Potato cactus seed	1	1/479.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Snapdragon seed	1	1/766.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Cadantine seed	1	1/958.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Lantadyme seed	1	1/1,277.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Dwarf weed seed	1	1/1,916.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Torstol seed	1	1/3,832.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Coins	5	35/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Moss giant	Moss giant#Regular	Coins	37	19/128	combat	
+Moss giant	Moss giant#Regular	Coins	2	11/128	combat	
+Moss giant	Moss giant#Regular	Coins	119	10/128	combat	
+Moss giant	Moss giant#Regular	Coins	10	5/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Moss giant	Moss giant#Regular	Coins	300	2/128	combat	
+Moss giant	Moss giant#Regular	Steel bar	1	6/128	combat	
+Moss giant	Moss giant#Regular	Coal	1	1/128	combat	
+Moss giant	Moss giant#Regular	Spinach roll	1	1/128	combat	
+Moss giant	Moss giant#Regular	Uncut sapphire	1	1/128	combat	
+Moss giant	Moss giant#Regular	Uncut emerald	1	1/256	combat	
+Moss giant	Moss giant#Regular	Uncut ruby	1	1/512	combat	
+Moss giant	Moss giant#Regular	Chaos talisman	1	1/1,365.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Nature talisman	1	1/1,365.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Uncut diamond	1	1/2,048	combat	
+Moss giant	Moss giant#Regular	Rune javelin	5	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Loop half of key	1	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Tooth half of key	1	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Rune spear	1	1/65,536	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Shield left half	1	1/131,072	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Dragon spear	1	1/174,762.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Looting bag	1	1/3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Moss giant bone	1	1/4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Ensouled giant head	1	1/24	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Clue scroll (beginner)	1	1/45	combat	
+Moss giant	Moss giant#Regular	Mossy key	1	1/150	combat	
+Moss giant	Moss giant#Regular	Long bone	1	1/400	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Giant champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Regular	Curved bone	1	1/5,012.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Moss giant	Moss giant#Catacombs of Kourend	Ancient shard	1	1/293	combat	
+Moss giant	Moss giant#Catacombs of Kourend	Dark totem base	1	1/440	combat	
+Moss giant	Moss giant#Catacombs of Kourend	Dark totem middle	1	1/440	combat	
+Moss giant	Moss giant#Catacombs of Kourend	Dark totem top	1	1/440	combat	
+Moss giant	Moss giant#Regular	Larran's key	1	1/533	combat	
+Moss giant	Moss giant#Regular	Slayer's enchantment	1	1/272	combat	
+Flesh Crawler	Flesh Crawler#Members	Body rune	3–12	10/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Fire rune	42	4/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Dust rune	3–9	10/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Nature rune	5	4/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Iron ore	1	5/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Iron ore	3–7 (noted)	12/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Silver bar	1	2/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Coins	5–84	7/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Ashes	1	4/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Bottom of sceptre	1	3/100	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy guam leaf	1	1/11.4	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy marrentill	1	1/15.2	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy tarromin	1	1/20.3	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy harralander	1	1/26.1	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy ranarr weed	1	1/33.2	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy irit leaf	1	1/45.7	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy avantoe	1	1/61	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy kwuarm	1	1/73.1	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy cadantine	1	1/91.4	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy lantadyme	1	1/121.9	combat	
+Flesh Crawler	Flesh Crawler#Members	Grimy dwarf weed	1	1/121.9	combat	
+Flesh Crawler	Flesh Crawler#Members	Uncut sapphire	1	1/200	combat	
+Flesh Crawler	Flesh Crawler#Members	Uncut emerald	1	1/400	combat	
+Flesh Crawler	Flesh Crawler#Members	Uncut ruby	1	1/800	combat	
+Flesh Crawler	Flesh Crawler#Members	Nature talisman	1	1/2,133.33	combat	
+Flesh Crawler	Flesh Crawler#Members	Uncut diamond	1	1/3,200	combat	
+Flesh Crawler	Flesh Crawler#Members	Rune javelin	5	1/6,400	combat	
+Flesh Crawler	Flesh Crawler#Members	Loop half of key	1	1/6,400	combat	
+Flesh Crawler	Flesh Crawler#Members	Tooth half of key	1	1/6,400	combat	
+Flesh Crawler	Flesh Crawler#Members	Rune spear	1	1/102,400	combat	
+Flesh Crawler	Flesh Crawler#Members	Shield left half	1	1/204,800	combat	
+Flesh Crawler	Flesh Crawler#Members	Dragon spear	1	1/273,066.67	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Body rune	3–12	19/100	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Coins	10	4/100	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Coins	5–84	7/100	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Iron ore	1	5/100	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Ashes	1	4/100	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Bottom of sceptre	1	3/100	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Uncut sapphire	1	1/200	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Uncut emerald	1	1/400	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Uncut ruby	1	1/800	combat	
+Flesh Crawler	Flesh Crawler#Free-to-play	Uncut diamond	1	1/3,200	combat	
+Rock crab	Rock Crab	Bronze pickaxe	1	6/128	combat	
+Rock crab	Rock Crab	Iron pickaxe	1	5/128	combat	
+Rock crab	Rock Crab	Seaweed	1	4/128	combat	
+Rock crab	Rock Crab	Seaweed	2	4/128	combat	
+Rock crab	Rock Crab	Seaweed	5	2/128	combat	
+Rock crab	Rock Crab	Edible seaweed	2	2/128	combat	
+Rock crab	Rock Crab	Tin ore	3	4/128	combat	
+Rock crab	Rock Crab	Iron ore	1	2/128	combat	
+Rock crab	Rock Crab	Coal	2	2/128	combat	
+Rock crab	Rock Crab	Copper ore	3	2/128	combat	
+Rock crab	Rock Crab	Oyster	2	12/128	combat	
+Rock crab	Rock Crab	Oyster	1	9/128	combat	
+Rock crab	Rock Crab	Empty oyster	1	3/128	combat	
+Rock crab	Rock Crab	Empty oyster	3	1/128	combat	
+Rock crab	Rock Crab	Oyster pearl	1	1/128	combat	
+Rock crab	Rock Crab	Coins	4	29/128	combat	
+Rock crab	Rock Crab	Coins	8	6/128	combat	
+Rock crab	Rock Crab	Coins	36	8/128	combat	
+Rock crab	Rock Crab	Fishing bait	10	2/128	combat	
+Rock crab	Rock Crab	Opal bolt tips	5	2/128	combat	
+Rock crab	Rock Crab	Spinach roll	1	1/128	combat	
+Rock crab	Rock Crab	Casket	1	1/128	combat	
+Rock crab	Rock Crab	Uncut sapphire	1	1/512	combat	
+Rock crab	Rock Crab	Uncut emerald	1	1/1,024	combat	
+Rock crab	Rock Crab	Uncut ruby	1	1/2,048	combat	
+Rock crab	Rock Crab	Nature talisman	1	1/5,461.33	combat	
+Rock crab	Rock Crab	Uncut diamond	1	1/8,192	combat	
+Rock crab	Rock Crab	Rune javelin	5	1/16,384	combat	
+Rock crab	Rock Crab	Loop half of key	1	1/16,384	combat	
+Rock crab	Rock Crab	Tooth half of key	1	1/16,384	combat	
+Rock crab	Rock Crab	Rune spear	1	1/262,144	combat	
+Rock crab	Rock Crab	Shield left half	1	1/524,288	combat	
+Rock crab	Rock Crab	Dragon spear	1	1/699,050.67	combat	
+Rock crab	Rock Crab	Reward casket (elite)	1	Always	combat	
+Rock crab	Rock Crab	Clue scroll (easy)	1	1/128	combat	
+Fire giant	Fire giant	Big bones	1	Always	combat	
+Fire giant	Fire giant	Steel axe	1	3/128	combat	
+Fire giant	Fire giant	Mithril sq shield	1	2/128	combat	
+Fire giant	Fire giant	Fire battlestaff	1	1/128	combat	
+Fire giant	Fire giant	Rune scimitar	1	1/128	combat	
+Fire giant	Fire giant	Fire rune	150	10/128	combat	
+Fire giant	Fire giant	Chaos rune	5	7/128	combat	
+Fire giant	Fire giant	Rune arrow	12	5/128	combat	
+Fire giant	Fire giant	Blood rune	5	4/128	combat	
+Fire giant	Fire giant	Fire rune	37	1/128	combat	
+Fire giant	Fire giant	Law rune	2	1/128	combat	
+Fire giant	Fire giant	Grimy guam leaf	1	1/26.9	combat	
+Fire giant	Fire giant	Grimy marrentill	1	1/35.9	combat	
+Fire giant	Fire giant	Grimy tarromin	1	1/47.9	combat	
+Fire giant	Fire giant	Grimy harralander	1	1/61.6	combat	
+Fire giant	Fire giant	Grimy ranarr weed	1	1/78.4	combat	
+Fire giant	Fire giant	Grimy irit leaf	1	1/107.8	combat	
+Fire giant	Fire giant	Grimy avantoe	1	1/143.7	combat	
+Fire giant	Fire giant	Grimy kwuarm	1	1/172.5	combat	
+Fire giant	Fire giant	Grimy cadantine	1	1/215.6	combat	
+Fire giant	Fire giant	Grimy lantadyme	1	1/287.4	combat	
+Fire giant	Fire giant	Grimy dwarf weed	1	1/287.4	combat	
+Fire giant	Fire giant	Coins	60	40/128	combat	
+Fire giant	Fire giant	Coins	15	7/128	combat	
+Fire giant	Fire giant	Coins	25	6/128	combat	
+Fire giant	Fire giant	Coins	300	2/128	combat	
+Fire giant	Fire giant	Coins	50	1/128	combat	
+Fire giant	Fire giant	Lobster	1	3/128	combat	
+Fire giant	Fire giant	Steel bar	1	2/128	combat	
+Fire giant	Fire giant	Strength potion(2)	1	1/128	combat	
+Fire giant	Fire giant	Coins	3000	1/780.19	combat	
+Fire giant	Fire giant	Uncut sapphire	1	1/45.89	combat	
+Fire giant	Fire giant	Loop half of key	1	1/525.87	combat	
+Fire giant	Fire giant	Tooth half of key	1	1/525.87	combat	
+Fire giant	Fire giant	Uncut emerald	1	1/91.79	combat	
+Fire giant	Fire giant	Uncut ruby	1	1/183.57	combat	
+Fire giant	Fire giant	Runite bar	1	1/3,276.8	combat	
+Fire giant	Fire giant	Nature rune	67	1/5,461.33	combat	
+Fire giant	Fire giant	Rune 2h sword	1	1/5,461.33	combat	
+Fire giant	Fire giant	Rune battleaxe	1	1/5,461.33	combat	
+Fire giant	Fire giant	Law rune	45	1/8,192	combat	
+Fire giant	Fire giant	Death rune	45	1/8,192	combat	
+Fire giant	Fire giant	Steel arrow	150	1/8,192	combat	
+Fire giant	Fire giant	Rune arrow	42	1/8,192	combat	
+Fire giant	Fire giant	Adamant javelin	20	1/8,192	combat	
+Fire giant	Fire giant	Rune sq shield	1	1/8,192	combat	
+Fire giant	Fire giant	Dragonstone	1	1/8,192	combat	
+Fire giant	Fire giant	Silver ore	100 (noted)	1/8,192	combat	
+Fire giant	Fire giant	Chaos talisman	1	1/489.53	combat	
+Fire giant	Fire giant	Nature talisman	1	1/489.53	combat	
+Fire giant	Fire giant	Uncut diamond	1	1/734.3	combat	
+Fire giant	Fire giant	Rune kiteshield	1	1/16,384	combat	
+Fire giant	Fire giant	Dragon med helm	1	1/16,384	combat	
+Fire giant	Fire giant	Rune spear	1	1/10,022.23	combat	
+Fire giant	Fire giant	Rune javelin	5	1/1,468.59	combat	
+Fire giant	Fire giant	Shield left half	1	1/20,044.46	combat	
+Fire giant	Fire giant	Dragon spear	1	1/26,725.95	combat	
+Fire giant	Fire giant	Looting bag	1	1/3	combat	
+Fire giant	Fire giant	Fire giant bone	1	1/4	combat	
+Fire giant	Fire giant	Ensouled giant head	1	1/20	combat	
+Fire giant	Fire giant	Brimstone key	1	1/139	combat	
+Fire giant	Fire giant	Long bone	1	1/400	combat	
+Fire giant	Fire giant	Giant champion scroll	1	1/5,000	combat	
+Fire giant	Fire giant	Curved bone	1	1/5,012.5	combat	
+Fire giant	Fire giant#Level 104,Level 109	Ancient shard	1	1/246	combat	
+Fire giant	Fire giant#Level 104,Level 109	Dark totem base	1	1/370	combat	
+Fire giant	Fire giant#Level 104,Level 109	Dark totem middle	1	1/370	combat	
+Fire giant	Fire giant#Level 104,Level 109	Dark totem top	1	1/370	combat	
+Fire giant	Fire giant	Larran's key	1	1/98	combat	
+Fire giant	Fire giant	Slayer's enchantment	1	1/232	combat	
+Lesser demon	Lesser demon#Regular	Vile ashes	1, 2	Always	combat	
+Lesser demon	Lesser demon#Regular	Steel full helm	1	4/128	combat	
+Lesser demon	Lesser demon#Regular	Steel axe	1	4/128	combat	
+Lesser demon	Lesser demon#Regular	Steel scimitar	1	3/128	combat	
+Lesser demon	Lesser demon#Regular	Mithril sq shield	1	1/128	combat	
+Lesser demon	Lesser demon#Regular	Mithril chainbody	1	1/128	combat	
+Lesser demon	Lesser demon#Regular	Rune med helm	1	1/128	combat	
+Lesser demon	Lesser demon#Regular	Fire rune	60	8/128	combat	
+Lesser demon	Lesser demon#Regular	Chaos rune	12	5/128	combat	
+Lesser demon	Lesser demon#Regular	Death rune	3	3/128	combat	
+Lesser demon	Lesser demon#Regular	Fire rune	30	1/128	combat	
+Lesser demon	Lesser demon#Regular	Grimy guam leaf	1	1/512	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy marrentill	1	1/682.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy tarromin	1	1/910.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy harralander	1	1/1,170.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy ranarr weed	1	1/1,489.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy irit leaf	1	1/2,048	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy avantoe	1	1/2,730.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy kwuarm	1	1/3,276.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy cadantine	1	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy lantadyme	1	1/5,461.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Grimy dwarf weed	1	1/5,461.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Coins	120	40/128	combat	
+Lesser demon	Lesser demon#Regular	Coins	40	29/128	combat	
+Lesser demon	Lesser demon#Regular	Coins	200	10/128	combat	
+Lesser demon	Lesser demon#Regular	Coins	10	7/128	combat	
+Lesser demon	Lesser demon#Regular	Coins	450	1/128	combat	
+Lesser demon	Lesser demon#Regular	Coins	10	1/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Lesser demon	Lesser demon#Regular	Jug of wine	1	3/128	combat	
+Lesser demon	Lesser demon#Regular	Gold ore	1	2/128	combat	
+Lesser demon	Lesser demon#Regular	Uncut sapphire	1	1/128	combat	
+Lesser demon	Lesser demon#Regular	Uncut emerald	1	1/256	combat	
+Lesser demon	Lesser demon#Regular	Uncut ruby	1	1/512	combat	
+Lesser demon	Lesser demon#Regular	Chaos talisman	1	1/1,365.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Nature talisman	1	1/1,365.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Uncut diamond	1	1/2,048	combat	
+Lesser demon	Lesser demon#Regular	Rune javelin	5	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Loop half of key	1	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Tooth half of key	1	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Rune spear	1	1/65,536	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Shield left half	1	1/131,072	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Dragon spear	1	1/174,762.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Looting bag	1	1/3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Ensouled demon head	1	1/50	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Lesser demon champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Catacombs of Kourend	Ancient shard	1	1/275	combat	
+Lesser demon	Lesser demon#Catacombs of Kourend	Dark totem base	1	1/413	combat	
+Lesser demon	Lesser demon#Catacombs of Kourend	Dark totem middle	1	1/413	combat	
+Lesser demon	Lesser demon#Catacombs of Kourend	Dark totem top	1	1/413	combat	
+Lesser demon	Lesser demon#Regular	Larran's key	1	1/98	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Regular	Slayer's enchantment	1	1/256	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Lesser demon	Lesser demon#Chasm of Fire	Contract of Glyphic Attenuation	1	1/123	combat	
+Lesser demon	Lesser demon#Chasm of Fire	Contract of Bloodied Blows	1	1/123	combat	
+Lesser demon	Lesser demon#Chasm of Fire	Contract of Divine Severance	1	1/123	combat	
+Lesser demon	Lesser demon#Chasm of Fire	Contract of Forfeit Breath	1	1/123	combat	
+Lesser demon	Lesser demon#Chasm of Fire	Contract of Sensory Clouding	1	1/123	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Vile ashes	1	Always	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Black full helm	1	4/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Mithril axe	1	4/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Adamant dagger	1	1/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Adamant chainbody	1	1/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Adamant platebody	1	1/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Rune med helm	1	1/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Chaos rune	20	5/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Death rune	10	3/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Death rune	30	1/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blood rune	10	1/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy guam leaf	1	1/156	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy marrentill	1	1/208	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy tarromin	1	1/277.3	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy harralander	1	1/356.6	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy ranarr weed	1	1/453.8	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy irit leaf	1	1/624	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy avantoe	1	1/832	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy kwuarm	1	1/998.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy cadantine	1	1/1,248	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy lantadyme	1	1/1,664	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Grimy dwarf weed	1	1/1,664	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Coins	100	6/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Jug of wine	1	3/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Gold ore	5 (noted)	2/39	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Uncut sapphire	1	1/31.2	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Uncut emerald	1	1/62.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Uncut ruby	1	1/124.8	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Chaos talisman	1	1/332.8	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Uncut diamond	1	1/499.2	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Rune javelin	5	1/998.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Loop half of key	1	1/998.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Tooth half of key	1	1/998.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Rune spear	1	1/15,974.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Shield left half	1	1/31,948.8	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Dragon spear	1	1/42,598.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Looting bag	1	1/3	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Ensouled demon head	1	1/50	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Lesser demon champion scroll	1	1/5,000	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Larran's key	1	1/83	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Slayer's enchantment	1	1/232	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blighted anglerfish	1–2	1/11.6	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blighted manta ray	1–2	1/11.6	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blighted karambwan	1–2	1/17.3	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blighted teleport spell sack	1–10	1/17.3	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blighted ancient ice sack	1–10	1/17.3	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blighted vengeance sack	1–10	1/17.3	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blighted entangle sack	1–10	1/8.7	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Blighted super restore(4)	1	1/34.7	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Revenant cave teleport	1	1/34.7	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Dareeyak teleport (tablet)	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Wilderness crabs teleport	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Carrallanger teleport (tablet)	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Paddewwa teleport (tablet)	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Annakarl teleport (tablet)	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Lassar teleport (tablet)	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Kharyrll teleport (tablet)	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Senntisten teleport (tablet)	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Ghorrock teleport (tablet)	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Target teleport	1	1/173.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Magic shortbow scroll	1	1/433.6	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Ring of wealth scroll	1	1/433.6	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Trouver parchment	2	1/1,734.4	combat	
+Lesser demon	Lesser demon#Wilderness Slayer Cave	Looting bag note	1	1/1,734.4	combat	
+Green dragon	Green dragon#Regular	Dragon bones	1	Always	combat	
+Green dragon	Green dragon#Regular	Green dragonhide	1	Always	combat	
+Green dragon	Green dragon#Regular	Steel platelegs	1	4/128	combat	
+Green dragon	Green dragon#Regular	Steel battleaxe	1	3/128	combat	
+Green dragon	Green dragon#Regular	Mithril axe	1	3/128	combat	
+Green dragon	Green dragon#Regular	Mithril spear	1	2/128	combat	
+Green dragon	Green dragon#Regular	Mithril kiteshield	1	1/128	combat	
+Green dragon	Green dragon#Regular	Adamant full helm	1	1/128	combat	
+Green dragon	Green dragon#Regular	Rune dagger	1	1/128	combat	
+Green dragon	Green dragon#Regular	Water rune	75	8/128	combat	
+Green dragon	Green dragon#Regular	Fire rune	37	1/128	combat	
+Green dragon	Green dragon#Regular	Nature rune	15	5/128	combat	
+Green dragon	Green dragon#Regular	Law rune	3	3/128	combat	
+Green dragon	Green dragon#Regular	Grimy guam leaf	1	1/34.1	combat	
+Green dragon	Green dragon#Regular	Grimy marrentill	1	1/45.5	combat	
+Green dragon	Green dragon#Regular	Grimy tarromin	1	1/60.7	combat	
+Green dragon	Green dragon#Regular	Grimy harralander	1	1/78	combat	
+Green dragon	Green dragon#Regular	Grimy ranarr weed	1	1/99.3	combat	
+Green dragon	Green dragon#Regular	Grimy irit leaf	1	1/136.5	combat	
+Green dragon	Green dragon#Regular	Grimy avantoe	1	1/182	combat	
+Green dragon	Green dragon#Regular	Grimy kwuarm	1	1/218.5	combat	
+Green dragon	Green dragon#Regular	Grimy cadantine	1	1/273.1	combat	
+Green dragon	Green dragon#Regular	Grimy lantadyme	1	1/364.1	combat	
+Green dragon	Green dragon#Regular	Grimy dwarf weed	1	1/364.1	combat	
+Green dragon	Green dragon#Regular	Coins	44	29/128	combat	
+Green dragon	Green dragon#Regular	Coins	132	25/128	combat	
+Green dragon	Green dragon#Regular	Coins	200	10/128	combat	
+Green dragon	Green dragon#Regular	Coins	11	5/128	combat	
+Green dragon	Green dragon#Regular	Coins	440	1/128	combat	
+Green dragon	Green dragon#Regular	Bass	1	3/128	combat	
+Green dragon	Green dragon#Regular	Adamantite ore	1	3/128	combat	
+Green dragon	Green dragon#Regular	Uncut sapphire	1	1/102.4	combat	
+Green dragon	Green dragon#Regular	Uncut emerald	1	1/204.8	combat	
+Green dragon	Green dragon#Regular	Uncut ruby	1	1/409.6	combat	
+Green dragon	Green dragon#Regular	Nature talisman	1	1/1,092.27	combat	
+Green dragon	Green dragon#Regular	Uncut diamond	1	1/1,638.4	combat	
+Green dragon	Green dragon#Regular	Rune javelin	5	1/3,276.8	combat	
+Green dragon	Green dragon#Regular	Loop half of key	1	1/3,276.8	combat	
+Green dragon	Green dragon#Regular	Tooth half of key	1	1/3,276.8	combat	
+Green dragon	Green dragon#Regular	Rune spear	1	1/52,428.8	combat	
+Green dragon	Green dragon#Regular	Shield left half	1	1/104,857.6	combat	
+Green dragon	Green dragon#Regular	Dragon spear	1	1/139,810.13	combat	
+Green dragon	Green dragon#Regular	Reward casket (elite)	1	Always	combat	
+Green dragon	Green dragon#Regular	Looting bag	1	1/3	combat	
+Green dragon	Green dragon#Regular	Ensouled dragon head	1	1/35	combat	
+Green dragon	Green dragon#Regular	Clue scroll (hard)	1	1/128	combat	
+Green dragon	Green dragon#Regular	Larran's key	1	1/100	combat	
+Green dragon	Green dragon#Regular	Slayer's enchantment	1	1/260	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Dragon bones	1	Always	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Green dragonhide	1	Always	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Mithril 2h sword	1	5/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Mithril platelegs	1	2/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Mithril battleaxe	1	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Adamant dagger	1	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Adamant sword	1	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Adamant full helm	1	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Adamant kiteshield	1	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Law rune	3–10	3/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Nature rune	10	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Death rune	15	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blood rune	5	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy guam leaf	1	1/34.1	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy marrentill	1	1/45.5	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy tarromin	1	1/60.7	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy harralander	1	1/78	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy ranarr weed	1	1/99.3	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy irit leaf	1	1/136.5	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy avantoe	1	1/182	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy kwuarm	1	1/218.5	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy cadantine	1	1/273.1	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy lantadyme	1	1/364.1	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Grimy dwarf weed	1	1/364.1	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Coins	100–199	29/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Coins	250–499	25/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Coins	500–749	14/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Coins	110	6/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Coins	500–999	6/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Monkfish	1	7/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Mithril ore	2 (noted)	3/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Uncut sapphire	1	1/102.4	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Uncut emerald	1	1/204.8	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Uncut ruby	1	1/409.6	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Chaos talisman	1	1/1,092.27	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Uncut diamond	1	1/1,638.4	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Rune javelin	5	1/3,276.8	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Loop half of key	1	1/3,276.8	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Tooth half of key	1	1/3,276.8	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Rune spear	1	1/52,428.8	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Shield left half	1	1/104,857.6	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Dragon spear	1	1/139,810.13	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Reward casket (elite)	1	Always	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Looting bag	1	1/3	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Ensouled dragon head	1	1/35	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Clue scroll (hard)	1	1/128	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Larran's key	1	1/84	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Slayer's enchantment	1	1/240	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blighted anglerfish	1–2	1/11.9	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blighted manta ray	1–2	1/11.9	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blighted karambwan	1–2	1/17.9	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blighted teleport spell sack	1–10	1/17.9	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blighted ancient ice sack	1–10	1/17.9	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blighted vengeance sack	1–10	1/17.9	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blighted entangle sack	1–10	1/9	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Blighted super restore(4)	1	1/35.8	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Revenant cave teleport	1	1/35.8	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Dareeyak teleport (tablet)	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Wilderness crabs teleport	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Carrallanger teleport (tablet)	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Paddewwa teleport (tablet)	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Annakarl teleport (tablet)	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Lassar teleport (tablet)	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Kharyrll teleport (tablet)	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Senntisten teleport (tablet)	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Ghorrock teleport (tablet)	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Target teleport	1	1/179	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Magic shortbow scroll	1	1/447.6	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Ring of wealth scroll	1	1/447.6	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Trouver parchment	2	1/1,790.3	combat	
+Green dragon	Green dragon#Wilderness Slayer Cave	Looting bag note	1	1/1,790.3	combat	
+Imp	Imp	Fiendish ashes	1	Always	combat	
+Imp	Imp	Black bead	1	5/128	combat	
+Imp	Imp	Red bead	1	5/128	combat	
+Imp	Imp	White bead	1	5/128	combat	
+Imp	Imp	Yellow bead	1	5/128	combat	
+Imp	Imp	Bronze bolts	1	8/128	combat	
+Imp	Imp	Blue wizard hat	1	8/128	combat	
+Imp	Imp	Egg	1	5/128	combat	
+Imp	Imp	Raw chicken	1	5/128	combat	
+Imp	Imp	Burnt bread	1	4/128	combat	
+Imp	Imp	Burnt meat	1	4/128	combat	
+Imp	Imp	Cabbage	1	2/128	combat	
+Imp	Imp	Bread dough	1	2/128	combat	
+Imp	Imp	Bread	1	1/128	combat	
+Imp	Imp	Cooked meat	1	1/128	combat	
+Imp	Imp	Hammer	1	8/128	combat	
+Imp	Imp	Tinderbox	1	5/128	combat	
+Imp	Imp	Shears	1	4/128	combat	
+Imp	Imp	Bucket	1	4/128	combat	
+Imp	Imp	Bucket of water	1	2/128	combat	
+Imp	Imp	Jug	1	2/128	combat	
+Imp	Imp	Jug of water	1	2/128	combat	
+Imp	Imp	Pot	1	2/128	combat	
+Imp	Imp	Pot of flour	1	2/128	combat	
+Imp	Imp	Ball of wool	1	8/128	combat	
+Imp	Imp	Mind talisman	1	7/128	combat	
+Imp	Imp	Ashes	1	6/128	combat	
+Imp	Imp	Clay	1	4/128	combat	
+Imp	Imp	Cadava berries	1	4/128	combat	
+Imp	Imp	Grain	1	3/128	combat	
+Imp	Imp	Chef's hat	1	2/128	combat	
+Imp	Imp	Flyer	1	2/128	combat	
+Imp	Imp	Potion (Apothecary)	1	1/128	combat	
+Imp	Imp	Ensouled imp head	1	1/25	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Imp	Imp	Looting bag	1	1/15	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Imp	Imp	Ecumenical key	1	1/60	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Imp	Imp	Imp champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Giant rat	Giant rat#Low level	Bones	1	Always	combat	
+Giant rat	Giant rat#Low level	Raw rat meat	1	Always	combat	
+Giant rat	Giant rat#Low level	Giant rat bone	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Giant rat	Giant rat#Low level	Looting bag	1	1/15	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Giant rat	Giant rat#Low level	Clue scroll (beginner)	1	1/128	combat	
+Giant rat	Giant rat#Level 26	Bones	1	Always	combat	
+Giant rat	Giant rat#Level 26	Rat's tail	1	Always	combat	
+Giant rat	Giant rat#Level 26	Giant rat bone	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Giant rat	Giant rat#Level 26	Rat bone	1	1/4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Bones	1	Always	combat	
+Guard	Guard	Iron bolts	2–12	10/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Steel arrow	1	4/128	combat	
+Guard	Guard	Bronze arrow	1	3/128	combat	
+Guard	Guard	Air rune	6	2/128	combat	
+Guard	Guard	Earth rune	3	2/128	combat	
+Guard	Guard	Fire rune	2	2/128	combat	
+Guard	Guard	Blood rune	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Chaos rune	1	1/128	combat	
+Guard	Guard	Nature rune	1	1/128	combat	
+Guard	Guard	Steel arrow	5	1/128	combat	
+Guard	Guard	Bronze arrow	2	2/128	combat	
+Guard	Guard	Potato seed	4	1/19	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Onion seed	4	1/25	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Cabbage seed	4	1/38	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Tomato seed	3	1/77	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Sweetcorn seed	3	1/155	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Strawberry seed	2	1/311	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Watermelon seed	2	1/651	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Snape grass seed	2	1/896	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Coins	1	19/128	combat	
+Guard	Guard	Coins	7	16/128	combat	
+Guard	Guard	Coins	5	18/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Guard	Guard	Coins	12	9/128	combat	
+Guard	Guard	Coins	4	8/128	combat	
+Guard	Guard	Coins	25	4/128	combat	
+Guard	Guard	Coins	17	4/128	combat	
+Guard	Guard	Coins	30	2/128	combat	
+Guard	Guard	Iron dagger	1	6/128	combat	
+Guard	Guard	Body talisman	1	3/128	combat	
+Guard	Guard	Grain	1	1/128	combat	
+Guard	Guard	Iron ore	1	1/128	combat	
+Guard	Guard	Key (medium)	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Clue scroll (medium)	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Guard	Guard	Coins	30	Always	thieving	
+Guard	Guard	Rocky	1	1/256,211	thieving	
+Barbarian	Barbarian#Low level	Bones	1	Always	combat	
+Barbarian	Barbarian#Low level	Bronze axe	1	6/128	combat	
+Barbarian	Barbarian#Low level	Staff	1	4/128	combat	
+Barbarian	Barbarian#Low level	Iron mace	1	1/128	combat	
+Barbarian	Barbarian#Low level	Chaos rune	2	4/128	combat	
+Barbarian	Barbarian#Low level	Bronze arrow	15	3/128	combat	
+Barbarian	Barbarian#Low level	Earth rune	2	3/128	combat	
+Barbarian	Barbarian#Low level	Fire rune	5	2/128	combat	
+Barbarian	Barbarian#Low level	Mind rune	5	2/128	combat	
+Barbarian	Barbarian#Low level	Law rune	2	1/128	combat	
+Barbarian	Barbarian#Low level	Coins	5	42/128	combat	
+Barbarian	Barbarian#Low level	Coins	8	9/128	combat	
+Barbarian	Barbarian#Low level	Coins	17	5/128	combat	
+Barbarian	Barbarian#Low level	Coins	27	3/128	combat	
+Barbarian	Barbarian#Low level	Tin ore	1	1/128	combat	
+Barbarian	Barbarian#Low level	Bear fur	1	1/128	combat	
+Barbarian	Barbarian#Low level	Beer	1	1/128	combat	
+Barbarian	Barbarian#Low level	Cooked meat	1	1/128	combat	
+Barbarian	Barbarian#Low level	Flyer	1	1/128	combat	
+Barbarian	Barbarian#Low level	Ring mould	1	1/128	combat	
+Barbarian	Barbarian#Low level	Uncut sapphire	1	1/512	combat	
+Barbarian	Barbarian#Low level	Uncut emerald	1	1/1,024	combat	
+Barbarian	Barbarian#Low level	Uncut ruby	1	1/2,048	combat	
+Barbarian	Barbarian#Low level	Nature talisman	1	1/5,461.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#Low level	Uncut diamond	1	1/8,192	combat	
+Barbarian	Barbarian#Low level	Rune javelin	5	1/16,384	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#Low level	Loop half of key	1	1/16,384	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#Low level	Tooth half of key	1	1/16,384	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#Low level	Rune spear	1	1/262,144	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#Low level	Shield left half	1	1/524,288	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#Low level	Dragon spear	1	1/699,050.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#Low level	Key (medium)	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#Low level	Clue scroll (beginner)	1	1/75	combat	
+Barbarian	Barbarian#Low level	Clue scroll (easy)	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Bones	1	Always	combat	
+Barbarian	Barbarian#High level	Iron axe	1	6/128	combat	
+Barbarian	Barbarian#High level	Bronze battleaxe	1	4/128	combat	
+Barbarian	Barbarian#High level	Iron mace	1	1/128	combat	
+Barbarian	Barbarian#High level	Bronze arrow	10	4/128	combat	
+Barbarian	Barbarian#High level	Chaos rune	3	4/128	combat	
+Barbarian	Barbarian#High level	Iron arrow	8	3/128	combat	
+Barbarian	Barbarian#High level	Earth rune	5	3/128	combat	
+Barbarian	Barbarian#High level	Mind rune	10	2/128	combat	
+Barbarian	Barbarian#High level	Fire rune	8	2/128	combat	
+Barbarian	Barbarian#High level	Law rune	2	1/128	combat	
+Barbarian	Barbarian#High level	Coins	8	42/128	combat	
+Barbarian	Barbarian#High level	Coins	12	9/128	combat	
+Barbarian	Barbarian#High level	Coins	25	5/128	combat	
+Barbarian	Barbarian#High level	Coins	32	3/128	combat	
+Barbarian	Barbarian#High level	Cooked meat	1	1/128	combat	
+Barbarian	Barbarian#High level	Tin ore	1	1/128	combat	
+Barbarian	Barbarian#High level	Amulet mould	1	1/128	combat	
+Barbarian	Barbarian#High level	Beer	1	1/128	combat	
+Barbarian	Barbarian#High level	Bear fur	1	1/128	combat	
+Barbarian	Barbarian#High level	Flyer	1	1/128	combat	
+Barbarian	Barbarian#High level	Uncut sapphire	1	1/512	combat	
+Barbarian	Barbarian#High level	Uncut emerald	1	1/1,024	combat	
+Barbarian	Barbarian#High level	Uncut ruby	1	1/2,048	combat	
+Barbarian	Barbarian#High level	Nature talisman	1	1/5,461.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Uncut diamond	1	1/8,192	combat	
+Barbarian	Barbarian#High level	Rune javelin	5	1/16,384	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Loop half of key	1	1/16,384	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Tooth half of key	1	1/16,384	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Rune spear	1	1/262,144	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Shield left half	1	1/524,288	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Dragon spear	1	1/699,050.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Key (medium)	1	Always	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Barbarian	Barbarian#High level	Clue scroll (beginner)	1	1/55	combat	
+Barbarian	Barbarian#High level	Clue scroll (easy)	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Dark wizard	Dark wizard#Low level	Bones	1	Always	combat	
+Dark wizard	Dark wizard#Low level	Staff	1	8/128	combat	
+Dark wizard	Dark wizard#Low level	Wizard hat	1	6/128	combat	
+Dark wizard	Dark wizard#Low level	Black robe	1	3/128	combat	
+Dark wizard	Dark wizard#Low level	Earth rune	36	4/128	combat	
+Dark wizard	Dark wizard#Low level	Air rune	10	3/128	combat	
+Dark wizard	Dark wizard#Low level	Water rune	10	3/128	combat	
+Dark wizard	Dark wizard#Low level	Earth rune	10	3/128	combat	
+Dark wizard	Dark wizard#Low level	Fire rune	10	3/128	combat	
+Dark wizard	Dark wizard#Low level	Air rune	18	2/128	combat	
+Dark wizard	Dark wizard#Low level	Water rune	18	2/128	combat	
+Dark wizard	Dark wizard#Low level	Earth rune	18	2/128	combat	
+Dark wizard	Dark wizard#Low level	Fire rune	18	2/128	combat	
+Dark wizard	Dark wizard#Low level	Nature rune	4	7/128	combat	
+Dark wizard	Dark wizard#Low level	Chaos rune	5	6/128	combat	
+Dark wizard	Dark wizard#Low level	Mind rune	10	3/128	combat	
+Dark wizard	Dark wizard#Low level	Body rune	10	3/128	combat	
+Dark wizard	Dark wizard#Low level	Mind rune	18	2/128	combat	
+Dark wizard	Dark wizard#Low level	Body rune	18	2/128	combat	
+Dark wizard	Dark wizard#Low level	Blood rune	2	2/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Dark wizard	Dark wizard#Low level	Cosmic rune	2	1/128	combat	
+Dark wizard	Dark wizard#Low level	Law rune	3	1/128	combat	
+Dark wizard	Dark wizard#Low level	Coins	1	17/128	combat	
+Dark wizard	Dark wizard#Low level	Coins	4	7/128	combat	
+Dark wizard	Dark wizard#Low level	Coins	30	1/128	combat	
+Dark wizard	Dark wizard#Low level	Water talisman	1	1/128	combat	
+Dark wizard	Dark wizard#Low level	Fire talisman	1	1/128	combat	
+Dark wizard	Dark wizard#Low level	Energy potion(2)	1	16/128	combat	
+Dark wizard	Dark wizard#Low level	Energy potion(4)	1	3/128	combat	
+Dark wizard	Dark wizard#Low level	Looting bag	1	1/15	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Dark wizard	Dark wizard#Low level	Clue scroll (beginner)	1	1/50	combat	
+Dark wizard	Dark wizard#High level	Bones	1	Always	combat	
+Dark wizard	Dark wizard#High level	Staff	1	4/128	combat	
+Dark wizard	Dark wizard#High level	Wizard hat	1	6/128	combat	
+Dark wizard	Dark wizard#High level	Black robe	1	3/128	combat	
+Dark wizard	Dark wizard#High level	Earth rune	36	4/128	combat	
+Dark wizard	Dark wizard#High level	Air rune	10	3/128	combat	
+Dark wizard	Dark wizard#High level	Water rune	10	3/128	combat	
+Dark wizard	Dark wizard#High level	Earth rune	10	3/128	combat	
+Dark wizard	Dark wizard#High level	Fire rune	10	3/128	combat	
+Dark wizard	Dark wizard#High level	Air rune	18	2/128	combat	
+Dark wizard	Dark wizard#High level	Water rune	18	2/128	combat	
+Dark wizard	Dark wizard#High level	Earth rune	18	2/128	combat	
+Dark wizard	Dark wizard#High level	Fire rune	18	2/128	combat	
+Dark wizard	Dark wizard#High level	Nature rune	4	7/128	combat	
+Dark wizard	Dark wizard#High level	Chaos rune	4	6/128	combat	
+Dark wizard	Dark wizard#High level	Mind rune	10	3/128	combat	
+Dark wizard	Dark wizard#High level	Body rune	10	3/128	combat	
+Dark wizard	Dark wizard#High level	Mind rune	18	2/128	combat	
+Dark wizard	Dark wizard#High level	Body rune	18	2/128	combat	
+Dark wizard	Dark wizard#High level	Blood rune	2	2/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Dark wizard	Dark wizard#High level	Cosmic rune	2	1/128	combat	
+Dark wizard	Dark wizard#High level	Law rune	3	1/128	combat	
+Dark wizard	Dark wizard#High level	Coins	1	17/128	combat	
+Dark wizard	Dark wizard#High level	Coins	4	9/128	combat	
+Dark wizard	Dark wizard#High level	Coins	30	1/128	combat	
+Dark wizard	Dark wizard#High level	Water talisman	1	2/128	combat	
+Dark wizard	Dark wizard#High level	Fire talisman	1	2/128	combat	
+Dark wizard	Dark wizard#High level	Energy potion(3)	1	16/128	combat	
+Dark wizard	Dark wizard#High level	Energy potion(4)	1	3/128	combat	
+Dark wizard	Dark wizard#High level	Looting bag	1	1/7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Dark wizard	Dark wizard#High level	Clue scroll (beginner)	1	1/35	combat	
+Skeleton	Skeleton#Plain	Bones	1	Always	combat	
+Skeleton	Skeleton#Plain	Looting bag	1	1/6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Plain	Skeleton champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Plain	Larran's key	1	1/1,144	combat	
+Skeleton	Skeleton#Plain	Slayer's enchantment	1	1/301	combat	
+Skeleton	Skeleton#Unarmed	Bones	1	Always	combat	
+Skeleton	Skeleton#Unarmed	Bronze arrow	2	7/128	combat	
+Skeleton	Skeleton#Unarmed	Bronze arrow	5	4/128	combat	
+Skeleton	Skeleton#Unarmed	Iron arrow	1	4/128	combat	
+Skeleton	Skeleton#Unarmed	Air rune	15	2/128	combat	
+Skeleton	Skeleton#Unarmed	Earth rune	3	2/128	combat	
+Skeleton	Skeleton#Unarmed	Fire rune	2	2/128	combat	
+Skeleton	Skeleton#Unarmed	Chaos rune	3	2/128	combat	
+Skeleton	Skeleton#Unarmed	Nature rune	3	1/128	combat	
+Skeleton	Skeleton#Unarmed	Steel arrow	1	1/128	combat	
+Skeleton	Skeleton#Unarmed	Grimy guam leaf	1	1/24.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy marrentill	1	1/32.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy tarromin	1	1/43.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy harralander	1	1/55.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy ranarr weed	1	1/70.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy irit leaf	1	1/97.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy avantoe	1	1/130	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy kwuarm	1	1/156	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy cadantine	1	1/195	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy lantadyme	1	1/260.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Grimy dwarf weed	1	1/260.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Coins	10	21/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Skeleton	Skeleton#Unarmed	Coins	2	18/128	combat	
+Skeleton	Skeleton#Unarmed	Coins	12	15/128	combat	
+Skeleton	Skeleton#Unarmed	Coins	4	7/128	combat	
+Skeleton	Skeleton#Unarmed	Coins	16	4/128	combat	
+Skeleton	Skeleton#Unarmed	Coins	25	4/128	combat	
+Skeleton	Skeleton#Unarmed	Coins	33	4/128	combat	
+Skeleton	Skeleton#Unarmed	Coins	48	1/128	combat	
+Skeleton	Skeleton#Unarmed	Iron dagger	1	6/128	combat	
+Skeleton	Skeleton#Unarmed	Fire talisman	1	2/128	combat	
+Skeleton	Skeleton#Unarmed	Iron ore	1	1/128	combat	
+Skeleton	Skeleton#Unarmed	Grain	1	1/128	combat	
+Skeleton	Skeleton#Unarmed	Uncut sapphire	1	1/512	combat	
+Skeleton	Skeleton#Unarmed	Uncut emerald	1	1/1,024	combat	
+Skeleton	Skeleton#Unarmed	Uncut ruby	1	1/2,048	combat	
+Skeleton	Skeleton#Unarmed	Chaos talisman	1	1/5,461.33	combat	
+Skeleton	Skeleton#Unarmed	Nature talisman	1	1/5,461.33	combat	
+Skeleton	Skeleton#Unarmed	Uncut diamond	1	1/8,192	combat	
+Skeleton	Skeleton#Unarmed	Rune javelin	5	1/16,384	combat	
+Skeleton	Skeleton#Unarmed	Loop half of key	1	1/16,384	combat	
+Skeleton	Skeleton#Unarmed	Tooth half of key	1	1/16,384	combat	
+Skeleton	Skeleton#Unarmed	Rune spear	1	1/262,144	combat	
+Skeleton	Skeleton#Unarmed	Shield left half	1	1/524,288	combat	
+Skeleton	Skeleton#Unarmed	Dragon spear	1	1/699,050.67	combat	
+Skeleton	Skeleton#Unarmed	Looting bag	1	1/14	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Clue scroll (beginner)	1	1/100	combat	
+Skeleton	Skeleton#Unarmed	Skeleton champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Unarmed	Larran's key	1	1/1,109	combat	
+Skeleton	Skeleton#Unarmed	Slayer's enchantment	1	1/301	combat	
+Skeleton	Skeleton#Armed	Bones	1	Always	combat	
+Skeleton	Skeleton#Armed	Iron med helm	1	6/128	combat	
+Skeleton	Skeleton#Armed	Iron sword	1	4/128	combat	
+Skeleton	Skeleton#Armed	Iron axe	1	2/128	combat	
+Skeleton	Skeleton#Armed	Iron scimitar	1	1/128	combat	
+Skeleton	Skeleton#Armed	Air rune	12, 15	3/128	combat	
+Skeleton	Skeleton#Armed	Water rune	9	3/128	combat	
+Skeleton	Skeleton#Armed	Chaos rune	5	3/128	combat	
+Skeleton	Skeleton#Armed	Iron arrow	12	2/128	combat	
+Skeleton	Skeleton#Armed	Law rune	2	2/128	combat	
+Skeleton	Skeleton#Armed	Cosmic rune	2	1/128	combat	
+Skeleton	Skeleton#Armed	Grimy guam leaf	1	1/25.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy marrentill	1	1/34.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy tarromin	1	1/45.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy harralander	1	1/58.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy ranarr weed	1	1/74.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy irit leaf	1	1/102.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy avantoe	1	1/136.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy kwuarm	1	1/163.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy cadantine	1	1/204.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy lantadyme	1	1/273.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Grimy dwarf weed	1	1/273.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Coins	10	44/128	combat	
+Skeleton	Skeleton#Armed	Coins	5	25/128	combat	
+Skeleton	Skeleton#Armed	Coins	25	8/128	combat	
+Skeleton	Skeleton#Armed	Coins	45	4/128	combat	
+Skeleton	Skeleton#Armed	Coins	65	3/128	combat	
+Skeleton	Skeleton#Armed	Coins	1	2/128	combat	
+Skeleton	Skeleton#Armed	Bronze bar	1	5/128	combat	
+Skeleton	Skeleton#Armed	Uncut sapphire	1	1/256	combat	
+Skeleton	Skeleton#Armed	Uncut emerald	1	1/512	combat	
+Skeleton	Skeleton#Armed	Uncut ruby	1	1/1,024	combat	
+Skeleton	Skeleton#Armed	Chaos talisman	1	1/2,730.67	combat	
+Skeleton	Skeleton#Armed	Nature talisman	1	1/2,730.67	combat	
+Skeleton	Skeleton#Armed	Uncut diamond	1	1/4,096	combat	
+Skeleton	Skeleton#Armed	Rune javelin	5	1/8,192	combat	
+Skeleton	Skeleton#Armed	Loop half of key	1	1/8,192	combat	
+Skeleton	Skeleton#Armed	Tooth half of key	1	1/8,192	combat	
+Skeleton	Skeleton#Armed	Rune spear	1	1/131,072	combat	
+Skeleton	Skeleton#Armed	Shield left half	1	1/262,144	combat	
+Skeleton	Skeleton#Armed	Dragon spear	1	1/349,525.33	combat	
+Skeleton	Skeleton#Armed	Looting bag	1	1/14	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Clue scroll (beginner)	1	1/100	combat	
+Skeleton	Skeleton#Armed	Skeleton champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Skeleton	Skeleton#Armed	Larran's key	1	1/1,144	combat	
+Skeleton	Skeleton#Armed	Slayer's enchantment	1	1/301	combat	
+Zombie	Zombie#Level 13	Bones	1	Always	combat	
+Zombie	Zombie#Level 13	Bronze med helm	1	4/128	combat	
+Zombie	Zombie#Level 13	Bronze longsword	1	1/128	combat	
+Zombie	Zombie#Level 13	Iron axe	1	1/128	combat	
+Zombie	Zombie#Level 13	Iron arrow	5	7/128	combat	
+Zombie	Zombie#Level 13	Body rune	6	5/128	combat	
+Zombie	Zombie#Level 13	Mind rune	5	5/128	combat	
+Zombie	Zombie#Level 13	Air rune	13	4/128	combat	
+Zombie	Zombie#Level 13	Iron arrow	8	4/128	combat	
+Zombie	Zombie#Level 13	Steel arrow	5	2/128	combat	
+Zombie	Zombie#Level 13	Nature rune	6	1/128	combat	
+Zombie	Zombie#Level 13	Grimy guam leaf	1	1/20.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy marrentill	1	1/27.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy tarromin	1	1/36.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy harralander	1	1/46.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy ranarr weed	1	1/59.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy irit leaf	1	1/81.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy avantoe	1	1/109.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy kwuarm	1	1/131.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy cadantine	1	1/163.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy lantadyme	1	1/218.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Grimy dwarf weed	1	1/218.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Coins	10	36/128	combat	
+Zombie	Zombie#Level 13	Coins	4	4/128	combat	
+Zombie	Zombie#Level 13	Coins	18	3/128	combat	
+Zombie	Zombie#Level 13	Coins	13	2/128	combat	
+Zombie	Zombie#Level 13	Coins	28	2/128	combat	
+Zombie	Zombie#Level 13	Fishing bait	5	37/128	combat	
+Zombie	Zombie#Level 13	Copper ore	1	2/128	combat	
+Zombie	Zombie#Level 13	Zombie bone#Unpolished	1	1/4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 13	Zombie champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 18	Bones	1	Always	combat	
+Zombie	Zombie#Level 18	Zombie bone#Unpolished	1	1/4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 18	Zombie champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Bones	1	Always	combat	
+Zombie	Zombie#Level 24	Iron mace	1	3/128	combat	
+Zombie	Zombie#Level 24	Iron dagger	1	2/128	combat	
+Zombie	Zombie#Level 24	Bronze kiteshield	1	1/128	combat	
+Zombie	Zombie#Level 24	Mithril arrow	1	3/128	combat	
+Zombie	Zombie#Level 24	Body rune	3	2/128	combat	
+Zombie	Zombie#Level 24	Air rune	3	3/128	combat	
+Zombie	Zombie#Level 24	Chaos rune	4	1/128	combat	
+Zombie	Zombie#Level 24	Cosmic rune	2	1/128	combat	
+Zombie	Zombie#Level 24	Fire rune	7	1/128	combat	
+Zombie	Zombie#Level 24	Grimy guam leaf	1	1/17.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy marrentill	1	1/22.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy tarromin	1	1/30.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy harralander	1	1/39	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy ranarr weed	1	1/49.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy irit leaf	1	1/68.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy avantoe	1	1/91	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy kwuarm	1	1/109.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy cadantine	1	1/136.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy lantadyme	1	1/182	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Grimy dwarf weed	1	1/182	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Coins	10	40/128	combat	
+Zombie	Zombie#Level 24	Coins	18	21/128	combat	
+Zombie	Zombie#Level 24	Coins	26	8/128	combat	
+Zombie	Zombie#Level 24	Coins	35	6/128	combat	
+Zombie	Zombie#Level 24	Coins	1	2/128	combat	
+Zombie	Zombie#Level 24	Fishing bait	7	26/128	combat	
+Zombie	Zombie#Level 24	Tinderbox	1	2/128	combat	
+Zombie	Zombie#Level 24	Eye of newt	1	1/128	combat	
+Zombie	Zombie#Level 24	Tin ore	1	1/128	combat	
+Zombie	Zombie#Level 24	Uncut sapphire	1	1/512	combat	
+Zombie	Zombie#Level 24	Uncut emerald	1	1/1,024	combat	
+Zombie	Zombie#Level 24	Uncut ruby	1	1/2,048	combat	
+Zombie	Zombie#Level 24	Chaos talisman	1	1/5,461.33	combat	
+Zombie	Zombie#Level 24	Nature talisman	1	1/5,461.33	combat	
+Zombie	Zombie#Level 24	Uncut diamond	1	1/8,192	combat	
+Zombie	Zombie#Level 24	Rune javelin	5	1/16,384	combat	
+Zombie	Zombie#Level 24	Loop half of key	1	1/16,384	combat	
+Zombie	Zombie#Level 24	Tooth half of key	1	1/16,384	combat	
+Zombie	Zombie#Level 24	Rune spear	1	1/262,144	combat	
+Zombie	Zombie#Level 24	Shield left half	1	1/524,288	combat	
+Zombie	Zombie#Level 24	Dragon spear	1	1/699,050.67	combat	
+Zombie	Zombie#Level 24	Zombie bone#Unpolished	1	1/4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Zombie	Zombie#Level 24	Zombie champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Bones	1	Always	combat	
+Hobgoblin	Hobgoblin#Unarmed	Bronze spear	1	3/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Iron sword	1	3/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Steel dagger	1	3/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Iron spear	1	2/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Steel spear	1	2/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Steel longsword	1	1/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Law rune	2	3/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Water rune	2	2/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Fire rune	7	2/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Body rune	6	2/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Chaos rune	3	2/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Nature rune	4	2/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Cosmic rune	2	1/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Grimy guam leaf	1	1/73.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy marrentill	1	1/97.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy tarromin	1	1/130	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy harralander	1	1/167.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy ranarr weed	1	1/212.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy irit leaf	1	1/292.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy avantoe	1	1/390.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy kwuarm	1	1/468.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy cadantine	1	1/585.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy lantadyme	1	1/780.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Grimy dwarf weed	1	1/780.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Potato seed	4	1/19	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Onion seed	4	1/25	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Cabbage seed	4	1/38	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Tomato seed	3	1/77	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Sweetcorn seed	3	1/155	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Strawberry seed	2	1/311	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Watermelon seed	2	1/651	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Snape grass seed	2	1/896	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Coins	5	18/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Coins	15	16/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Coins	28	16/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Coins	5	12/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Coins	10	7/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Coins	62	4/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Coins	42	3/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Coins	1	1/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Trading sticks	1	1/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Trading sticks	5	12/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Trading sticks	15	16/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Trading sticks	28	16/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Trading sticks	42	3/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Trading sticks	62	4/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Limpwurt root	1	22/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Goblin mail	1	5/128	combat	
+Hobgoblin	Hobgoblin#Unarmed	Uncut sapphire	1	1/256	combat	
+Hobgoblin	Hobgoblin#Unarmed	Uncut emerald	1	1/512	combat	
+Hobgoblin	Hobgoblin#Unarmed	Uncut ruby	1	1/1,024	combat	
+Hobgoblin	Hobgoblin#Unarmed	Chaos talisman	1	1/2,730.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Nature talisman	1	1/2,730.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Uncut diamond	1	1/4,096	combat	
+Hobgoblin	Hobgoblin#Unarmed	Rune javelin	5	1/8,192	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Loop half of key	1	1/8,192	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Tooth half of key	1	1/8,192	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Rune spear	1	1/131,072	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Shield left half	1	1/262,144	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Dragon spear	1	1/349,525.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Looting bag	1	1/5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Unarmed	Clue scroll (beginner)	1	1/70	combat	
+Hobgoblin	Hobgoblin#Unarmed	Hobgoblin champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Bones	1	Always	combat	
+Hobgoblin	Hobgoblin#Armed	Iron sword	1	3/128	combat	
+Hobgoblin	Hobgoblin#Armed	Steel dagger	1	3/128	combat	
+Hobgoblin	Hobgoblin#Armed	Steel longsword	1	1/128	combat	
+Hobgoblin	Hobgoblin#Armed	Law rune	2	3/128	combat	
+Hobgoblin	Hobgoblin#Armed	Water rune	2	2/128	combat	
+Hobgoblin	Hobgoblin#Armed	Fire rune	7	2/128	combat	
+Hobgoblin	Hobgoblin#Armed	Body rune	6	2/128	combat	
+Hobgoblin	Hobgoblin#Armed	Chaos rune	3	2/128	combat	
+Hobgoblin	Hobgoblin#Armed	Nature rune	4	2/128	combat	
+Hobgoblin	Hobgoblin#Armed	Cosmic rune	2	1/128	combat	
+Hobgoblin	Hobgoblin#Armed	Iron javelin	5	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy guam leaf	1	1/73.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy marrentill	1	1/97.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy tarromin	1	1/130	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy harralander	1	1/167.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy ranarr weed	1	1/212.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy irit leaf	1	1/292.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy avantoe	1	1/390.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy kwuarm	1	1/468.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy cadantine	1	1/585.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy lantadyme	1	1/780.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Grimy dwarf weed	1	1/780.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Limpwurt seed	1	1/81.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Strawberry seed	1	1/85.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Marrentill seed	1	1/89.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Jangerberry seed	1	1/121.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Tarromin seed	1	1/131.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Wildblood seed	1	1/134.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Watermelon seed	1	1/177.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Harralander seed	1	1/199.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Snape grass seed	1	1/279.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Ranarr seed	1	1/286.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Whiteberry seed	1	1/328.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Mushroom spore	1	1/385.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Toadflax seed	1	1/414	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Belladonna seed	1	1/621	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Irit seed	1	1/621	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Poison ivy seed	1	1/859.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Avantoe seed	1	1/931.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Cactus seed	1	1/931.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Kwuarm seed	1	1/1,242.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Potato cactus seed	1	1/1,397.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Snapdragon seed	1	1/2,235.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Cadantine seed	1	1/2,794.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Lantadyme seed	1	1/3,726.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Dwarf weed seed	1	1/5,589.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Torstol seed	1	1/11,178.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Coins	15	34/128	combat	
+Hobgoblin	Hobgoblin#Armed	Coins	5	24/128	combat	
+Hobgoblin	Hobgoblin#Armed	Coins	10	7/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Hobgoblin	Hobgoblin#Armed	Coins	28	4/128	combat	
+Hobgoblin	Hobgoblin#Armed	Coins	62	4/128	combat	
+Hobgoblin	Hobgoblin#Armed	Coins	42	3/128	combat	
+Hobgoblin	Hobgoblin#Armed	Coins	1	3/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Coins	1	1/128	combat	
+Hobgoblin	Hobgoblin#Armed	Limpwurt root	1	21/128	combat	
+Hobgoblin	Hobgoblin#Armed	Goblin mail	1	5/128	combat	
+Hobgoblin	Hobgoblin#Armed	Uncut sapphire	1	1/256	combat	
+Hobgoblin	Hobgoblin#Armed	Uncut emerald	1	1/512	combat	
+Hobgoblin	Hobgoblin#Armed	Uncut ruby	1	1/1,024	combat	
+Hobgoblin	Hobgoblin#Armed	Chaos talisman	1	1/2,730.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Nature talisman	1	1/2,730.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Uncut diamond	1	1/4,096	combat	
+Hobgoblin	Hobgoblin#Armed	Rune javelin	5	1/8,192	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Loop half of key	1	1/8,192	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Tooth half of key	1	1/8,192	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Rune spear	1	1/131,072	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Shield left half	1	1/262,144	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Dragon spear	1	1/349,525.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Hobgoblin	Hobgoblin#Armed	Hobgoblin champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Big bones	1	Always	combat	
+Ice giant	Ice giant#Regular	Iron 2h sword	1	5/128	combat	
+Ice giant	Ice giant#Regular	Black kiteshield	1	5/128	combat	
+Ice giant	Ice giant#Regular	Steel axe	1	4/128	combat	
+Ice giant	Ice giant#Regular	Steel sword	1	4/128	combat	
+Ice giant	Ice giant#Regular	Iron platelegs	1	1/128	combat	
+Ice giant	Ice giant#Regular	Mithril mace	1	1/128	combat	
+Ice giant	Ice giant#Regular	Mithril sq shield	1	1/128	combat	
+Ice giant	Ice giant#Regular	Adamant arrow	5	6/128	combat	
+Ice giant	Ice giant#Regular	Nature rune	6	4/128	combat	
+Ice giant	Ice giant#Regular	Mind rune	24	3/128	combat	
+Ice giant	Ice giant#Regular	Body rune	37	3/128	combat	
+Ice giant	Ice giant#Regular	Law rune	3	2/128	combat	
+Ice giant	Ice giant#Regular	Water rune	12	1/128	combat	
+Ice giant	Ice giant#Regular	Cosmic rune	4	1/128	combat	
+Ice giant	Ice giant#Regular	Death rune	3	1/128	combat	
+Ice giant	Ice giant#Regular	Blood rune	2	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Limpwurt seed	1	1/122.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Strawberry seed	1	1/128	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Marrentill seed	1	1/134.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Jangerberry seed	1	1/182.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Tarromin seed	1	1/197.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Wildblood seed	1	1/202	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Watermelon seed	1	1/266.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Harralander seed	1	1/299.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Snape grass seed	1	1/419.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Ranarr seed	1	1/429.9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Whiteberry seed	1	1/493.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Mushroom spore	1	1/578.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Toadflax seed	1	1/621	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Belladonna seed	1	1/931.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Irit seed	1	1/931.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Poison ivy seed	1	1/1,289.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Avantoe seed	1	1/1,397.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Cactus seed	1	1/1,397.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Kwuarm seed	1	1/1,863.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Potato cactus seed	1	1/2,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Snapdragon seed	1	1/3,353.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Cadantine seed	1	1/4,192	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Lantadyme seed	1	1/5,589.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Dwarf weed seed	1	1/8,384	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Torstol seed	1	1/16,768	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Coins	117	32/128	combat	
+Ice giant	Ice giant#Regular	Coins	53	12/128	combat	
+Ice giant	Ice giant#Regular	Coins	196	10/128	combat	
+Ice giant	Ice giant#Regular	Coins	5	8/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Ice giant	Ice giant#Regular	Coins	8	7/128	combat	
+Ice giant	Ice giant#Regular	Coins	22	6/128	combat	
+Ice giant	Ice giant#Regular	Coins	400	2/128	combat	
+Ice giant	Ice giant#Regular	Jug of wine	1	3/128	combat	
+Ice giant	Ice giant#Regular	Mithril ore	1	1/128	combat	
+Ice giant	Ice giant#Regular	Banana	1	1/128	combat	
+Ice giant	Ice giant#Regular	Uncut sapphire	1	1/128	combat	
+Ice giant	Ice giant#Regular	Uncut emerald	1	1/256	combat	
+Ice giant	Ice giant#Regular	Uncut ruby	1	1/512	combat	
+Ice giant	Ice giant#Regular	Chaos talisman	1	1/1,365.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Nature talisman	1	1/1,365.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Uncut diamond	1	1/2,048	combat	
+Ice giant	Ice giant#Regular	Rune javelin	5	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Loop half of key	1	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Tooth half of key	1	1/4,096	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Rune spear	1	1/65,536	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Shield left half	1	1/131,072	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Dragon spear	1	1/174,762.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Ice giant ribs	1	1/4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Ensouled giant head	1	1/21	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Clue scroll (beginner)	1	1/40	combat	
+Ice giant	Ice giant#Regular	Looting bag	1	1/3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Long bone	1	1/400	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Giant champion scroll	1	1/5,000	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Curved bone	1	1/5,012.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Frozen tear	6	Unknown	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Tooth half of key (moon key)	1	1/1,026	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Larran's key	1	1/318	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Regular	Slayer's enchantment	1	1/264	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Ice giant	Ice giant#Wilderness Slayer Cave	Big bones	1	Always	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Mithril axe	1	4/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Adamant sword	1	4/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Mithril platelegs	1	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Adamant dagger	1	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Adamant mace	1	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Adamant sq shield	1	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Adamant kiteshield	1	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Rune dagger	1	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Adamant arrow	5–14	6/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Nature rune	6	4/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Death rune	5	3/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Law rune	3	2/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blood rune	5	2/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Cosmic rune	4	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Chaos rune	15	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Death rune	3	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Limpwurt seed	1	1/36.5	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Strawberry seed	1	1/38.2	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Marrentill seed	1	1/40	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Jangerberry seed	1	1/54.3	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Tarromin seed	1	1/58.8	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Wildblood seed	1	1/60.2	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Watermelon seed	1	1/79.3	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Harralander seed	1	1/89.3	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Snape grass seed	1	1/125	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Ranarr seed	1	1/128.2	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Whiteberry seed	1	1/147	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Mushroom spore	1	1/172.4	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Toadflax seed	1	1/185.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Belladonna seed	1	1/277.7	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Irit seed	1	1/277.7	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Poison ivy seed	1	1/384.5	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Avantoe seed	1	1/416.5	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Cactus seed	1	1/416.5	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Kwuarm seed	1	1/555.4	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Potato cactus seed	1	1/624.8	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Snapdragon seed	1	1/999.6	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Cadantine seed	1	1/1,249.5	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Lantadyme seed	1	1/1,666.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Dwarf weed seed	1	1/2,499.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Torstol seed	1	1/4,998.2	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Coins	100	6/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Jug of wine	1	3/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Mithril ore	3 (noted)	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Uncut sapphire	1	1/62	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Uncut emerald	1	1/124	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Uncut ruby	1	1/248	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Chaos talisman	1	1/661.33	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Uncut diamond	1	1/992	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Rune javelin	5	1/1,984	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Loop half of key	1	1/1,984	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Tooth half of key	1	1/1,984	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Rune spear	1	1/31,744	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Shield left half	1	1/63,488	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Dragon spear	1	1/84,650.67	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Looting bag	1	1/3	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Ensouled giant head	1	1/21	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Long bone	1	1/400	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Giant champion scroll	1	1/5,000	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Curved bone	1	1/5,012.5	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Larran's key	1	1/130	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Slayer's enchantment	1	1/240	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blighted anglerfish	1–2	1/10.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blighted manta ray	1–2	1/10.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blighted karambwan	1–2	1/15.2	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blighted teleport spell sack	1–10	1/15.2	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blighted ancient ice sack	1–10	1/15.2	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blighted vengeance sack	1–10	1/15.2	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blighted entangle sack	1–10	1/7.6	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Blighted super restore(4)	1	1/30.4	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Revenant cave teleport	1	1/30.4	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Dareeyak teleport (tablet)	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Wilderness crabs teleport	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Carrallanger teleport (tablet)	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Paddewwa teleport (tablet)	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Annakarl teleport (tablet)	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Lassar teleport (tablet)	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Kharyrll teleport (tablet)	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Senntisten teleport (tablet)	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Ghorrock teleport (tablet)	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Target teleport	1	1/152.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Magic shortbow scroll	1	1/380.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Ring of wealth scroll	1	1/380.1	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Trouver parchment	2	1/1,520.5	combat	
+Ice giant	Ice giant#Wilderness Slayer Cave	Looting bag note	1	1/1,520.5	combat	
+Black knight	Black Knight	Bones	1	Always	combat	
+Black knight	Black Knight	Iron sword	1	4/128	combat	
+Black knight	Black Knight	Iron full helm	1	2/128	combat	
+Black knight	Black Knight	Steel mace	1	1/128	combat	
+Black knight	Black Knight	Mithril arrow	3	4/128	combat	
+Black knight	Black Knight	Body rune	9	3/128	combat	
+Black knight	Black Knight	Chaos rune	6	3/128	combat	
+Black knight	Black Knight	Earth rune	10	3/128	combat	
+Black knight	Black Knight	Death rune	2	2/128	combat	
+Black knight	Black Knight	Law rune	3	2/128	combat	
+Black knight	Black Knight	Cosmic rune	7	1/128	combat	
+Black knight	Black Knight	Mind rune	2	1/128	combat	
+Black knight	Black Knight	Grimy guam leaf	1	1/170.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy marrentill	1	1/227.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy tarromin	1	1/303.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy harralander	1	1/390.1	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy ranarr weed	1	1/496.5	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy irit leaf	1	1/682.7	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy avantoe	1	1/910.2	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy kwuarm	1	1/1,092.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy cadantine	1	1/1,365.3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy lantadyme	1	1/1,820.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Grimy dwarf weed	1	1/1,820.4	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Potato seed	4	1/19	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Onion seed	4	1/25	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Cabbage seed	4	1/38	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Tomato seed	3	1/77	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Sweetcorn seed	3	1/155	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Strawberry seed	2	1/311	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Watermelon seed	2	1/651	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Snape grass seed	2	1/896	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Steel bar	1	6/128	combat	
+Black knight	Black Knight	Tin ore	1	1/128	combat	
+Black knight	Black Knight	Pot of flour	1	1/128	combat	
+Black knight	Black Knight	Coins	35	21/128	combat	
+Black knight	Black Knight	Coins	5	18/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Black knight	Black Knight	Coins	6	11/128	combat	
+Black knight	Black Knight	Coins	58	10/128	combat	
+Black knight	Black Knight	Coins	12	9/128	combat	
+Black knight	Black Knight	Coins	10	3/128	combat	<sub title="Free-to-play-only" style="cursor:help; margin-left:3px;">(f)</sub>
+Black knight	Black Knight	Coins	80	2/128	combat	
+Black knight	Black Knight	Coins	1	14/128	combat	
+Black knight	Black Knight	Bread	1	1/128	combat	
+Black knight	Black Knight	Uncut sapphire	1	1/170.67	combat	
+Black knight	Black Knight	Uncut emerald	1	1/341.33	combat	
+Black knight	Black Knight	Uncut ruby	1	1/682.67	combat	
+Black knight	Black Knight	Chaos talisman	1	1/1,820.44	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Nature talisman	1	1/1,820.44	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Uncut diamond	1	1/2,730.67	combat	
+Black knight	Black Knight	Rune javelin	5	1/5,461.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Loop half of key	1	1/5,461.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Tooth half of key	1	1/5,461.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Rune spear	1	1/87,381.33	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Shield left half	1	1/174,762.67	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Dragon spear	1	1/233,016.89	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Looting bag	1	1/9	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Black knight	Black Knight	Larran's key	1	1/762	combat	
+Black knight	Black Knight	Slayer's enchantment	1	1/287	combat	
+Greater demon	Greater demon#Regular	Vile ashes	1, 2	Always	combat	
+Greater demon	Greater demon#Regular	Steel 2h sword	1	4/128	combat	
+Greater demon	Greater demon#Regular	Steel axe	1	3/128	combat	
+Greater demon	Greater demon#Regular	Steel battleaxe	1	3/128	combat	
+Greater demon	Greater demon#Regular	Mithril kiteshield	1	1/128	combat	
+Greater demon	Greater demon#Regular	Adamant platelegs	1	1/128	combat	
+Greater demon	Greater demon#Regular	Rune full helm	1	1/128	combat	
+Greater demon	Greater demon#Regular	Fire rune	75	8/128	combat	
+Greater demon	Greater demon#Regular	Chaos rune	15	3/128	combat	
+Greater demon	Greater demon#Regular	Death rune	5	3/128	combat	
+Greater demon	Greater demon#Regular	Fire rune	37	1/128	combat	
+Greater demon	Greater demon#Regular	Coins	132	40/128	combat	
+Greater demon	Greater demon#Regular	Coins	44	29/128	combat	
+Greater demon	Greater demon#Regular	Coins	220	10/128	combat	
+Greater demon	Greater demon#Regular	Coins	11	7/128	combat	
+Greater demon	Greater demon#Regular	Coins	460	1/128	combat	
+Greater demon	Greater demon#Regular	Tuna	1	3/128	combat	
+Greater demon	Greater demon#Regular	Gold bar	1	2/128	combat	
+Greater demon	Greater demon#Regular	Thread	10	1/128	combat	
+Greater demon	Greater demon#Regular	Uncut sapphire	1	1/102.4	combat	
+Greater demon	Greater demon#Regular	Uncut emerald	1	1/204.8	combat	
+Greater demon	Greater demon#Regular	Uncut ruby	1	1/409.6	combat	
+Greater demon	Greater demon#Regular	Chaos talisman	1	1/1,092.27	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Nature talisman	1	1/1,092.27	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Uncut diamond	1	1/1,638.4	combat	
+Greater demon	Greater demon#Regular	Rune javelin	5	1/3,276.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Loop half of key	1	1/3,276.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Tooth half of key	1	1/3,276.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Rune spear	1	1/52,428.8	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Shield left half	1	1/104,857.6	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Dragon spear	1	1/139,810.13	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Looting bag	1	1/3	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Ensouled demon head	1	1/40	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Brimstone key	1	1/112	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Clue scroll (hard)	1	1/128	combat	
+Greater demon	Greater demon#Catacombs of Kourend	Ancient shard	1	1/256	combat	
+Greater demon	Greater demon#Catacombs of Kourend	Dark totem base	1	1/385	combat	
+Greater demon	Greater demon#Catacombs of Kourend	Dark totem middle	1	1/385	combat	
+Greater demon	Greater demon#Catacombs of Kourend	Dark totem top	1	1/385	combat	
+Greater demon	Greater demon#Regular	Larran's key	1	1/96	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Regular	Slayer's enchantment	1	1/249	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Greater demon	Greater demon#Chasm of Fire	Contract of Glyphic Attenuation	1	1/81	combat	
+Greater demon	Greater demon#Chasm of Fire	Contract of Bloodied Blows	1	1/81	combat	
+Greater demon	Greater demon#Chasm of Fire	Contract of Divine Severance	1	1/81	combat	
+Greater demon	Greater demon#Chasm of Fire	Contract of Forfeit Breath	1	1/81	combat	
+Greater demon	Greater demon#Chasm of Fire	Contract of Sensory Clouding	1	1/81	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Vile ashes	1	Always	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Adamant 2h sword	1	4/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Adamant axe	1	3/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Adamant battleaxe	1	2/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Adamant kiteshield	1	1/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Adamant platelegs	1	1/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Rune full helm	1	1/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Chaos rune	40	5/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Death rune	5	5/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Death rune	15	2/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blood rune	20	1/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Coins	150	7/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Gold bar	10 (noted)	3/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Gold ore	10 (noted)	1/41	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Uncut sapphire	1	1/32.8	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Uncut emerald	1	1/65.6	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Uncut ruby	1	1/131.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Chaos talisman	1	1/349.87	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Uncut diamond	1	1/524.8	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Rune javelin	5	1/1,049.6	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Loop half of key	1	1/1,049.6	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Tooth half of key	1	1/1,049.6	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Rune spear	1	1/16,793.6	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Shield left half	1	1/33,587.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Dragon spear	1	1/44,782.93	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Looting bag	1	1/3	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Ensouled demon head	1	1/40	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Clue scroll (hard)	1	1/128	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Larran's key	1	1/81	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Slayer's enchantment	1	1/224	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blighted anglerfish	1–2	1/10.9	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blighted manta ray	1–2	1/10.9	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blighted karambwan	1–2	1/16.3	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blighted teleport spell sack	1–10	1/16.3	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blighted ancient ice sack	1–10	1/16.3	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blighted vengeance sack	1–10	1/16.3	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blighted entangle sack	1–10	1/8.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Blighted super restore(4)	1	1/32.6	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Revenant cave teleport	1	1/32.6	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Dareeyak teleport (tablet)	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Wilderness crabs teleport	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Carrallanger teleport (tablet)	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Paddewwa teleport (tablet)	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Annakarl teleport (tablet)	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Lassar teleport (tablet)	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Kharyrll teleport (tablet)	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Senntisten teleport (tablet)	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Ghorrock teleport (tablet)	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Target teleport	1	1/163.2	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Magic shortbow scroll	1	1/408.1	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Ring of wealth scroll	1	1/408.1	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Trouver parchment	2	1/1,632.4	combat	
+Greater demon	Greater demon#Wilderness Slayer Cave	Looting bag note	1	1/1,632.4	combat	
+Blue dragon	Blue dragon	Blue dragonhide	1	Always	combat	
+Blue dragon	Blue dragon	Dragon bones	1	Always	combat	
+Blue dragon	Blue dragon	Steel platelegs	1	4/128	combat	
+Blue dragon	Blue dragon	Mithril axe	1	3/128	combat	
+Blue dragon	Blue dragon	Steel battleaxe	1	3/128	combat	
+Blue dragon	Blue dragon	Mithril spear	1	2/128	combat	
+Blue dragon	Blue dragon	Adamant full helm	1	1/128	combat	
+Blue dragon	Blue dragon	Mithril kiteshield	1	1/128	combat	
+Blue dragon	Blue dragon	Rune dagger	1	1/128	combat	
+Blue dragon	Blue dragon	Water rune	75	8/128	combat	
+Blue dragon	Blue dragon	Nature rune	15	5/128	combat	
+Blue dragon	Blue dragon	Law rune	3	3/128	combat	
+Blue dragon	Blue dragon	Fire rune	37	1/128	combat	
+Blue dragon	Blue dragon	Grimy guam leaf	1	1/34.1	combat	
+Blue dragon	Blue dragon	Grimy marrentill	1	1/45.5	combat	
+Blue dragon	Blue dragon	Grimy tarromin	1	1/60.7	combat	
+Blue dragon	Blue dragon	Grimy harralander	1	1/78	combat	
+Blue dragon	Blue dragon	Grimy ranarr weed	1	1/99.3	combat	
+Blue dragon	Blue dragon	Grimy irit leaf	1	1/136.5	combat	
+Blue dragon	Blue dragon	Grimy avantoe	1	1/182	combat	
+Blue dragon	Blue dragon	Grimy kwuarm	1	1/218.5	combat	
+Blue dragon	Blue dragon	Grimy cadantine	1	1/273.1	combat	
+Blue dragon	Blue dragon	Grimy lantadyme	1	1/364.1	combat	
+Blue dragon	Blue dragon	Grimy dwarf weed	1	1/364.1	combat	
+Blue dragon	Blue dragon	Coins	44	29/128	combat	
+Blue dragon	Blue dragon	Coins	132	25/128	combat	
+Blue dragon	Blue dragon	Coins	200	10/128	combat	
+Blue dragon	Blue dragon	Coins	11	5/128	combat	
+Blue dragon	Blue dragon	Coins	440	1/128	combat	
+Blue dragon	Blue dragon	Adamantite ore	1	3/128	combat	
+Blue dragon	Blue dragon	Bass	1	3/128	combat	
+Blue dragon	Blue dragon	Uncut sapphire	1	1/102.4	combat	
+Blue dragon	Blue dragon	Uncut emerald	1	1/204.8	combat	
+Blue dragon	Blue dragon	Uncut ruby	1	1/409.6	combat	
+Blue dragon	Blue dragon	Chaos talisman	1	1/1,092.27	combat	
+Blue dragon	Blue dragon	Nature talisman	1	1/1,092.27	combat	
+Blue dragon	Blue dragon	Uncut diamond	1	1/1,638.4	combat	
+Blue dragon	Blue dragon	Rune javelin	5	1/3,276.8	combat	
+Blue dragon	Blue dragon	Loop half of key	1	1/3,276.8	combat	
+Blue dragon	Blue dragon	Tooth half of key	1	1/3,276.8	combat	
+Blue dragon	Blue dragon	Rune spear	1	1/52,428.8	combat	
+Blue dragon	Blue dragon	Shield left half	1	1/104,857.6	combat	
+Blue dragon	Blue dragon	Dragon spear	1	1/139,810.13	combat	
+Blue dragon	Blue dragon	Ensouled dragon head	1	1/50	combat	
+Blue dragon	Blue dragon	Scaly blue dragonhide	1	1/50	combat	
+Blue dragon	Blue dragon	Brimstone key	1	1/98	combat	
+Blue dragon	Blue dragon	Frozen tear	8	1/100	combat	
+Blue dragon	Blue dragon	Tooth half of key (moon key)	1	1/636	combat	
+Blue dragon	Blue dragon	Clue scroll (hard)	1	1/128	combat	
+Ankou	Ankou#Regular	Bones	1	Always	combat	
+Ankou	Ankou#Regular	Black knife	1	1/100	combat	
+Ankou	Ankou#Regular	Black robe	1	1/100	combat	
+Ankou	Ankou#Regular	Death rune	10	10/100	combat	
+Ankou	Ankou#Regular	Blood rune	11	6/100	combat	
+Ankou	Ankou#Regular	Adamant arrow	5–14	4/100	combat	
+Ankou	Ankou#Regular	Law rune	2	7/100	combat	
+Ankou	Ankou#Regular	Blood rune	5	3/100	combat	
+Ankou	Ankou#Regular	Grimy guam leaf	1	1/133.3	combat	
+Ankou	Ankou#Regular	Grimy marrentill	1	1/177.8	combat	
+Ankou	Ankou#Regular	Grimy tarromin	1	1/237	combat	
+Ankou	Ankou#Regular	Grimy harralander	1	1/304.8	combat	
+Ankou	Ankou#Regular	Grimy ranarr weed	1	1/387.9	combat	
+Ankou	Ankou#Regular	Grimy irit leaf	1	1/533.3	combat	
+Ankou	Ankou#Regular	Grimy avantoe	1	1/711.1	combat	
+Ankou	Ankou#Regular	Grimy kwuarm	1	1/853.3	combat	
+Ankou	Ankou#Regular	Grimy cadantine	1	1/1,066.7	combat	
+Ankou	Ankou#Regular	Grimy lantadyme	1	1/1,422.2	combat	
+Ankou	Ankou#Regular	Grimy dwarf weed	1	1/1,422.2	combat	
+Ankou	Ankou#Regular	Limpwurt seed	1	1/765	combat	
+Ankou	Ankou#Regular	Strawberry seed	1	1/800	combat	
+Ankou	Ankou#Regular	Marrentill seed	1	1/838.4	combat	
+Ankou	Ankou#Regular	Jangerberry seed	1	1/1,139.1	combat	
+Ankou	Ankou#Regular	Tarromin seed	1	1/1,232.9	combat	
+Ankou	Ankou#Regular	Wildblood seed	1	1/1,262.7	combat	
+Ankou	Ankou#Regular	Watermelon seed	1	1/1,663.5	combat	
+Ankou	Ankou#Regular	Harralander seed	1	1/1,871.4	combat	
+Ankou	Ankou#Regular	Snape grass seed	1	1/2,620	combat	
+Ankou	Ankou#Regular	Ranarr seed	1	1/2,687.2	combat	
+Ankou	Ankou#Regular	Whiteberry seed	1	1/3,082.4	combat	
+Ankou	Ankou#Regular	Mushroom spore	1	1/3,613.8	combat	
+Ankou	Ankou#Regular	Toadflax seed	1	1/3,881.5	combat	
+Ankou	Ankou#Regular	Belladonna seed	1	1/5,822.2	combat	
+Ankou	Ankou#Regular	Irit seed	1	1/5,822.2	combat	
+Ankou	Ankou#Regular	Poison ivy seed	1	1/8,061.5	combat	
+Ankou	Ankou#Regular	Avantoe seed	1	1/8,733.3	combat	
+Ankou	Ankou#Regular	Cactus seed	1	1/8,733.3	combat	
+Ankou	Ankou#Regular	Kwuarm seed	1	1/11,644.4	combat	
+Ankou	Ankou#Regular	Potato cactus seed	1	1/13,100	combat	
+Ankou	Ankou#Regular	Snapdragon seed	1	1/20,960	combat	
+Ankou	Ankou#Regular	Cadantine seed	1	1/26,200	combat	
+Ankou	Ankou#Regular	Lantadyme seed	1	1/34,933.3	combat	
+Ankou	Ankou#Regular	Dwarf weed seed	1	1/52,400	combat	
+Ankou	Ankou#Regular	Torstol seed	1	1/104,800	combat	
+Ankou	Ankou#Regular	Pure essence	15 (noted)	5/100	combat	
+Ankou	Ankou#Regular	Mithril ore	3–7 (noted)	2/100	combat	
+Ankou	Ankou#Regular	Coins	8	33/100	combat	
+Ankou	Ankou#Regular	Coins	5–204	10/100	combat	
+Ankou	Ankou#Regular	Dark fishing bait	60	38/100	combat	
+Ankou	Ankou#Regular	Left skull half	1	3/100	combat	
+Ankou	Ankou#Regular	Bass	1	2/100	combat	
+Ankou	Ankou#Regular	Weapon poison	1	2/100	combat	
+Ankou	Ankou#Regular	Fried mushrooms	1	1/100	combat	
+Ankou	Ankou#Regular	Uncut sapphire	1	1/200	combat	
+Ankou	Ankou#Regular	Uncut emerald	1	1/400	combat	
+Ankou	Ankou#Regular	Uncut ruby	1	1/800	combat	
+Ankou	Ankou#Regular	Chaos talisman	1	1/2,133.33	combat	
+Ankou	Ankou#Regular	Nature talisman	1	1/2,133.33	combat	
+Ankou	Ankou#Regular	Uncut diamond	1	1/3,200	combat	
+Ankou	Ankou#Regular	Rune javelin	5	1/6,400	combat	
+Ankou	Ankou#Regular	Loop half of key	1	1/6,400	combat	
+Ankou	Ankou#Regular	Tooth half of key	1	1/6,400	combat	
+Ankou	Ankou#Regular	Rune spear	1	1/102,400	combat	
+Ankou	Ankou#Regular	Shield left half	1	1/204,800	combat	
+Ankou	Ankou#Regular	Dragon spear	1	1/273,066.67	combat	
+Ankou	Ankou#Regular	Reward casket (elite)	1	Always	combat	
+Ankou	Ankou#Level 86	Looting bag	1	1/3	combat	
+Ankou	Ankou#Regular	Brimstone key	1	1/225	combat	
+Ankou	Ankou#Regular	Clue scroll (hard)	1	1/512	combat	
+Ankou	Ankou#Catacombs of Kourend	Ancient shard	1	1/293	combat	
+Ankou	Ankou#Catacombs of Kourend	Dark totem base	1	1/440	combat	
+Ankou	Ankou#Catacombs of Kourend	Dark totem middle	1	1/440	combat	
+Ankou	Ankou#Catacombs of Kourend	Dark totem top	1	1/440	combat	
+Ankou	Ankou#Level 86	Larran's key	1	1/98	combat	
+Ankou	Ankou#Level 86	Slayer's enchantment	1	1/264	combat	
+Ankou	Ankou#Free-to-play	Bones	1	Always	combat	
+Ankou	Ankou#Free-to-play	Black robe	1	5/100	combat	
+Ankou	Ankou#Free-to-play	Adamant arrow	5–14	4/100	combat	
+Ankou	Ankou#Free-to-play	Law rune	2	20/100	combat	
+Ankou	Ankou#Free-to-play	Rune essence	15 (noted)	5/100	combat	
+Ankou	Ankou#Free-to-play	Mithril ore	3–7 (noted)	5/100	combat	
+Ankou	Ankou#Free-to-play	Coins	8	33/100	combat	
+Ankou	Ankou#Free-to-play	Coins	5–204	10/100	combat	
+Ankou	Ankou#Free-to-play	Coins	10	3/100	combat	
+Ankou	Ankou#Free-to-play	Coins	5	1/100	combat	
+Ankou	Ankou#Free-to-play	Fishing bait	60	33/100	combat	
+Ankou	Ankou#Free-to-play	Left skull half	1	3/100	combat	
+Ankou	Ankou#Free-to-play	Uncut sapphire	1	1/200	combat	
+Ankou	Ankou#Free-to-play	Uncut emerald	1	1/400	combat	
+Ankou	Ankou#Free-to-play	Uncut ruby	1	1/800	combat	
+Ankou	Ankou#Free-to-play	Uncut diamond	1	1/3,200	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Bones	1	Always	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Adamant platelegs	1	1/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Rune arrow	5–14	4/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Death rune	15	3/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Death rune	17	3/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blood rune	11	3/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blood rune	8	2/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blood rune	18	1/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy guam leaf	1	1/122.7	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy marrentill	1	1/163.6	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy tarromin	1	1/218.1	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy harralander	1	1/280.4	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy ranarr weed	1	1/356.8	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy irit leaf	1	1/490.7	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy avantoe	1	1/654.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy kwuarm	1	1/785.1	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy cadantine	1	1/981.3	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy lantadyme	1	1/1,308.4	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Grimy dwarf weed	1	1/1,308.4	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Limpwurt seed	1	1/703.8	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Strawberry seed	1	1/736	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Marrentill seed	1	1/771.3	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Jangerberry seed	1	1/1,048	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Tarromin seed	1	1/1,134.3	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Wildblood seed	1	1/1,161.6	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Watermelon seed	1	1/1,530.4	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Harralander seed	1	1/1,721.7	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Snape grass seed	1	1/2,410.4	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Ranarr seed	1	1/2,472.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Whiteberry seed	1	1/2,835.8	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Mushroom spore	1	1/3,324.7	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Toadflax seed	1	1/3,571	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Belladonna seed	1	1/5,356.4	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Irit seed	1	1/5,356.4	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Poison ivy seed	1	1/7,416.6	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Avantoe seed	1	1/8,034.7	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Cactus seed	1	1/8,034.7	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Kwuarm seed	1	1/10,712.9	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Potato cactus seed	1	1/12,052	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Snapdragon seed	1	1/19,283.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Cadantine seed	1	1/24,104	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Lantadyme seed	1	1/32,138.7	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Dwarf weed seed	1	1/48,208	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Torstol seed	1	1/96,416	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Dark fishing bait	60	57/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Coins	500–999	10/95	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Mithril ore	3–7 (noted)	2/92	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Uncut sapphire	1	1/190	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Uncut emerald	1	1/380	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Uncut ruby	1	1/760	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Chaos talisman	1	1/2,026.67	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Uncut diamond	1	1/3,040	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Rune javelin	5	1/6,080	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Loop half of key	1	1/6,080	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Tooth half of key	1	1/6,080	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Rune spear	1	1/97,280	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Shield left half	1	1/194,560	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Dragon spear	1	1/259,413.33	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Reward casket (elite)	1	Always	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Looting bag	1	1/3	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Clue scroll (hard)	1	1/256	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Larran's key	1	1/82	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Slayer's enchantment	1	1/240	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blighted anglerfish	1–2	1/11.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blighted manta ray	1–2	1/11.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blighted karambwan	1–2	1/16.8	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blighted teleport spell sack	1–10	1/16.8	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blighted ancient ice sack	1–10	1/16.8	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blighted vengeance sack	1–10	1/16.8	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blighted entangle sack	1–10	1/8.4	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Blighted super restore(4)	1	1/33.6	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Revenant cave teleport	1	1/33.6	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Dareeyak teleport (tablet)	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Wilderness crabs teleport	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Carrallanger teleport (tablet)	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Paddewwa teleport (tablet)	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Annakarl teleport (tablet)	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Lassar teleport (tablet)	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Kharyrll teleport (tablet)	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Senntisten teleport (tablet)	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Ghorrock teleport (tablet)	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Target teleport	1	1/168.2	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Magic shortbow scroll	1	1/420.5	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Ring of wealth scroll	1	1/420.5	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Trouver parchment	2	1/1,681.8	combat	
+Ankou	Ankou#Wilderness Slayer Cave	Looting bag note	1	1/1,681.8	combat	
+Cave crawler	Cave crawler	Bronze boots	1	1/128	combat	
+Cave crawler	Cave crawler	Nature rune	3	6/128	combat	
+Cave crawler	Cave crawler	Fire rune	12	5/128	combat	
+Cave crawler	Cave crawler	Earth rune	9	2/128	combat	
+Cave crawler	Cave crawler	Potato seed	1–4	1/9.8	combat	
+Cave crawler	Cave crawler	Onion seed	1–3	1/19.7	combat	
+Cave crawler	Cave crawler	Cabbage seed	1–3	1/39.4	combat	
+Cave crawler	Cave crawler	Tomato seed	1–2	1/78.8	combat	
+Cave crawler	Cave crawler	Sweetcorn seed	1–2	1/157.5	combat	
+Cave crawler	Cave crawler	Strawberry seed	1	1/315.1	combat	
+Cave crawler	Cave crawler	Watermelon seed	1	1/630.2	combat	
+Cave crawler	Cave crawler	Snape grass seed	1	1/630.2	combat	
+Cave crawler	Cave crawler	Grimy guam leaf	1	1/22.3	combat	
+Cave crawler	Cave crawler	Grimy marrentill	1	1/29.7	combat	
+Cave crawler	Cave crawler	Grimy tarromin	1	1/39.6	combat	
+Cave crawler	Cave crawler	Grimy harralander	1	1/50.9	combat	
+Cave crawler	Cave crawler	Grimy ranarr weed	1	1/64.8	combat	
+Cave crawler	Cave crawler	Grimy irit leaf	1	1/89	combat	
+Cave crawler	Cave crawler	Grimy avantoe	1	1/118.7	combat	
+Cave crawler	Cave crawler	Grimy kwuarm	1	1/142.5	combat	
+Cave crawler	Cave crawler	Grimy cadantine	1	1/178.1	combat	
+Cave crawler	Cave crawler	Grimy lantadyme	1	1/237.4	combat	
+Cave crawler	Cave crawler	Grimy dwarf weed	1	1/237.4	combat	
+Cave crawler	Cave crawler	Coins	29	3/128	combat	
+Cave crawler	Cave crawler	Coins	10	1/128	combat	
+Cave crawler	Cave crawler	Energy potion(3)	1	13/128	combat	
+Cave crawler	Cave crawler	Energy potion(4)	1	5/128	combat	
+Cave crawler	Cave crawler	White berries	1	5/128	combat	
+Cave crawler	Cave crawler	Vial of water	1	3/128	combat	
+Cave crawler	Cave crawler	Unicorn horn dust	1	2/128	combat	
+Cave crawler	Cave crawler	Eye of newt	1	1/128	combat	
+Cave crawler	Cave crawler	Red spiders' eggs	1	1/128	combat	
+Cave crawler	Cave crawler	Limpwurt root	1	1/128	combat	
+Cave crawler	Cave crawler	Snape grass	1	1/128	combat	
+Cave crawler	Cave crawler	Uncut sapphire	1	1/512	combat	
+Cave crawler	Cave crawler	Uncut emerald	1	1/1,024	combat	
+Cave crawler	Cave crawler	Uncut ruby	1	1/2,048	combat	
+Cave crawler	Cave crawler	Chaos talisman	1	1/5,461.33	combat	
+Cave crawler	Cave crawler	Nature talisman	1	1/5,461.33	combat	
+Cave crawler	Cave crawler	Uncut diamond	1	1/8,192	combat	
+Cave crawler	Cave crawler	Rune javelin	5	1/16,384	combat	
+Cave crawler	Cave crawler	Loop half of key	1	1/16,384	combat	
+Cave crawler	Cave crawler	Tooth half of key	1	1/16,384	combat	
+Cave crawler	Cave crawler	Rune spear	1	1/262,144	combat	
+Cave crawler	Cave crawler	Shield left half	1	1/524,288	combat	
+Cave crawler	Cave crawler	Dragon spear	1	1/699,050.67	combat	
+Cave crawler	Cave crawler	Frozen tear	5	1/134	combat	
+Cave crawler	Cave crawler	Tooth half of key (moon key)	1	1/1,024	combat	
+Hellhound	Hellhound#Regular	Vile ashes	1	Always	combat	
+Hellhound	Hellhound#Regular	Death rune	10	6/50	combat	
+Hellhound	Hellhound#Regular	Death rune	20	3/50	combat	
+Hellhound	Hellhound#Regular	Death rune	50	1/50	combat	
+Hellhound	Hellhound#Regular	Smouldering stone	1	1/32,768	combat	
+Hellhound	Hellhound#Regular	Ensouled hellhound head	1	1/40	combat	
+Hellhound	Hellhound#Regular	Looting bag	1	1/3	combat	
+Hellhound	Hellhound#Regular	Clue scroll (hard)	1	1/64	combat	
+Hellhound	Hellhound#Regular	Brimstone key	1	1/96	combat	
+Hellhound	Hellhound#Catacombs of Kourend	Ancient shard	1	1/256	combat	
+Hellhound	Hellhound#Catacombs of Kourend	Dark totem base	1	1/384	combat	
+Hellhound	Hellhound#Catacombs of Kourend	Dark totem middle	1	1/384	combat	
+Hellhound	Hellhound#Catacombs of Kourend	Dark totem top	1	1/384	combat	
+Hellhound	Hellhound#Regular	Larran's key	1	1/91	combat	
+Hellhound	Hellhound#Regular	Slayer's enchantment	1	1/228	combat	
+Hellhound	Hellhound#God Wars Dungeon	Vile ashes	1	Always	combat	
+Hellhound	Hellhound#God Wars Dungeon	Ensouled hellhound head	1	1/40	combat	
+Hellhound	Hellhound#God Wars Dungeon	Clue scroll (hard)	1	1/64	combat	
+Hellhound	Hellhound#God Wars Dungeon	Brimstone key	1	1/95	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Vile ashes	1	Always	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Smouldering stone	1	1/16,384	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Ensouled hellhound head	1	1/40	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Looting bag	1	1/3	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Clue scroll (hard)	1	1/64	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Larran's key	1	1/76	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Slayer's enchantment	1	1/200	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Blighted anglerfish	1–2	1/8.7	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Blighted manta ray	1–2	1/8.7	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Blighted karambwan	1–2	1/13.1	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Blighted teleport spell sack	1–10	1/13.1	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Blighted ancient ice sack	1–10	1/13.1	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Blighted vengeance sack	1–10	1/13.1	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Blighted entangle sack	1–10	1/6.5	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Blighted super restore(4)	1	1/26.1	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Revenant cave teleport	1	1/26.1	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Dareeyak teleport (tablet)	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Wilderness crabs teleport	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Carrallanger teleport (tablet)	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Paddewwa teleport (tablet)	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Annakarl teleport (tablet)	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Lassar teleport (tablet)	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Kharyrll teleport (tablet)	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Senntisten teleport (tablet)	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Ghorrock teleport (tablet)	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Target teleport	1	1/130.6	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Magic shortbow scroll	1	1/326.5	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Ring of wealth scroll	1	1/326.5	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Trouver parchment	2	1/1,305.9	combat	
+Hellhound	Hellhound#Wilderness Slayer Cave	Looting bag note	1	1/1,305.9	combat	
+Giant spider	Giant spider	Looting bag	1	1/15	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Giant spider	Giant spider	Clue scroll (beginner)	1	1/128	combat	
+Giant spider	Giant spider	Larran's key	1	1/1,925	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Giant spider	Giant spider	Slayer's enchantment	1	1/316	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Highwayman	Highwayman#No hood	Black cape	1	Always	combat	
+Highwayman	Highwayman#No hood	Iron bolts	2–12	5/100	combat	<sub title="Members-only" style="cursor:help; margin-left:3px;">(m)</sub>
+Highwayman	Highwayman#No hood	Bones	1	Always	combat	
+Highwayman	Highwayman#Hood	Bones	1	Always	combat	

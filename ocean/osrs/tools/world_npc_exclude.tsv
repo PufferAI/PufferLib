@@ -1,0 +1,56 @@
+# OpenRune map/npcs spawns kept out of world.bin. name<TAB>square mx_my or *<TAB>reason. Every row must match a spawn.
+contact_banker_deadman	*	Deadman mode only
+deadman_banker_ahoy_north	*	Deadman mode only
+deadman_banker_blue_north	*	Deadman mode only
+deadman_banker_blue_south	*	Deadman mode only
+deadman_banker_blue_west	*	Deadman mode only
+deadman_banker_gnome_east	*	Deadman mode only
+deadman_banker_gnome_north	*	Deadman mode only
+deadman_banker_grey_north	*	Deadman mode only
+deadman_banker_grey_south	*	Deadman mode only
+deadman_banker_grey_west	*	Deadman mode only
+deadman_banker_neitiznot	*	Deadman mode only
+deadman_banker_neitiznot_model	*	Deadman mode only
+deadman_banker_pest_north	*	Deadman mode only
+deadman_banker_wildy	*	Deadman mode only
+deadman_gelin	*	Deadman mode only
+deadman_guard_ardougne	*	Deadman mode only
+deadman_guard_catherby	*	Deadman mode only
+deadman_guard_falador	*	Deadman mode only
+deadman_guard_gnome	*	Deadman mode only
+deadman_guard_ja	*	Deadman mode only
+deadman_guard_lumbridge	*	Deadman mode only
+deadman_guard_portphas	*	Deadman mode only
+deadman_guard_prif	*	Deadman mode only
+deadman_guard_rellekka	*	Deadman mode only
+deadman_guard_seers	*	Deadman mode only
+deadman_guard_sophanem	*	Deadman mode only
+deadman_guard_varrock	*	Deadman mode only
+deadman_guard_voidknight	*	Deadman mode only
+deadman_guard_warguild	*	Deadman mode only
+deadman_guard_yanille	*	Deadman mode only
+deadman_insurancebroker	*	Deadman mode only
+deadman_nigel	*	Deadman mode only
+deadman_tournament_timer	*	Deadman mode only
+xmas20_firefly_green_no_catch	*	Christmas 2020 event area
+xmas20_firefly_red_no_catch	*	Christmas 2020 event area
+xmas20_goblin_green	*	Christmas 2020 event area
+xmas20_goblin_red	*	Christmas 2020 event area
+xmas20_scrubfoot_crashed	*	Christmas 2020 event area
+slayer_master_mortimer	*	Wyrmscraig, no gameval in the pinned live cache
+brut_skeleton3	28_84	map square absent from the pinned live cache
+godwars_ancient_saradomin_wizard	46_82	map square absent from the pinned live cache
+kalphite_larva	49_147	map square absent from the pinned live cache
+kalphite_larva	49_148	map square absent from the pinned live cache
+kalphite_larva	50_147	map square absent from the pinned live cache
+lotr_mage_skeleton	51_71	map square absent from the pinned live cache
+soulbane_bear	51_153	map square absent from the pinned live cache
+soulbane_conf_beast	51_153	map square absent from the pinned live cache
+soulbane_fear_beast	51_153	map square absent from the pinned live cache
+soulbane_goblin	51_153	map square absent from the pinned live cache
+soulbane_less_beast3	51_153	map square absent from the pinned live cache
+soulbane_rat	51_153	map square absent from the pinned live cache
+soulbane_rat2	51_153	map square absent from the pinned live cache
+soulbane_unicorn	51_153	map square absent from the pinned live cache
+sulphur_lizard	18_158	map square absent from the pinned live cache
+edmond	40_52	Edmond's home spawn is the multinpc edmond_top (views edmond / hidden on plaguecity_can_see_edmond_up_top), OpenRune east_ardougne.toml also spawns the plain edmond on its tile

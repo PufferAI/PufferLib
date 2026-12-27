@@ -1,0 +1,5 @@
+# storeline rows whose wiki listed sell price disagrees with the formula at default stock, with the reason
+# shop	sold_item	reason
+Port Roberts Gem Stall	Emerald	sell= hand-entered at 150% of value on the wiki page, StoreTableHead sellmultiplier=1000 gives 100%, table multiplier kept
+Port Roberts Gem Stall	Ruby	sell= hand-entered at 150% of value on the wiki page, StoreTableHead sellmultiplier=1000 gives 100%, table multiplier kept
+Port Roberts Gem Stall	Sapphire	sell= hand-entered at 150% of value on the wiki page, StoreTableHead sellmultiplier=1000 gives 100%, table multiplier kept

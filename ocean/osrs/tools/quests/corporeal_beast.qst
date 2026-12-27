@@ -1,0 +1,14 @@
+# Corporeal Beast's Lair passage (wiki Corporeal Beast's Lair, Void CorporealBeastsLair.kt): Go-through passes between the foyer
+# (x=2970) and the boss chamber (x=2974) on plane 2 in either room (4382 standard, 4254 ironman). The Wilderness cave entrance
+# (corp_cave_entrance 678) and exit (corp_cave_exit 679) are baked transports.
+
+on oploc corp_beast_entrance "Go-through" -> corp_pass
+on oploc corp_beast_entrance "Peek" -> corp_peek
+
+corp_pass:
+  pass
+  end
+
+corp_peek:
+  mes "You peek through the passage."
+  end

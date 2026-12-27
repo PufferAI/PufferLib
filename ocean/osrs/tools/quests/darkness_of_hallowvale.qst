@@ -1,0 +1,621 @@
+# Darkness of Hallowvale. Cache dbrow quest_darknessofhallowvale (varbit myq3_main_quest 0..320, endstate 320, 2 QP,
+# 7,000 Agility XP, 6,000 Thieving XP, 2,000 Construction XP, Tome of Experience (3) for 3x 2,000 XP in any skill >= 30;
+# unlocks Meiyerditch access and the Burgh de Rott to Meiyerditch boat).
+# Prereqs: In Aid of the Myreque; 40 Strength, 33 Magic, 32 Crafting, 26 Agility, 22 Thieving, 20 Mining, 5 Construction.
+# Sources: OSRS Wiki Darkness of Hallowvale / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_darknessofhallowvale
+
+unlock meiyerditch quest_darknessofhallowvale
+
+world woodplank swamppaste hammer imcando_hammer imcando_hammer_offhand
+world nails nails_bronze nails_iron nails_black nails_mithril nails_adamant nails_rune
+world knife papyrus charcoal
+
+objset doh_hammers hammer imcando_hammer imcando_hammer_offhand
+objset doh_nails nails nails_bronze nails_iron nails_black nails_mithril nails_adamant nails_rune
+
+area doh_burgh_dock 3510 3160 3540 3185 0
+
+# ---------- Triggers ----------
+
+on oploc sang_boat_broken "Inspect" -> doh_boat_fix
+on useloc woodplank sang_boat_broken -> doh_boat_fix
+on useloc swamppaste sang_boat_broken -> doh_boat_fix
+on oploc sang_boathouse_chute_broken "Inspect" -> doh_chute_fix
+on useloc woodplank sang_boathouse_chute_broken -> doh_chute_fix
+on oploc sang_boat_fixed "Push" -> doh_boat_push
+on oploc sang_boat_in_water "Board" -> doh_boat_board
+
+on oploc myq3_rubble_west_wall "Climb-over" -> doh_rubble_climb
+on oploc myq3_rubble_east_wall "Climb-over" -> doh_rubble_climb
+
+on talk sanguinesti_old_man_ral_1op -> doh_ral
+on talk sanguinesti_old_man_ral_2ops -> doh_ral
+on talk myq3_black_market_trader -> doh_sven
+
+on oploc sang_myreque_hideout_symbol_active_out "Press" -> doh_symbol_press
+on oploc sang_myreque_hideout_symbol_active_in "Search" -> doh_symbol_search
+on oploc sang_myreque_hideout_rug_trapdoor_unhidden "Open" -> doh_rug_open
+on oploc sang_myreque_hideout_rug_trapdoor_unhidden_open "Climb-down" -> doh_hideout_down
+on oploc sang_myreque_hideout_rug_trapdoor_unhidden_open "Close" -> doh_rug_close
+on oploc myq3_hideout_papyrus_crates "Search" -> doh_papyrus_crate
+
+on talk myq4_vertida_visible -> doh_vertida
+on talk myreque_pt3_safalaan -> doh_safalaan
+on talk myq3_sarius_guile -> doh_sarius
+on useheld charcoal papyrus -> doh_sketch_castle
+on opheld myq3_castle_sketch_1 "Look-at" -> doh_look_sketch
+on opheld myq3_castle_sketch_2 "Look-at" -> doh_look_sketch
+on opheld myq3_castle_sketch_3 "Look-at" -> doh_look_sketch
+on opheld myq3_sarius_message "Read" -> doh_read_sarius_msg
+on opheld myq3_haemalchemy_vol_1 "Read" -> doh_read_haem1
+on opheld myq3_safalaan_message "Read" -> doh_read_saf_msg
+
+on oploc myq3_statue_painting_full "Inspect" -> doh_painting_slash
+on useloc knife myq3_statue_painting_full -> doh_painting_slash
+on oploc myq3_statue_painting_slashed_key "Inspect" -> doh_painting_key
+on oploc myq3_statue_painting_slashed_empty "Inspect" -> doh_painting_empty
+
+on useloc knife myq3_lab_tapestry_full -> doh_tapestry_slash
+on oploc myq3_lab_tapestry_slashed "Walk-through" -> doh_tapestry_walk
+on oploc myq3_lab_vamp_statue_empty "Inspect" -> doh_statue_inspect
+on useloc myq3_lab_ornate_key myq3_lab_vamp_statue_empty -> doh_statue_unlock
+on oploc myq3_lab_vamp_statue_key "Inspect" -> doh_statue_unlocked
+on oploc myq3_lab_stairs_down "Climb-down" -> doh_lab_down
+on oploc myq3_lab_stairs_up "Climb-up" -> doh_lab_up
+on oploc myq3_broken_rune_case "Search" -> doh_rune_case
+
+on talk myq3_aeonisig_roalds_advisor -> doh_aeonisig
+
+on opheld myq3_xp_tome_3 "Read" -> doh_tome_read
+on opheld myq3_xp_tome_2 "Read" -> doh_tome_read
+on opheld myq3_xp_tome_1 "Read" -> doh_tome_read
+
+# ---------- Act 1: Veliaf Hurtz & Burgh de Rott Boat ----------
+
+doh_veliaf:
+  if var progress == 300 -> doh_veliaf_finish
+  if var progress >= 10 -> doh_veliaf_remind
+  npc "Friend, the Myreque needs your help again. We have heard rumours of another resistance cell operating deep inside the vampyre city of Meiyerditch."
+  ifnot status quest_inaidofthemyreque done -> doh_noreq
+  ifnot stat strength >= 40 -> doh_noreq
+  ifnot stat magic >= 33 -> doh_noreq
+  ifnot stat crafting >= 32 -> doh_noreq
+  ifnot stat agility >= 26 -> doh_noreq
+  ifnot stat thieving >= 22 -> doh_noreq
+  ifnot stat mining >= 20 -> doh_noreq
+  ifnot stat construction >= 5 -> doh_noreq
+  menu "Start Darkness of Hallowvale?"
+    "Yes, I'll travel to Meiyerditch and find the Myreque." -> doh_start_yes
+    "Not right now." -> end
+
+doh_noreq:
+  npc "Meiyerditch is perilous. You need In Aid of the Myreque, 40 Strength, 33 Magic, 32 Crafting, 26 Agility, 22 Thieving, 20 Mining, and 5 Construction."
+  end
+
+doh_start_yes:
+  player "Yes, I'll travel to Meiyerditch and find the Myreque."
+  set progress 10
+  npc "Head south-east of Burgh de Rott to the old boathouse. Repair the broken boat and boat chute with planks, swamp paste, nails, and a hammer, then sail east to Meiyerditch."
+  npc "Once inside the ghetto, seek out Old Man Ral and mention my name."
+  end
+
+doh_veliaf_remind:
+  npc "Sail from the boathouse south-east of Burgh de Rott to Meiyerditch, contact Safalaan's Myreque, and report back after speaking with King Roald."
+  end
+
+doh_boat_fix:
+  ifnot var progress >= 10 -> doh_boat_not_yet
+  if var myq3_boat_broken == 1 -> end
+  ifnot stat construction >= 5 -> doh_need_con
+  ifnot carries doh_hammers -> doh_boat_mats
+  ifnot has woodplank 1 & has swamppaste 1 -> doh_boat_mats
+  take woodplank 1
+  take swamppaste 1
+  set myq3_boat_broken 1
+  mes "You patch the broken boat with a plank and swamp paste."
+  end
+
+doh_chute_fix:
+  ifnot var progress >= 10 -> doh_boat_not_yet
+  if var myq3_chute_broken == 1 -> end
+  ifnot stat construction >= 5 -> doh_need_con
+  ifnot carries doh_hammers -> doh_chute_mats
+  ifnot has woodplank 1 -> doh_chute_mats
+  ifnot carries doh_nails -> doh_chute_mats
+  take woodplank 1
+  set myq3_chute_broken 1
+  mes "You repair the boat chute so the boat can launch into the river."
+  end
+
+doh_boat_push:
+  ifnot var myq3_chute_broken == 1 -> doh_chute_first
+  set myq3_sea_boat_visible 1
+  ifnot var progress >= 30 -> doh_boat_push_adv
+  mes "The boat slides down the chute into the water."
+  end
+
+doh_boat_push_adv:
+  set progress 30
+  mes "You launch the boat into the river! Board it to sail east to Meiyerditch."
+  end
+
+doh_boat_board:
+  ifnot var progress >= 30 -> doh_boat_not_yet
+  if in doh_burgh_dock -> doh_sail_to_meiyer
+  tele 3520 3168 0
+  mes "You sail back across the river to the Burgh de Rott boathouse."
+  end
+
+doh_sail_to_meiyer:
+  tele 3604 3158 0
+  mes "You sail east across the River Mort to the southern docks of Meiyerditch."
+  end
+
+doh_boat_not_yet:
+  mes "You have no reason to sail across the river right now."
+  end
+
+doh_need_con:
+  mes "You need level 5 Construction to make this repair."
+  end
+
+doh_boat_mats:
+  mes "You need a hammer, a wooden plank, and swamp paste to fix the boat."
+  end
+
+doh_chute_mats:
+  mes "You need a hammer, a wooden plank, and nails to repair the boat chute."
+  end
+
+doh_chute_first:
+  mes "You need to repair the broken boat chute before pushing the boat."
+  end
+
+doh_rubble_climb:
+  if side north -> doh_rubble_south
+  tele 3628 3145 0
+  mes "You scramble over the rubble into the Meiyerditch ghetto."
+  end
+
+doh_rubble_south:
+  tele 3628 3139 0
+  mes "You climb back over the rubble toward the southern docks."
+  end
+
+# ---------- Act 2: Old Man Ral, Myreque Hideout, Vertida ----------
+
+doh_ral:
+  if status quest_darknessofhallowvale done -> doh_ral_done
+  if var progress >= 60 -> doh_ral_hint
+  ifnot var progress >= 30 -> doh_ral_stranger
+  player "Hello. Someone else sent me here from Burgh de Rott. I know Veliaf."
+  npc "Keep your voice down! Veliaf sent you? Good. The Meiyerditch Myreque hide beneath an abandoned house to the north-east."
+  npc "Search for the decorated sickle symbol on the wall, press it to reveal the trapdoor under the rug, and speak to Vertida Sefalatis below."
+  set progress 60
+  end
+
+doh_ral_hint:
+  npc "Head north-east through the ghetto, press the sickle symbol on the decorated wall, and climb down the trapdoor beneath the rug."
+  end
+
+doh_ral_stranger:
+  npc "Move along, stranger. The Vyrewatch are always watching."
+  end
+
+doh_ral_done:
+  npc "Good to see you again, friend of the Myreque. Stay safe in the streets of Meiyerditch."
+  end
+
+doh_sven:
+  if status quest_tasteofhope done -> sotf_sven
+  npc "Keep it quiet, traveller. Black market goods are hard to come by under the Vyrewatch."
+  end
+
+doh_symbol_press:
+  ifnot var progress >= 60 -> doh_symbol_locked
+  set myq3_hideout_trapdoor 1
+  mes "You press the hidden sickle symbol on the wall. The lumpy rug nearby shifts to reveal a trapdoor!"
+  end
+
+doh_symbol_search:
+  mes "The hidden sickle symbol has already been pressed."
+  end
+
+doh_symbol_locked:
+  mes "A faint carving of a sickle decorates the stone wall."
+  end
+
+doh_rug_open:
+  set myq3_hideout_trapdoor 2
+  mes "You pull back the lumpy rug and open the trapdoor."
+  end
+
+doh_rug_close:
+  set myq3_hideout_trapdoor 1
+  mes "You close the trapdoor."
+  end
+
+doh_hideout_down:
+  tele 3627 9646 0
+  mes "You descend into the Meiyerditch Myreque basecamp."
+  end
+
+doh_papyrus_crate:
+  if has papyrus 3 & has charcoal 1 -> doh_crate_enough
+  ifnot slots >= 2 -> doh_inv_full
+  ifnot has charcoal 1 -> doh_crate_charcoal
+  give papyrus 3
+  mes "You take some papyrus from the Myreque supply crate."
+  end
+
+doh_crate_charcoal:
+  give charcoal 1
+  give papyrus 3
+  mes "You take charcoal and papyrus from the Myreque supply crate."
+  end
+
+doh_crate_enough:
+  mes "You already have enough papyrus and charcoal for sketching."
+  end
+
+doh_vertida:
+  if status quest_darknessofhallowvale done -> toh_vertida
+  if var progress >= 110 -> doh_vertida_remind
+  ifnot var progress >= 60 -> doh_vertida_early
+  player "Vertida! Veliaf Hurtz sent me from Burgh de Rott to link up with the Meiyerditch Myreque."
+  npc "A message from Veliaf! Thank Saradomin. Our leader Safalaan Hallow is scouting the outer walls of Castle Drakan to the north-west."
+  npc "Take papyrus and charcoal from the crate here, meet Safalaan by Castle Drakan, and help him survey the vampyre fortress."
+  set myq3_safalaan_visible 1
+  set myq3_sarius_visible 1
+  set progress 110
+  end
+
+doh_vertida_remind:
+  npc "Safalaan is waiting near Castle Drakan to the north-west. Bring papyrus and charcoal to sketch the castle walls."
+  end
+
+doh_vertida_early:
+  npc "Who are you? Speak with Old Man Ral before coming down here."
+  end
+
+# ---------- Act 3: Safalaan, Sarius Guile, Castle Drakan Sketches ----------
+
+doh_safalaan:
+  if status quest_darknessofhallowvale done -> toh_safalaan_old_hideout
+  if var progress == 290 -> doh_saf_king_remind
+  if var progress == 220 -> doh_saf_confrontation
+  if var progress == 180 -> doh_saf_lab_remind
+  if var progress == 140 -> doh_saf_check_sketches
+  if var progress == 110 -> doh_saf_meet
+  npc "Stay vigilant. Castle Drakan casts a long shadow over Meiyerditch."
+  end
+
+doh_saf_meet:
+  player "Safalaan Hallow? Vertida sent me from the basecamp. Veliaf sends word from Burgh de Rott."
+  npc "Welcome, friend! We need intelligence on Castle Drakan's fortifications before we can ever strike back."
+  npc "Speak with Sarius Guile nearby for his scout report, and use charcoal on papyrus three times to draw all three sketches of Castle Drakan."
+  set progress 140
+  end
+
+doh_sarius:
+  ifnot var progress >= 140 -> doh_sarius_wait
+  if var myq3_sarius_message_given == 1 -> doh_sarius_done
+  ifnot slots >= 1 -> doh_inv_full
+  give myq3_sarius_message 1
+  set myq3_sarius_message_given 1
+  npc "Safalaan sent you? Take my scout report on the vampyre patrol routes around Castle Drakan and give it to him along with your castle sketches."
+  end
+
+doh_sarius_done:
+  npc "Keep my scout report safe and bring your three castle sketches to Safalaan."
+  end
+
+doh_sarius_wait:
+  npc "Keep your head down around Castle Drakan."
+  end
+
+doh_read_sarius_msg:
+  mesbox "Sarius's Message: Vyrewatch patrols concentrate on the northern bridge. A hidden vampyre laboratory lies beneath the old manor east of the castle wall."
+  end
+
+doh_sketch_castle:
+  ifnot var progress == 140 -> doh_sketch_not_now
+  ifnot stat crafting >= 32 -> doh_sketch_need_cra
+  ifnot has papyrus 1 & has charcoal 1 -> end
+  ifnot owns myq3_castle_sketch_1 -> doh_make_sketch_1
+  ifnot owns myq3_castle_sketch_2 -> doh_make_sketch_2
+  ifnot owns myq3_castle_sketch_3 -> doh_make_sketch_3
+  mes "You have already completed all three sketches of Castle Drakan."
+  end
+
+doh_make_sketch_1:
+  take papyrus 1
+  give myq3_castle_sketch_1 1
+  objbox myq3_castle_sketch_1 "You sketch the southern battlements of Castle Drakan (1/3)."
+  end
+
+doh_make_sketch_2:
+  take papyrus 1
+  give myq3_castle_sketch_2 1
+  objbox myq3_castle_sketch_2 "You sketch the eastern tower and sludge pipes of Castle Drakan (2/3)."
+  end
+
+doh_make_sketch_3:
+  take papyrus 1
+  give myq3_castle_sketch_3 1
+  objbox myq3_castle_sketch_3 "You sketch the main gate and blood conduits of Castle Drakan (3/3)."
+  end
+
+doh_sketch_not_now:
+  mes "You see nothing that needs sketching right now."
+  end
+
+doh_sketch_need_cra:
+  mes "You need level 32 Crafting to make accurate architectural sketches."
+  end
+
+doh_look_sketch:
+  mesbox "A detailed charcoal sketch of Castle Drakan's fortifications."
+  end
+
+doh_saf_check_sketches:
+  ifnot has myq3_castle_sketch_1 1 -> doh_saf_need_sketches
+  ifnot has myq3_castle_sketch_2 1 -> doh_saf_need_sketches
+  ifnot has myq3_castle_sketch_3 1 -> doh_saf_need_sketches
+  ifnot var myq3_sarius_message_given == 1 -> doh_saf_need_sarius
+  take myq3_castle_sketch_1 1
+  take myq3_castle_sketch_2 1
+  take myq3_castle_sketch_3 1
+  if has myq3_sarius_message 1 -> doh_saf_take_sarius
+  goto doh_saf_sketches_ok
+
+doh_saf_take_sarius:
+  take myq3_sarius_message 1
+  goto doh_saf_sketches_ok
+
+doh_saf_sketches_ok:
+  set myq3_sketches_given 1
+  set progress 180
+  npc "Extraordinary work! These sketches and Sarius's report point to a secret vampyre laboratory beneath Meiyerditch."
+  npc "Find the ornate key hidden behind the portrait in the eastern house, slash the tapestry in the northern building, unlock the vampyre statue, and search the laboratory below!"
+  end
+
+doh_saf_need_sketches:
+  npc "Use charcoal on papyrus three times to complete all three sketches of Castle Drakan, and speak to Sarius Guile."
+  end
+
+doh_saf_need_sarius:
+  npc "Speak to Sarius Guile nearby for his scout report before we move on."
+  end
+
+doh_saf_lab_remind:
+  npc "Recover the ornate key behind the portrait, slash the tapestry with a knife, unlock the vampyre statue, and search the secret laboratory below."
+  end
+
+# ---------- Act 4: Secret Laboratory & Lowerniel / Vanstrom Confrontation ----------
+
+doh_painting_slash:
+  ifnot var progress >= 180 -> doh_painting_early
+  ifnot has knife 1 -> doh_need_knife
+  set myq3_statue_key_painting_state 1
+  mes "You slash the canvas of the portrait, revealing a Large ornate key tucked behind the frame!"
+  end
+
+doh_painting_key:
+  if owns myq3_lab_ornate_key -> doh_painting_empty
+  ifnot slots >= 1 -> doh_inv_full
+  give myq3_lab_ornate_key 1
+  set myq3_statue_key_painting_state 2
+  objbox myq3_lab_ornate_key "You retrieve the Large ornate key from behind the slashed portrait."
+  end
+
+doh_painting_empty:
+  mes "The slashed portrait hides nothing else."
+  end
+
+doh_painting_early:
+  mes "An eerie portrait of a vampyre noble hangs on the wall."
+  end
+
+doh_tapestry_slash:
+  ifnot var progress >= 180 -> doh_tapestry_early
+  set myq3_tapestry_state 1
+  mes "You slash through the heavy tapestry, exposing a hidden chamber beyond!"
+  end
+
+doh_tapestry_walk:
+  if side north -> doh_tapestry_south
+  tele 3638 3306 0
+  end
+
+doh_tapestry_south:
+  tele 3638 3303 0
+  end
+
+doh_tapestry_early:
+  mes "A dusty crimson tapestry covers the northern wall."
+  end
+
+doh_need_knife:
+  mes "You need a knife to slash the canvas."
+  end
+
+doh_statue_inspect:
+  mes "A stone vampyre statue with a large ornate keyhole in its base."
+  end
+
+doh_statue_unlock:
+  ifnot var progress >= 180 -> end
+  take myq3_lab_ornate_key 1
+  set myq3_statue_state 1
+  mes "You turn the Large ornate key in the vampyre statue. The staircase to the secret laboratory unlocks!"
+  end
+
+doh_statue_unlocked:
+  mes "The vampyre statue mechanism has already been unlocked."
+  end
+
+doh_lab_down:
+  ifnot var myq3_statue_state == 1 -> doh_lab_locked
+  tele 3625 9692 0
+  mes "You descend into the sinister Meiyerditch vampyre laboratory."
+  end
+
+doh_lab_locked:
+  mes "The laboratory staircase is sealed. Unlock the vampyre statue nearby first."
+  end
+
+doh_lab_up:
+  tele 3643 3303 0
+  end
+
+doh_rune_case:
+  ifnot var progress >= 180 -> doh_rune_case_early
+  if owns myq3_haemalchemy_vol_1 -> doh_rune_case_done
+  ifnot slots >= 1 -> doh_inv_full
+  give myq3_haemalchemy_vol_1 1
+  set myq3_runecase_searched 1
+  set myq3_safalaan_visible 2
+  ifnot var progress >= 220 -> doh_rune_case_adv
+  objbox myq3_haemalchemy_vol_1 "You recover Haemalchemy volume 1 from the broken rune case."
+  end
+
+doh_rune_case_adv:
+  set progress 220
+  objbox myq3_haemalchemy_vol_1 "You recover Haemalchemy volume 1! Return to Safalaan in the Meiyerditch Myreque hideout."
+  end
+
+doh_rune_case_done:
+  mes "You have already recovered Haemalchemy volume 1 from the broken rune case."
+  end
+
+doh_rune_case_early:
+  mes "Shattered vials and runic glass litter the broken case."
+  end
+
+doh_read_haem1:
+  mesbox "Haemalchemy Volume 1: Lord Lowerniel Drakan's researchers seek a blood ritual powerful enough to shatter the blessing of the River Salve and march on Misthalin."
+  end
+
+doh_saf_confrontation:
+  ifnot has myq3_haemalchemy_vol_1 1 -> doh_saf_need_book
+  ifnot slots >= 1 -> doh_inv_full
+  take myq3_haemalchemy_vol_1 1
+  player "Safalaan, look what I found in the vampyre laboratory! Lowerniel Drakan plans to breach the River Salve!"
+  npc "By Saradomin... Wait! Someone followed you here!"
+  mesbox "Vanstrom Klause bursts into the hideout with Lowerniel Drakan's shadow looming behind him! Safalaan erupts in blinding golden Icyene light, driving Vanstrom back!"
+  npc "Go! Take this sealed message straight to King Roald in Varrock Palace! Misthalin must be warned before Drakan breaks the Salve!"
+  give myq3_safalaan_message 1
+  set progress 290
+  end
+
+doh_saf_need_book:
+  npc "Bring me Haemalchemy volume 1 from the broken rune case in the secret laboratory."
+  end
+
+doh_saf_king_remind:
+  if owns myq3_safalaan_message -> doh_saf_king_msg
+  ifnot slots >= 1 -> doh_inv_full
+  give myq3_safalaan_message 1
+  npc "Here is another copy of my sealed message. Deliver it to King Roald in Varrock Palace!"
+  end
+
+doh_saf_king_msg:
+  npc "Deliver my sealed message to King Roald in Varrock Palace at once!"
+  end
+
+doh_read_saf_msg:
+  mesbox "Sealed Message to King Roald: Lord Lowerniel Drakan experiments with haemalchemy to break the Salve blessing. The Myreque urgently requests Misthalin's aid."
+  end
+
+# ---------- Act 5: King Roald, Aeonisig Raispher & Veliaf Completion ----------
+
+doh_king_roald:
+  ifnot has myq3_safalaan_message 1 -> doh_roald_need_msg
+  player "Your Majesty, I bring an urgent sealed message from Safalaan Hallow in Meiyerditch!"
+  npc king_roald "Hmm... The vampyres plotting to breach the River Salve? Aeonisig, what do you make of this?"
+  npc myq3_aeonisig_roalds_advisor "Sire, the ancient treaty forbids Misthalin from sending armies east of the Salve. We must trust in Saradomin's barrier and keep our soldiers at home."
+  npc king_roald "Aeonisig is right. I cannot commit Varrock's armies to Morytania. Tell your Myreque friends they stand alone."
+  take myq3_safalaan_message 1
+  set progress 300
+  mes "King Roald refused to help. Return to Veliaf Hurtz in the Burgh de Rott cellar."
+  end
+
+doh_roald_need_msg:
+  npc king_roald "If you carry a message from Morytania, bring it to me."
+  end
+
+doh_king_roald_done:
+  npc king_roald "I have already given my answer. Misthalin will not send troops across the River Salve."
+  end
+
+doh_aeonisig:
+  npc "King Roald relies upon my counsel. Misthalin must not provoke Lord Drakan unnecessarily."
+  end
+
+doh_veliaf_finish:
+  ifnot slots >= 1 -> doh_inv_full
+  player "Veliaf, King Roald refused to help. His advisor Aeonisig convinced him not to cross the Salve."
+  npc "I feared as much. Yet you have done something greater: you united our Burgh de Rott cell with Safalaan's Myreque in Meiyerditch and uncovered Drakan's schemes."
+  npc "Take this Tome of Experience with the gratitude of all the Myreque. We will fight on!"
+  give myq3_xp_tome_3 1
+  complete
+  end
+
+# ---------- Tome of Experience (3x 2,000 XP in any skill >= 30) ----------
+
+doh_tome_read:
+  mesbox "The Tome of Experience holds ancient Myreque knowledge (2,000 XP per chapter in a skill of level 30 or higher)."
+  menu "Choose a skill for 2,000 XP (requires level 30)"
+    "Agility" -> doh_tome_agility
+    "Thieving" -> doh_tome_thieving
+    "Strength" -> doh_tome_strength
+    "Magic" -> doh_tome_magic
+    "Cancel" -> end
+
+doh_tome_agility:
+  ifnot stat agility >= 30 -> doh_tome_need_30
+  xp agility 2000
+  goto doh_tome_consume
+
+doh_tome_thieving:
+  ifnot stat thieving >= 30 -> doh_tome_need_30
+  xp thieving 2000
+  goto doh_tome_consume
+
+doh_tome_strength:
+  ifnot stat strength >= 30 -> doh_tome_need_30
+  xp strength 2000
+  goto doh_tome_consume
+
+doh_tome_magic:
+  ifnot stat magic >= 30 -> doh_tome_need_30
+  xp magic 2000
+  goto doh_tome_consume
+
+doh_tome_consume:
+  if has myq3_xp_tome_3 1 -> doh_tome_3_to_2
+  if has myq3_xp_tome_2 1 -> doh_tome_2_to_1
+  take myq3_xp_tome_1 1
+  mes "You finish the final chapter of the Tome of Experience, and it crumbles to dust."
+  end
+
+doh_tome_3_to_2:
+  swap myq3_xp_tome_3 myq3_xp_tome_2
+  mes "You absorb 2,000 experience from the Tome of Experience (2 chapters remaining)."
+  end
+
+doh_tome_2_to_1:
+  swap myq3_xp_tome_2 myq3_xp_tome_1
+  mes "You absorb 2,000 experience from the Tome of Experience (1 chapter remaining)."
+  end
+
+doh_tome_need_30:
+  mes "You need at least level 30 in that skill to benefit from the Tome of Experience."
+  end
+
+doh_inv_full:
+  mes "You don't have enough free inventory space."
+  end

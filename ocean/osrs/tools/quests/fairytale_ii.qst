@@ -1,0 +1,916 @@
+# Fairytale II - Cure a Queen. Dialogue: wiki Transcript:Fairytale II - Cure a Queen.
+# Mechanics: wiki Fairytale II - Cure a Queen, Fairy rings, Star flower, Gorak, Antique lamp (A Tail of Two Cats),
+# and cache varbits (queencure_multi: fairy2_queencure_quest 2326 bits 0..6, fairynuff_cert_taken 2327 bits 7..8,
+# fairyring_use 2328 bit 9, fairyring_permission 2329 bits 10..11, fairyring_cosmic_plane 2330 bit 12,
+# fairyring_gorack_plane 2331 bit 13, fairy2_nuffvisible 2332 bit 14, fairy2_martinchat 2333 bit 15,
+# fairy2_universal_mystery 2334 bit 16, fairy2_rewardgiven 2335 bit 17, fairy2_certificute_examined 2336 bit 18,
+# fairy2_chefchat 2337 bits 19..20, fairy2_sign_read 2338 bits 21..23, fairy2_trashed_camera_pan 2339 bit 24,
+# fairy2_gorak_killed 2382 bit 26).
+# Stages (fairy2_queencure_quest, unstartedstate=10, endstate=90):
+# 0 unstarted, 10 talked to Martin after Fairytale I (waiting 500 ticks for crops; still NOT_STARTED),
+# 20 quest started with Martin (Nuff's grotto ransacked: fairy2_nuffvisible=1, fairy_queen_check=2,
+# fairynuff_cert_taken=1), 30 discovered ransacked grotto / Nuff's certificate, 40 Fairy Godfather granted
+# Fairy Ring permission (fairyring_permission=1; Fairy Rings unlocked BEFORE 40/49/57 skill checks!),
+# 45 spoke to Fairy Nuff and Fairy Very Wise in Hideout (Orcs appear in Zanaris), 50 pickpocketed Queen's
+# secateurs (9020) from Fairy Godfather (Thieving 40), 70 gave Queen's secateurs to Fairy Nuff (needs Magic
+# essence potion: Star flower at Farming 49 on Cosmic Plane CKP + Gorak claws from Gorak on Gorak Plane DIR ->
+# Herblore 57), 80 used Magic essence potion on sleeping Fairy Queen (Queen awakens), 90 complete (2 QP,
+# 3,500 Herblore XP, 2,500 Thieving XP from cache row, Antique lamp 6543 for 2,500 XP in any skill >= 30,
+# fairy2_rewardgiven=1).
+# Cross-quest hooks: fairytale_i.qst ft1_martin_done -> ft2_martin, ft1_godfather_done -> ft2_godfather,
+# ft1_nuff_done -> ft2_nuff. Fairy Ring network in fairy_rings.qst.
+quest quest_fairytale2
+unlock fairy_rings var fairyring_permission >= 1
+reward twocats_rewardlamp 1
+world dramen_staff lunar_moonclan_liminal_staff vial_water pestle_and_mortar fairytale2_ground_gorak_claws fairytale2_starflowervial 4dosemagicess 3dosemagicess 2dosemagicess 1dosemagicess
+
+var ft2_martin_tick 32
+var ft2_gf_declined 1
+engine ft2_martin_tick ft2_gf_declined fairy2_trashed_camera_pan fairy2_chefchat fairy2_universal_mystery fairy2_gorak_killed fairyring_cosmic_plane fairyring_gorack_plane fairyring_use fairy2_martinchat
+
+area ft2_grotto 2383 4469 2391 4476 0
+area ft2_hideout 2320 4420 2365 4468 0
+area ft2_cosmic_plane 2060 4815 2105 4865 0
+
+on enter ft2_grotto -> ft2_enter_grotto
+on enter ft2_cosmic_plane -> ft2_enter_cosmic
+on oploc fairytale2_cert_large_broken_a "Take" -> ft2_take_cert
+on oploc fairytale2_bench_viles_broken_lft "Search" -> ft2_search_empty
+on oploc fairytale2_bench_viles_broken_rht "Search" -> ft2_search_empty
+on oploc fairytale2_shelves_broken "Search" -> ft2_search_empty
+on oploc fairytale2_shelves_var_broken "Search" -> ft2_search_empty
+on oploc fairytale2_shelf_broken "Search" -> ft2_search_empty
+on oploc fairytale2_shelf_var_broken "Search" -> ft2_search_cert
+on oploc fairy2_runetemple_sign "Read" -> ft2_read_sign
+on opheld fairytale2_nuffs_certificate "Read" -> ft2_cert_read
+on opheld fairytale2_nuffs_certificate "Study" -> ft2_cert_study
+on usenpc fairytale2_nuffs_certificate fairy_godfather2 -> ft2_cert_godfather
+on usenpc fairytale2_nuffs_certificate fairy_cow -> ft2_cert_cow
+on usenpc fairytale2_nuffs_certificate fairy_sheep -> ft2_cert_sheep
+on usenpc fairytale2_nuffs_certificate fairy_sheep2 -> ft2_cert_sheep
+on usenpc fairytale2_nuffs_certificate fairy_chef -> ft2_cert_chef
+on usenpc fairytale2_nuffs_certificate fairy_mindslayer -> ft2_cert_gatekeeper
+on usenpc fairytale2_nuffs_certificate fairy_mindslayer_guard -> ft2_cert_gatekeeper
+on usenpc fairytale2_nuffs_certificate fairy_coordinator -> ft2_cert_coord
+on usenpc fairytale2_nuffs_certificate fairy_nuff2 -> ft2_cert_nuff
+on talk fairy_chef -> ft2_chef
+on talk fairy_coordinator -> ft2_coord
+on talk fairy2_repair_1op -> ft2_fixit
+on talk fairy2_repair_2ops -> ft2_fixit
+on talk fairy2_advisor -> ft2_very_wise
+on talk fairy_queen2 -> ft2_queen
+on talk fairy2_bandages -> ft2_resist_fairy
+on talk fairy2_broken_leg -> ft2_resist_fairy
+on talk fairy2_sling_arm -> ft2_resist_fairy
+on talk fairy2_no_arm -> ft2_resist_fairy
+on opnpc fairy_godfather2 "Pick-pocket" -> ft2_pickpocket_gf
+on talk fairytale2_cosmic_entity -> ft2_cosmic_being
+on opnpc fairy2_starflower_fullgrown "Pick" -> ft2_pick_starflower
+on kill fairytale2_gorak -> ft2_gorak_dead
+on useloc 4dosemagicess fairy2_stretcher_queen2 -> ft2_cure_4
+on useloc 3dosemagicess fairy2_stretcher_queen2 -> ft2_cure_3
+on useloc 2dosemagicess fairy2_stretcher_queen2 -> ft2_cure_2
+on useloc 1dosemagicess fairy2_stretcher_queen2 -> ft2_cure_1
+on useloc 4dosemagicess fairy2_stretcher_queen -> ft2_cure_early_4
+on useloc 3dosemagicess fairy2_stretcher_queen -> ft2_cure_early_3
+on useloc 2dosemagicess fairy2_stretcher_queen -> ft2_cure_early_2
+on useloc 1dosemagicess fairy2_stretcher_queen -> ft2_cure_early_1
+on opheld twocats_rewardlamp "Rub" -> ft2_lamp
+
+# --- Martin the Master Gardener (entered from fairytale_i.qst ft1_martin_done) ---
+
+ft2_martin:
+  if var progress >= 90 -> ft2_martin_done
+  if var progress >= 20 -> ft2_martin_progress
+  if var progress == 10 -> ft2_martin_wait_check
+  player "I've solved your problems! I've returned the Fairy Queen's magical essence!"
+  npc "What are you talking about?"
+  player "The Fairy Queen was in an enchanted deep sleep, because the Tanglefoot had taken the secateurs that contained her magic. I fought and killed the Tanglefoot and have given the Godfather the Fairy Queen's secateurs. She'll wake up now and everything will get back to normal."
+  npc "I'm glad to hear it, but if you don't mind I'll go and plant some seeds now and wait until they grow before I give you the reward that I promised."
+  player "I guess it does sound rather far-fetched. Ok, I'll come back and see you after your crops have had a chance to grow."
+  npc "Great! I'll see you soon then."
+  set progress 10
+  set fairy2_martinchat 1
+  stamp ft2_martin_tick
+  end
+
+ft2_martin_wait_check:
+  if since ft2_martin_tick < 500 -> ft2_martin_early
+  player "Hello Martin, you must be the slowest gardener in the world! I don't suppose those crops have grown yet?"
+  npc "Well, you've got a nerve showing up around here again!"
+  player "What? What are you talking about?"
+  npc "You told me that you'd solved the problems of the Gardening Group's members, well I've planted loads of seeds since then and there's no doubt that even more plants are dying!"
+  player "But I gave the Fairy Queen's secateurs back to the Godfather, things should be growing again."
+  npc "Yah, sure, whatever. You know, I didn't believe you when you told me that story about 'the fairies' in the first place. You'd just better solve this problem, when people get hungry, they get angry and you're the person who said that everything would be all right, so you're the person who they'll get angry with!"
+  menu "Start Fairytale II - Cure a Queen quest?"
+    "Yes." -> ft2_martin_accept
+    "No." -> ft2_martin_decline
+
+ft2_martin_early:
+  player "So, have your vegetables grown yet?"
+  npc "Stop being so impatient. They'll grow in their own good time - come back later."
+  end
+
+ft2_martin_accept:
+  set progress 20
+  set fairy2_nuffvisible 1
+  set fairy_queen_check 2
+  set fairynuff_cert_taken 1
+  player "I suppose I'd better go and see what the problem is then."
+  end
+
+ft2_martin_decline:
+  player "I've done enough for you, sort it out yourself!"
+  end
+
+ft2_martin_progress:
+  npc "Hello again. Our crops are still failing. Please do something fast, the food reserves are starting to fail. People will start to realise that there is an imminent food crisis soon!"
+  player "Don't worry, I'm working on it."
+  npc "Please hurry. Things are getting dire!"
+  end
+
+ft2_martin_done:
+  npc "The crops are finally recovering! Whatever you did with those fairies, thank you!"
+  end
+
+# --- Fairy Nuff's ransacked grotto & certificate ---
+
+ft2_enter_grotto:
+  ifnot var progress == 20 -> end
+  set fairy2_trashed_camera_pan 1
+  set progress 30
+  mes "Fairy Nuff's grotto has been ransacked! Both Fairy Nuff and the Fairy Queen are missing!"
+  end
+
+ft2_take_cert:
+  ifnot var progress >= 20 -> end
+  if owns fairytale2_nuffs_certificate -> ft2_already_cert
+  ifnot slots >= 1 -> ft2_inv_full
+  give fairytale2_nuffs_certificate 1
+  set fairynuff_cert_taken 2
+  if var progress == 20 -> ft2_cert_advance
+  objbox fairytale2_nuffs_certificate "You pick up Fairy Nuff's healing certificate."
+  end
+
+ft2_cert_advance:
+  set progress 30
+  objbox fairytale2_nuffs_certificate "You pick up Fairy Nuff's healing certificate."
+  end
+
+ft2_search_empty:
+  objbox broken_glass "You don't find anything useful, just some glass from a broken vial."
+  end
+
+ft2_search_cert:
+  if owns fairytale2_nuffs_certificate -> ft2_search_empty
+  ifnot slots >= 1 -> ft2_search_full
+  give fairytale2_nuffs_certificate 1
+  set fairynuff_cert_taken 2
+  if var progress == 20 -> ft2_search_advance
+  objbox fairytale2_nuffs_certificate "Hidden inside a vial you find a copy of Fairy Nuff's certificate."
+  end
+
+ft2_search_advance:
+  set progress 30
+  objbox fairytale2_nuffs_certificate "Hidden inside a vial you find a copy of Fairy Nuff's certificate."
+  end
+
+ft2_search_full:
+  objbox fairytale2_nuffs_certificate "Hidden inside a vial you find a copy of Fairy Nuff's certificate, but you don't have space to take it."
+  end
+
+ft2_already_cert:
+  mes "You already have a copy of Fairy Nuff's certificate."
+  end
+
+ft2_cert_read:
+  objbox fairytale2_nuffs_certificate "This certifies that Fairy Nuff is a qualified healer of the Fairy Realm."
+  end
+
+ft2_cert_study:
+  set fairy2_certificute_examined 1
+  if var fairy2_sign_read >= 1 -> ft2_cert_translated
+  objbox fairytale2_nuffs_certificate "On the back of the certificate you find strange fairy symbols you cannot yet decipher."
+  end
+
+ft2_cert_translated:
+  objbox fairytale2_nuffs_certificate "The Godfather attacked us. We have fled to safety. If you are loyal to her majesty, find us by using the co-ordinates: AIR, DLR, DJQ, AJS."
+  end
+
+ft2_read_sign:
+  set fairy2_sign_read 1
+  if var fairy2_certificute_examined == 1 -> ft2_sign_and_cert
+  mesbox "The sign near the ruins reads: 'Cosmic Rune Altar' in strange fairy symbols."
+  end
+
+ft2_sign_and_cert:
+  mesbox "The sign reads: 'Cosmic Rune Altar'. Comparing the symbols to Fairy Nuff's certificate translates the hidden message: 'The Godfather attacked us. We have fled to safety. If you are loyal to her majesty, find us by using the co-ordinates AIR, DLR, DJQ, AJS.'"
+  end
+
+# --- Certificate reactions on NPCs ---
+
+ft2_cert_godfather:
+  ifnot var fairy2_certificute_examined == 1 -> ft2_cert_gf_unstudied
+  objbox fairytale2_nuffs_certificate "You show the certificate to the Godfather."
+  player "Do you know what these strange marks mean?"
+  npc "For why you show-a me dat? Eez very nice to see yous learning to draw! Bravo!"
+  end
+
+ft2_cert_gf_unstudied:
+  npc "For why you show-a me dat? I-a busy fairy! I donn-a have time for nonsense!"
+  end
+
+ft2_cert_cow:
+  objbox fairytale2_nuffs_certificate "You show the certificate to the cow."
+  player "Do you know what these strange marks mean?"
+  npc "Can't the human take a hint? I've been ignoring you! Do you think I would ignore you if I wanted to discuss your Rorschach ink-blots?"
+  mes "Once again, the cow is ignoring you."
+  end
+
+ft2_cert_sheep:
+  objbox fairytale2_nuffs_certificate "You show the certificate to the sheep."
+  player "Do you know what these strange marks mean?"
+  npc "The human found some symbols and doesn't know what they mean so now it's cross-examining me and spoiling my routine!"
+  end
+
+ft2_cert_chef:
+  ifnot var fairy2_certificute_examined == 1 -> ft2_cert_chef_unstudied
+  set fairy2_chefchat 1
+  objbox fairytale2_nuffs_certificate "You show the certificate to the Fairy chef."
+  player "Do you know what these strange marks mean?"
+  npc "Sorry dearie, no, but I have seen a sign with similar marks near the mysterious ruins. You know, the ones that lead you to the Cosmic Rune Altar."
+  end
+
+ft2_cert_chef_unstudied:
+  npc "Very nice, dearie, but that belongs to Fairy Nuff. I should put it back on her wall before she misses it if I were you. You wouldn't want her to think you stole it now, would you?"
+  end
+
+ft2_cert_gatekeeper:
+  objbox fairytale2_nuffs_certificate "You show the certificate to the Gatekeeper."
+  player "Do you know what these strange marks mean?"
+  ifnot var fairy2_certificute_examined == 1 -> ft2_cert_gk_unstudied
+  npc "No I don't and I'm trying to work here. Please stop distracting me!"
+  end
+
+ft2_cert_gk_unstudied:
+  npc "That you've been doodling? If you don't mind I have a job to do, please stop distracting me."
+  end
+
+ft2_cert_coord:
+  ifnot var fairy2_certificute_examined == 1 -> ft2_cert_coord_unstudied
+  objbox fairytale2_nuffs_certificate "You show the certificate to the Fairy Coordinator."
+  player "Do you know what these strange marks mean?"
+  npc "They look familiar, but I can't think where I've seen marks like that. Try asking around, maybe someone else will recognise them."
+  end
+
+ft2_cert_coord_unstudied:
+  npc "Fairy Nuff is very proud of that certificate, it's her most prized possession. She won't like you taking it."
+  end
+
+ft2_cert_nuff:
+  objbox fairytale2_nuffs_certificate "You show the certificate to Fairy Nuff."
+  player "Do you know what these strange marks mean?"
+  npc "Thank you, but you'd better keep hold of it. You can't get to this hideout without it."
+  end
+
+# --- Fairy chef ---
+
+ft2_chef:
+  if has fairytale2_nuffs_certificate & var fairy2_certificute_examined == 1 -> ft2_cert_chef
+  npc "Hello dearie! Busy baking fairy cakes today."
+  end
+
+# --- Fairy Godfather (entered from fairytale_i.qst ft1_godfather_done) ---
+
+ft2_godfather:
+  if var progress >= 40 -> ft2_gf_after_perm
+  if var progress == 30 -> ft2_gf_30
+  if var progress == 20 -> ft2_gf_20
+  npc "Ciao, my friend! Da Queen Bee, she iz-a still recovering, thanks to yous."
+  end
+
+ft2_gf_20:
+  npc "Ciao, my friend! Da Queen Bee, she iz-a still being cared for by-a Fairy Nuff north of da bank."
+  end
+
+ft2_gf_30:
+  if var ft2_gf_declined == 1 -> ft2_gf_retry
+  menu "Select an Option"
+    "Where is the Fairy Queen?" -> ft2_gf_where
+    "Where are all the fairies?" -> ft2_gf_fairies
+
+ft2_gf_fairies:
+  player "Where are all the fairies?"
+  npc "Da people are mostly out-a and about-a tryeeng to keep-a theengs working. Eet izza not easy weeth da Queen Bee notta here!"
+  end
+
+ft2_gf_where:
+  player "Godfather! Where is the Fairy Queen?"
+  npc "Whata are you-a talking about?"
+  player "I've just been to Fairy Nuff's cave and when I got there I found it ransacked! Everything has been broken and the Fairy Queen and Fairy Nuff are missing!"
+  npc "Essere nel panico! You-a say datta Queen Bee, she izza meesing? Theez izza terreeble! Who could-a have done such a theeng? We musta find her! I weel organise a search-a party right-a-way!"
+  player "Calm down! Let's think this through carefully."
+  goto ft2_gf_questions
+
+ft2_gf_questions:
+  menu "Select an Option"
+    "Do you have any idea who could have done this?" -> ft2_gf_who
+    "Where could she have been taken to?" -> ft2_gf_taken
+
+ft2_gf_who:
+  player "Do you have any idea who could have done this?"
+  npc "Errm...no! None atta all! Da Queen Bee, she izza well liked by-a everyone."
+  player "That's not very helpful."
+  goto ft2_gf_questions
+
+ft2_gf_taken:
+  player "Where could she have been taken to?"
+  npc "Ze keednapper must-a have taken her through-a da fairyreengs. Dey weel-a be long gone by-a now."
+  player "We must go after them!"
+  npc "Yes! We must-a, but most-a of da folk are away from Zanaris atta the momento."
+  player "I'll go after them! Let me use the fairy rings!"
+  npc "Hmm... I could-a geev yous permission to use-a da fairyreengs, but only if yous promise to come-a straight back and tell-a me when yous find-a da Queen Bee!"
+  menu "Select an Option"
+    "Oh, okay then." -> ft2_gf_agree
+    "No, there's no chance of that happening." -> ft2_gf_decline
+
+ft2_gf_retry:
+  npc "Ah, yous hassa changed your mind? Yous weel-a come and getta me before yous rescue da Queen Bee? Only den can-a I geev yous permission to use-a da reengs."
+  menu "Select an Option"
+    "Oh, okay then." -> ft2_gf_agree
+    "No, there's no chance of that happening." -> ft2_gf_decline
+
+ft2_gf_decline:
+  set ft2_gf_declined 1
+  player "No, there's no chance of that happening."
+  npc "Yous weel change-a your mind. Come and talk-a to me when yous do."
+  end
+
+ft2_gf_agree:
+  player "Oh, okay then."
+  npc "Good, I knew-a you would change-a your mind. Now I just-a need you to sign-a dis scroll before I geev-a yous da permission to use-a da fairyreengs."
+  mesbox "I do hereby swear fealty and indebtedness to the Fairy Godfather until such time as he releases me from my bond."
+  player "I am not signing this! It says I am indebted to you until you release me!"
+  set fairyring_permission 1
+  set progress 40
+  npc "Eet does? Oh, sorry, must-a geeven yous da wrong-a scroll. Tell-a yous what, yous hazza da honest face, so I'll trust-a yous. Go ahead, use-a da fairyreengs, but just-a make sure dat yous come-a back here and tell-a me when-a yous finda da Queen Bee, like-a yous promised. Now go-a and talk-a to da co-ordinator. She-a weel tell-a yous how da fairyreengs work."
+  end
+
+ft2_gf_after_perm:
+  npc "You are-a back! Have-a you found da Queen Bee?"
+  player "Err, no, not yet."
+  npc "Den whatta are you doing-a back here? Go and-a search for her!"
+  end
+
+# --- Pickpocketing the Fairy Godfather ---
+
+ft2_pickpocket_gf:
+  mes "You attempt to pickpocket the Fairy Godfather."
+  ifnot var progress >= 45 -> ft2_pp_not_yet
+  if var progress >= 70 -> ft2_pp_already
+  if owns fairy_queen_secateurs2 -> ft2_pp_already
+  ifnot stat thieving >= 40 -> ft2_pp_low
+  ifnot slots >= 1 -> ft2_pp_full
+  give fairy_queen_secateurs2 1
+  set progress 50
+  objbox fairy_queen_secateurs2 "You pick-pocket the Fairy Godfather and get the Queen's secateurs."
+  end
+
+ft2_pp_not_yet:
+  mes "You have no reason to pickpocket the Fairy Godfather right now."
+  end
+
+ft2_pp_already:
+  mes "You have already taken the Queen's secateurs from the Fairy Godfather."
+  end
+
+ft2_pp_low:
+  mes "You need a Thieving level of 40 to pickpocket the Fairy Godfather."
+  end
+
+ft2_pp_full:
+  mes "You don't have space to carry the secateurs."
+  end
+
+# --- Co-ordinator & Fairy Fixit ---
+
+ft2_coord:
+  if has fairytale2_nuffs_certificate -> ft2_coord_menu
+  if var fairyring_permission >= 1 -> ft2_coord_rings
+  npc "Can't you see I'm busy trying to keep Zanaris running?"
+  end
+
+ft2_coord_menu:
+  menu "What do you want to ask about?"
+    "Fairy Nuff's certificate." -> ft2_cert_coord
+    "The fairy rings." -> ft2_coord_rings
+
+ft2_coord_rings:
+  ifnot var fairyring_permission >= 1 -> ft2_coord_noperm
+  set fairyring_use 1
+  player "Hi, the Godfather said I should ask you to explain how the fairy rings work."
+  npc "Goodness! As if I don't have enough to do already without giving every adventurer that comes along a history lesson! Let's get this over with quickly."
+  npc "Zanaris is an extremely old place, it was here long before we fairyfolk came to live here. The Fairy Queen harnessed its dormant magic and created the fairy rings."
+  npc "The fairy ring near the fountains is a major portal. Anybody who activates that fairy ring will find themselves able to dial in a 3 digit code. Remember, because you are a human, you will need to be holding your dramen staff to activate the rings."
+  end
+
+ft2_coord_noperm:
+  npc "You don't have permission to use the fairy rings."
+  end
+
+ft2_fixit:
+  npc "What is it, human? Busy busy busy!"
+  menu "Select an Option"
+    "Why are you carrying that toolbox?" -> ft2_fixit_box
+    "I'm okay, thanks." -> ft2_fixit_bye
+
+ft2_fixit_box:
+  player "Why are you carrying that toolbox?"
+  npc "It's the fizgog! It's picking up cable again!"
+  player "Uh, right. So is it safe to use the fairy rings then?"
+  npc "Sure, as long as you have been given permission to use them. You should just be aware that using the fairy rings sometimes has strange results, the locations that you have been to may affect the locations you are trying to reach."
+  end
+
+ft2_fixit_bye:
+  player "I'm okay, thanks."
+  end
+
+# --- Fairy Resistance Hideout: Fairies, Fairy Nuff, Fairy Very Wise, Fairy Queen ---
+
+ft2_resist_fairy:
+  npc "Those fairies that side with the Godfather are all traitors! The Queen is the true ruler of Zanaris!"
+  end
+
+ft2_nuff:
+  ifnot in ft2_hideout -> ft2_nuff_zanaris
+  if var progress >= 90 -> ft2_nuff_done
+  if var progress == 80 -> ft2_nuff_awake
+  if var progress == 70 -> ft2_nuff_potion
+  if var progress == 50 -> ft2_nuff_secateurs
+  if var progress == 45 -> ft2_nuff_need_secateurs
+  if var progress == 40 -> ft2_nuff_found
+  npc "Thank you for finding us!"
+  end
+
+ft2_nuff_zanaris:
+  npc "Thank you so much for saving the Fairy Queen! She is still resting, but she should recover soon."
+  end
+
+ft2_nuff_found:
+  npc "You found us! I'm so glad, I was afraid you wouldn't get my message."
+  player "Fairy Nuff, what happened?"
+  npc "After you brought back the Queen's enchanted secateurs and gave them to the Fairy Godfather, I went to him to ask for them so that I could wake Her Majesty up, but he refused to give them to me. I was scared for the Queen, and so I moved her here."
+  npc "When I returned to Zanaris I found my cave ransacked! There were other fairies that had been attacked by the Godfather and so we fled the city and came here. I managed to hide a note that I hoped you would find... obviously you did."
+  player "But why would the Godfather do this?"
+  npc "Isn't it obvious? He wants to rule Zanaris instead of the Fairy Queen. The latest fairies to arrive have even reported that he has invited all sorts of monsters to the Lost City."
+  player "So what should we do about it do you think?"
+  mes "You see a fairy approaching..."
+  npc fairy2_advisor "I've got terrible news! One of our spies has just returned from Zanaris and has reported that the Godfather has enlisted an army of orcs! Apparently they are wandering freely around our homes!"
+  player "I'm sorry, but who are you?"
+  npc "Oh, how rude of me! This is Fairy Very Wise, advisor to the Queen."
+  npc fairy2_advisor "Oh, I've heard of you. You're the young adventurer that defeated the Tanglefoot... and also the idiot who gave that Godfather maniac the Fairy Queen's magic secateurs!"
+  player "But that was a mistake! I thought he was trying to help the Fairy Queen!"
+  npc fairy2_advisor "The first thing we have to do is wake up the Fairy Queen. You will have to go back to Zanaris and find a way to get those magical secateurs back from the Godfather!"
+  player "That's easy I'll just pickpocket them off of him, I'm really good at that."
+  npc fairy2_advisor "Ok, just be careful, his henchmen have keen eyes and will be watching out for him."
+  set progress 45
+  end
+
+ft2_nuff_need_secateurs:
+  npc "What are you doing? You need to get those secateurs back very urgently!"
+  end
+
+ft2_nuff_secateurs:
+  npc "Oh, you're back! I'm so glad. Did you manage to get the secateurs?"
+  ifnot has fairy_queen_secateurs2 -> ft2_nuff_lost_sec
+  player "You should have seen me! The Godfather didn't even know I was going through his pockets! Here they are."
+  npc "Fantastic! Let's just hope that it's not too late..."
+  take fairy_queen_secateurs2 1
+  set progress 70
+  objbox fairy_queen_secateurs2 "You hand Fairy Nuff the Queen's enchanted secateurs."
+  npc "Oh no! It didn't work! She's been asleep too long!"
+  player "Calm down! There's got to be something that we can do. After all, we've given her back her magical essence, right?"
+  npc "Yes, we have. There is one small chance that we might be able to wake her up still, but I'd need a potion of Magic Essence."
+  player "Well that doesn't seem too bad, what do I need to do to make one?"
+  npc "A potion of magic essence is made in the same way as any other potion, first you mix a vial of water with a base herb, in this case a Star Flower. Then we need to add the catalyst ingredient: a powdered Gorak's claw."
+  if var fairyring_cosmic_plane == 1 & var fairyring_gorack_plane == 1 -> ft2_nuff_knows_planes
+  player "Thanks for the lecture, but where do I get one of these Star Flowers and where can I find a Gorak?"
+  npc "Star Flowers only grow on the higher planes and even there they are extremely rare. You should be able to access some of the higher planes by using the fairy rings. Goraks also live on a different plane, accessible only through the fairy rings."
+  end
+
+ft2_nuff_knows_planes:
+  player "Thanks for the lecture. Fortunately I think I know where to get all of the ingredients you need."
+  npc "That's great news! Well what are you waiting for? We need that potion as soon as possible!"
+  player "Yes, I'm on my way."
+  end
+
+ft2_nuff_lost_sec:
+  player "Yes, but I seem to have lost them somewhere."
+  npc "I can't believe you did that! You know how important it is that I get those secateurs as soon as possible! Please go and find them immediately!"
+  end
+
+ft2_nuff_potion:
+  if has 4dosemagicess -> ft2_nuff_has_pot
+  if has 3dosemagicess -> ft2_nuff_has_pot
+  if has 2dosemagicess -> ft2_nuff_has_pot
+  if has 1dosemagicess -> ft2_nuff_has_pot
+  if has fairytale2_starflowervial -> ft2_nuff_has_unf
+  npc "Hello. How are you getting on with making that potion?"
+  player "I haven't found a Star Flower yet."
+  npc "I don't have to tell you again how important it is that you hurry!"
+  end
+
+ft2_nuff_has_unf:
+  npc "How's that potion of Magic Essence coming along?"
+  player "I've half made it, I found a Starflower on this really weird plane."
+  npc "That's nice for you, but please stop wasting time. You need to finish the potion with a Gorak's claw."
+  end
+
+ft2_nuff_has_pot:
+  player "I've got it, I've made a potion of magic essence!"
+  npc "Oh, that's fantastic! Please give it to Her Majesty immediately."
+  end
+
+ft2_nuff_awake:
+  npc "Her Majesty is awake! Please speak with the Fairy Queen!"
+  end
+
+ft2_nuff_done:
+  npc "Thank you so much for saving the Fairy Queen! We owe you everything!"
+  end
+
+ft2_very_wise:
+  if var progress >= 80 -> ft2_vw_cured
+  npc "I'm so worried about the Queen, without her the fairy people may be chased out of Gielinor completely! You must wake her, for all our sakes!"
+  end
+
+ft2_vw_cured:
+  npc "Thank you for your great service to the fairy people, we are indebted to you!"
+  end
+
+# --- Cosmic Entity's Plane & Starflower ---
+
+ft2_enter_cosmic:
+  set fairyring_cosmic_plane 1
+  spawn fairy2_starflower_fullgrown 2080 4844 0
+  end
+
+ft2_cosmic_being:
+  spawn fairy2_starflower_fullgrown 2080 4844 0
+  player "Hello there."
+  npc "Salutations traveller! It is unusual for one of the creatures called 'humans' to visit this plane. How can I assist you?"
+  menu "Select an Option"
+    "I'm just looking around, thanks." -> ft2_cb_look
+    "Who are you?" -> ft2_cb_who
+    "I'm looking for a Star Flower." -> ft2_cb_flower
+
+ft2_cb_look:
+  player "I'm just looking around, thanks."
+  npc "Enjoy your visit to this plane."
+  end
+
+ft2_cb_who:
+  set fairy2_universal_mystery 1
+  player "Who are you?"
+  npc "I am a Cosmic Being, contemplating the mysteries of the universe upon this higher plane."
+  end
+
+ft2_cb_flower:
+  player "I'm looking for a Star Flower."
+  npc "Then you've come to the right place. Star Flower, which is much prized for its magical properties, only grows on this plane. It has a very short life-span; plants grow, flower and die in the space of minutes! If you search around you might find some growing somewhere."
+  end
+
+ft2_pick_starflower:
+  ifnot stat farming >= 49 -> ft2_star_low
+  if var progress >= 90 -> ft2_star_pick
+  if has fairytale2_flower_herbs -> ft2_star_already
+  goto ft2_star_pick
+
+ft2_star_pick:
+  ifnot slots >= 1 -> ft2_inv_full
+  give fairytale2_flower_herbs 1
+  despawn fairy2_starflower_fullgrown
+  mes "You pick a Star flower."
+  end
+
+ft2_star_low:
+  mes "You need a Farming level of 49 to pick a Star flower."
+  end
+
+ft2_star_already:
+  mes "You already have a Star flower, you don't need another one."
+  end
+
+# --- Gorak Plane kill hook ---
+
+ft2_gorak_dead:
+  set fairy2_gorak_killed 1
+  ifnot var progress == 70 -> end
+  if owns fairytale2_gorak_claws -> end
+  if owns fairytale2_ground_gorak_claws -> end
+  drop fairytale2_gorak_claws 1
+  end
+
+# --- Curing the Fairy Queen ---
+
+ft2_cure_early_4:
+  swap 4dosemagicess 3dosemagicess
+  mes "The potion has no effect. You need to return the Queen's secateurs to Fairy Nuff first!"
+  end
+
+ft2_cure_early_3:
+  swap 3dosemagicess 2dosemagicess
+  mes "The potion has no effect. You need to return the Queen's secateurs to Fairy Nuff first!"
+  end
+
+ft2_cure_early_2:
+  swap 2dosemagicess 1dosemagicess
+  mes "The potion has no effect. You need to return the Queen's secateurs to Fairy Nuff first!"
+  end
+
+ft2_cure_early_1:
+  swap 1dosemagicess vial_empty
+  mes "The potion has no effect. You need to return the Queen's secateurs to Fairy Nuff first!"
+  end
+
+ft2_cure_4:
+  ifnot var progress == 70 -> ft2_cure_early_4
+  swap 4dosemagicess 3dosemagicess
+  goto ft2_queen_awaken
+
+ft2_cure_3:
+  ifnot var progress == 70 -> ft2_cure_early_3
+  swap 3dosemagicess 2dosemagicess
+  goto ft2_queen_awaken
+
+ft2_cure_2:
+  ifnot var progress == 70 -> ft2_cure_early_2
+  swap 2dosemagicess 1dosemagicess
+  goto ft2_queen_awaken
+
+ft2_cure_1:
+  ifnot var progress == 70 -> ft2_cure_early_1
+  swap 1dosemagicess vial_empty
+  goto ft2_queen_awaken
+
+ft2_queen_awaken:
+  set progress 80
+  mes "You administer a dose of Magic essence potion to the Fairy Queen."
+  npc fairy_queen2 "...Urgh! Wh... what happened? ...Why do I feel so awful?"
+  npc fairy_nuff2 "Your majesty! You're awake!"
+  npc fairy_queen2 "Wh... what happened? The last thing I remember was confronting that Tanglefoot with the aid of the Godfather."
+  player "THE GODFATHER?"
+  npc fairy_queen2 "Yes, that's what I said... Please excuse me for not having noticed you earlier, I'm not feeling quite myself. Why did you shout about the Godfather?"
+  player "I'm not really sure how to tell you this, your majesty... It seems as though you've fallen foul of a clever scheme of the Godfather's..."
+  npc fairy_queen2 "That's absurd, why would the Godfather want to hurt me?"
+  npc fairy2_advisor "I'm afraid it's true your majesty. You see nobody knew that the Godfather was with you when you fought the Tanglefoot..."
+  npc fairy_queen2 "But that's the point, I didn't fight the Tanglefoot. We had only just entered its lair and sensing the danger to itself, the Tanglefoot fled down a passage, then... blackness!"
+  npc fairy2_advisor "Then your majesty, I think it may be worse than I imagined. I suspect the Fairy Godfather attacked you from behind and left you for dead. He has taken over control of Zanaris whilst you were sleeping."
+  npc fairy2_advisor "He has enlisted the aid of orcs and other assorted ruffians. I very much suspect that if it wasn't for the quick thinking of Fairy Nuff here, you would be dead! She fled here with you and as many of your loyal fairies as she could gather."
+  npc fairy_queen2 "I can't believe it! He shan't get away with this, how do I get back to Zanaris? The Godfather shall answer for his crimes!"
+  npc fairy2_advisor "No! Stop your majesty! The Godfather has recruited an army of villains, whilst we just have the few fairies who escaped and many are still wounded. I must counsel caution, lest this brave hero's efforts are all wasted."
+  npc fairy_queen2 "There is wisdom in what you say. I shall ponder your words before I act rashly. As for you, how can I reward you? You have done the fairy people a great favour that shall not be forgotten. Please accept this magic lamp as a sign of our thanks."
+  goto ft2_queen_reward
+
+ft2_queen:
+  if var progress == 80 -> ft2_queen_reward
+  npc "Thank you again for saving my life! We are planning our next move against the Fairy Godfather."
+  end
+
+ft2_queen_reward:
+  ifnot slots >= 1 -> ft2_queen_full
+  set fairy2_rewardgiven 1
+  complete
+  objbox twocats_rewardlamp "The Fairy Queen gives you an XP lamp."
+  end
+
+ft2_queen_full:
+  player "Thanks, but I don't have any space to carry it."
+  npc fairy_queen2 "That's alright, come back and get it when you can."
+  end
+
+ft2_inv_full:
+  mes "You don't have enough inventory space."
+  end
+
+# --- Antique lamp (2,500 XP in any skill >= 30) ---
+
+ft2_lamp:
+  ifnot has twocats_rewardlamp -> end
+  menu "Choose a skill category (level 30+ required)"
+    "Combat" -> ft2_lamp_combat
+    "Gathering" -> ft2_lamp_gather
+    "Artisan" -> ft2_lamp_artisan
+    "Support" -> ft2_lamp_support
+    "Cancel" -> end
+
+ft2_lamp_combat:
+  menu "Choose a Combat skill (30+)"
+    "Attack" -> ft2_lamp_attack
+    "Strength" -> ft2_lamp_strength
+    "Defence" -> ft2_lamp_defence
+    "Hitpoints" -> ft2_lamp_hitpoints
+    "More combat..." -> ft2_lamp_combat2
+
+ft2_lamp_combat2:
+  menu "Choose a Combat skill (30+)"
+    "Ranged" -> ft2_lamp_ranged
+    "Prayer" -> ft2_lamp_prayer
+    "Magic" -> ft2_lamp_magic
+    "Back" -> ft2_lamp
+
+ft2_lamp_gather:
+  menu "Choose a Gathering skill (30+)"
+    "Mining" -> ft2_lamp_mining
+    "Fishing" -> ft2_lamp_fishing
+    "Woodcutting" -> ft2_lamp_woodcutting
+    "Farming" -> ft2_lamp_farming
+    "Hunter" -> ft2_lamp_hunter
+
+ft2_lamp_artisan:
+  menu "Choose an Artisan skill (30+)"
+    "Cooking" -> ft2_lamp_cooking
+    "Fletching" -> ft2_lamp_fletching
+    "Firemaking" -> ft2_lamp_firemaking
+    "Crafting" -> ft2_lamp_crafting
+    "More artisan..." -> ft2_lamp_artisan2
+
+ft2_lamp_artisan2:
+  menu "Choose an Artisan skill (30+)"
+    "Smithing" -> ft2_lamp_smithing
+    "Herblore" -> ft2_lamp_herblore
+    "Runecraft" -> ft2_lamp_runecraft
+    "Construction" -> ft2_lamp_construction
+    "Back" -> ft2_lamp
+
+ft2_lamp_support:
+  menu "Choose a Support skill (30+)"
+    "Agility" -> ft2_lamp_agility
+    "Thieving" -> ft2_lamp_thieving
+    "Slayer" -> ft2_lamp_slayer
+    "Back" -> ft2_lamp
+
+ft2_lamp_low:
+  mesbox "You need at least level 30 in that skill to use this lamp on it."
+  end
+
+ft2_lamp_attack:
+  ifnot stat attack >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp attack 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Attack experience."
+  end
+
+ft2_lamp_strength:
+  ifnot stat strength >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp strength 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Strength experience."
+  end
+
+ft2_lamp_defence:
+  ifnot stat defence >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp defence 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Defence experience."
+  end
+
+ft2_lamp_hitpoints:
+  ifnot stat hitpoints >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp hitpoints 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Hitpoints experience."
+  end
+
+ft2_lamp_ranged:
+  ifnot stat ranged >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp ranged 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Ranged experience."
+  end
+
+ft2_lamp_prayer:
+  ifnot stat prayer >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp prayer 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Prayer experience."
+  end
+
+ft2_lamp_magic:
+  ifnot stat magic >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp magic 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Magic experience."
+  end
+
+ft2_lamp_mining:
+  ifnot stat mining >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp mining 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Mining experience."
+  end
+
+ft2_lamp_fishing:
+  ifnot stat fishing >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp fishing 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Fishing experience."
+  end
+
+ft2_lamp_woodcutting:
+  ifnot stat woodcutting >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp woodcutting 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Woodcutting experience."
+  end
+
+ft2_lamp_farming:
+  ifnot stat farming >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp farming 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Farming experience."
+  end
+
+ft2_lamp_hunter:
+  ifnot stat hunter >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp hunter 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Hunter experience."
+  end
+
+ft2_lamp_cooking:
+  ifnot stat cooking >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp cooking 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Cooking experience."
+  end
+
+ft2_lamp_fletching:
+  ifnot stat fletching >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp fletching 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Fletching experience."
+  end
+
+ft2_lamp_firemaking:
+  ifnot stat firemaking >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp firemaking 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Firemaking experience."
+  end
+
+ft2_lamp_crafting:
+  ifnot stat crafting >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp crafting 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Crafting experience."
+  end
+
+ft2_lamp_smithing:
+  ifnot stat smithing >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp smithing 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Smithing experience."
+  end
+
+ft2_lamp_herblore:
+  ifnot stat herblore >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp herblore 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Herblore experience."
+  end
+
+ft2_lamp_runecraft:
+  ifnot stat runecraft >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp runecraft 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Runecraft experience."
+  end
+
+ft2_lamp_construction:
+  ifnot stat construction >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp construction 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Construction experience."
+  end
+
+ft2_lamp_agility:
+  ifnot stat agility >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp agility 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Agility experience."
+  end
+
+ft2_lamp_thieving:
+  ifnot stat thieving >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp thieving 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Thieving experience."
+  end
+
+ft2_lamp_slayer:
+  ifnot stat slayer >= 30 -> ft2_lamp_low
+  take twocats_rewardlamp 1
+  xp slayer 2500
+  mesbox "Your wish has been granted! You have been awarded 2,500 Slayer experience."
+  end

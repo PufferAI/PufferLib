@@ -38,6 +38,10 @@ __device__ static const float OSRS_ITEM_OBS_TABLE_DEV
 };
 #include "../ocean/osrs/osrs_entity_encoder.cu"
 #endif
+#ifdef PUFFER_OSRS_WORLD
+#include "../ocean/osrs/osrs_world_encoder.cu"
+#include "../ocean/osrs_world/osrs_world.cu"
+#endif
 #ifdef PUFFER_OSRS_COLOSSEUM
 #include "../ocean/osrs_colosseum/osrs_colosseum.cu"
 #endif
@@ -72,6 +76,8 @@ static void create_custom_encoder(Encoder* enc) {
 #endif
 #elif defined(PUFFER_ASTEROIDS)
     create_asteroids_encoder(enc);
+#elif defined(PUFFER_OSRS_WORLD)
+    create_osrs_world_encoder<&OSRS_WORLD_ENCODER_DESCRIPTOR>(enc);
 #elif defined(PUFFER_OSRS_COLOSSEUM)
     create_osrs_entity_encoder<&OSRS_COLOSSEUM_ENTITY_DESCRIPTOR>(enc);
 #elif defined(PUFFER_OSRS_INFERNO)

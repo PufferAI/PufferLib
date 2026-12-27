@@ -1,0 +1,74 @@
+# Estate agent (every spawn of poh_estate_agent): buying the starter house. Dialogue: wiki Transcript:Estate agent, "Before buying a house"
+# and "Tell me about houses!". poh_house_location (varbit of poh_house_data) holds the house portal, 1 = Rimmington, 0 no house (cache
+# varbit; the Rimmington value is the first of the eight portal locations on wiki Portal (Player-owned house)). The house itself is
+# world_construction.h's (rooms and furniture live with the account there), which reads poh_owned. Relocation, redecoration and the
+# Construction cape are not offered; an owner may ask for a guide book or about houses.
+unlock poh_owned var poh_house_location >= 1
+
+on talk poh_estate_agent -> agent
+
+agent:
+  npc "Hello. Welcome to the Gielinor Housing Agency! What can I do for you?"
+  if var poh_house_location >= 1 -> agent_owner
+  menu
+    "How can I get a house?" -> agent_how
+    "Tell me about houses!" -> agent_about
+
+agent_owner:
+  menu
+    "Could I have a Construction guide book?" -> agent_guide
+    "Tell me about houses!" -> agent_about
+
+agent_guide:
+  player "Could I have a Construction guide book?"
+  if has poh_guide_book 1 -> agent_guide_held
+  ifnot slots >= 1 -> agent_guide_full
+  npc "Certainly."
+  give poh_guide_book 1
+  end
+
+agent_guide_held:
+  npc "You've already got one!"
+  end
+
+agent_guide_full:
+  npc "Not until you free up some inventory space."
+  end
+
+agent_how:
+  player "How can I get a house?"
+  npc "I can sell you a starting house in Rimmington for 1000 coins. As you increase your construction skill you will be able to have your house moved to other areas and redecorated in other styles."
+  npc "Do you want to buy a starter house?"
+  menu
+    "Yes please!" -> agent_buy
+    "No thanks" -> agent_no
+
+agent_buy:
+  player "Yes please!"
+  ifnot has coins 1000 -> agent_poor
+  take coins 1000
+  set poh_house_location 1
+  npc "Thank you. Go through the Rimmington house portal and you will find your house ready for you to start building in it."
+  npc "This book will help you to start building your house."
+  give poh_guide_book 1
+  end
+
+agent_poor:
+  player "I haven't got 1,000 coins on me."
+  npc "Well come back when you have it then."
+  end
+
+agent_no:
+  player "No thanks."
+  npc "Well enjoy your player-owned cardboard box or wherever you're going to sleep tonight!"
+  end
+
+agent_about:
+  player "Tell me about houses!"
+  npc "It all came out of the wizards' experiments. They found a way to fold space, so that they could pack many acres of land into an area only a foot across."
+  npc "They created several folded-space regions across Gielinor. Each one contains hundreds of small plots where people can build houses."
+  player "Ah, so that's how everyone can have a house without them cluttering up the world!"
+  npc "Quite. The wizards didn't want to get bogged down in the business side of things so they hired me to sell the houses."
+  npc "There are various other people across Gielinor who can help you furnish your house."
+  npc "You should start by buying planks from a sawmill operator. Sawmills are located in north-east Varrock, the Woodcutting Guild located in south-west Hosidius and north-east Prifddinas."
+  end

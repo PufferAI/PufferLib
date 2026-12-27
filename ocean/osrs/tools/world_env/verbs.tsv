@@ -1,0 +1,47 @@
+# Op string -> verb kind per target, the role the obs type tables carry (obs-action review D1). Ops not listed are kind other.
+# Kinds per target are dense from 2 (0 = no op, 1 = other). Matching is case-insensitive on the whole cache string.
+# target	op	kind
+obj	Wield	equip
+obj	Wear	equip
+obj	Equip	equip
+obj	Hold	equip
+obj	Eat	eat
+obj	Drink	drink
+obj	Drop	drop
+obj	Destroy	destroy
+obj	Discard	destroy
+obj	Release	destroy
+npc	Attack	attack
+npc	Talk-to	talk
+npc	Trade	trade
+npc	Bank	bank
+npc	Collect	bank
+npc	Pickpocket	pickpocket
+npc	Net	gather
+npc	Small Net	gather
+npc	Big Net	gather
+npc	Bait	gather
+npc	Lure	gather
+npc	Harpoon	gather
+npc	Cage	gather
+npc	Use-rod	gather
+loc	Open	door
+loc	Close	door
+loc	Climb-up	climb
+loc	Climb-down	climb
+loc	Climb	climb
+loc	Enter	climb
+loc	Exit	climb
+loc	Bank	bank
+loc	Collect	bank
+loc	Chop down	gather
+loc	Mine	gather
+loc	Pick	gather
+loc	Harvest	gather
+loc	Smelt	process
+loc	Cook	process
+loc	Smith	process
+loc	Craft-rune	process
+loc	Spin	process
+loc	Pray-at	pray
+loc	Pray	pray

@@ -1,0 +1,124 @@
+# Wyson the gardener (Falador Park) and Giant Mole lair access: wiki Transcript:Wyson the gardener, wiki Wyson the gardener, wiki Mole Hole,
+# lostcity wyson_the_gardener.rs2 (woad leaf prices: 15 coins for one, 20 for two, less refused). Mole parts trade (Mod Ash 25 Oct 2019):
+# mole_claw/mole_skin (noted or unnoted) trade 1:1 for bird nests (72% bird_nest_decentseeds_jan2019, 20% bird_nest_ring, 8% bird_nest_empty);
+# stops cleanly if inventory fills on noted stacks (nest boxes are not modelled). Mole hills (12202, shortest-path transports.tsv) drop to
+# 1752,5237,0 on spade Dig (chained from fairytale_i.qst ft1_dig) or Use Spade on mole_hill; exit rope 12230 is a world.bin transport.
+# Not modelled: light source darkness damage, holy moleys, treasure trail lines.
+area mole_hill_1 2984 3387 2984 3387 0
+area mole_hill_2 2987 3387 2987 3387 0
+area mole_hill_3 2989 3378 2989 3378 0
+area mole_hill_4 2996 3377 2996 3377 0
+area mole_hill_5 2999 3375 2999 3375 0
+area mole_hill_6 3005 3376 3005 3376 0
+
+on talk wyson -> wy_talk
+on usenpc mole_claw wyson -> wy_trade_parts
+on usenpc cert_mole_claw wyson -> wy_trade_parts
+on usenpc mole_skin wyson -> wy_trade_parts
+on usenpc cert_mole_skin wyson -> wy_trade_parts
+on useloc spade mole_hill -> mole_enter
+
+mole_dig:
+  if in mole_hill_1 -> mole_enter
+  if in mole_hill_2 -> mole_enter
+  if in mole_hill_3 -> mole_enter
+  if in mole_hill_4 -> mole_enter
+  if in mole_hill_5 -> mole_enter
+  if in mole_hill_6 -> mole_enter
+  goto ld_dig
+
+mole_enter:
+  mes "You seem to have dropped down into a network of mole tunnels."
+  tele 1752 5237 0
+  end
+
+wy_talk:
+  if has mole_claw -> wy_talk_parts
+  if has cert_mole_claw -> wy_talk_parts
+  if has mole_skin -> wy_talk_parts
+  if has cert_mole_skin -> wy_talk_parts
+  npc "I'm the head gardener around here. If you're looking for woad leaves, or if you need help with owt, I'm yer man."
+  menu
+    "Yes please, I need woad leaves." -> wy_woad
+    "How about ME helping YOU instead?" -> wy_mole
+    "Sorry, but I'm not interested." -> wy_no
+
+wy_talk_parts:
+  npc "If I'm not mistaken, you've got some claws and skin from a big mole there! I'll trade 'em for bird nests if ye likes. Or was ye wantin' some woad leaves instead?"
+  menu
+    "Yes, I will trade the mole parts." -> wy_trade_parts
+    "Yes please, I need woad leaves." -> wy_woad
+    "Sorry, but I'm not interested." -> wy_no
+
+wy_trade_parts:
+  wyson_trade
+  npc "Pleasure doing business with ya."
+  end
+
+wy_woad:
+  player "Yes please, I need woad leaves."
+  npc "How much are you willing to pay?"
+  menu
+    "How about 5 coins?" -> wy_5
+    "How about 10 coins?" -> wy_10
+    "How about 15 coins?" -> wy_15
+    "How about 20 coins?" -> wy_20
+
+wy_5:
+  player "How about 5 coins?"
+  goto wy_little
+
+wy_10:
+  player "How about 10 coins?"
+  goto wy_little
+
+wy_little:
+  npc "No no, that's far too little. Woad leaves are hard to get. I used to have plenty but someone kept stealing them off me."
+  end
+
+wy_15:
+  player "How about 15 coins?"
+  npc "Mmmm... okay, that sounds fair."
+  ifnot has coins 15 -> wy_poor
+  take coins 15
+  give woadleaf 1
+  mes "You give Wyson 15 coins."
+  mes "Wyson the gardener gives you a woad leaf."
+  player "Thanks."
+  npc "I'll be around if you have any more gardening needs."
+  end
+
+wy_20:
+  player "How about 20 coins?"
+  npc "Okay, that's more than fair."
+  ifnot has coins 20 -> wy_poor
+  take coins 20
+  give woadleaf 2
+  mes "You give Wyson 20 coins."
+  mes "Wyson the gardener gives you some woad leaves."
+  npc "Here, have two, you're a generous person."
+  player "Thanks."
+  end
+
+wy_poor:
+  player "I don't have enough coins to buy the leaves. I'll come back later."
+  end
+
+wy_mole:
+  player "How about ME helping YOU instead?"
+  npc "That's a nice thing to say. I do need a hand, now you mention it. You see, there's some stupid mole digging up my lovely garden."
+  player "A mole? Surely you've dealt with moles in the past?"
+  npc "Ah, well this is no ordinary mole! He's a big'un for sure. Ya see... I'm always relied upon to make the most of this 'ere garden - the faster and bigger I can grow plants the better!"
+  npc "In my quest for perfection I looked into 'Malignius-Mortifer's-Super-Ultra-Flora-Growth-Potion'. It worked well on my plants, no doubt about it! But it had the same effect on a nearby mole. Ya can imagine the"
+  npc "havoc he causes to my patches of sunflowers! Why, if any of the other gardeners knew about this mole, I'd be looking for a new job in no time!"
+  player "I see. What do you need me to do?"
+  npc "If ya are willing maybe yer wouldn't mind killing it for me? Take a spade and use it to shake up them mole hills. Be careful though, he really is big!"
+  player "Is there anything in this for me?"
+  npc "Well, if yer gets any mole skin or mole claws off 'un, I'd trade 'em for bird nests if ye brings 'em here to me."
+  player "Right, I'll bear it in mind."
+  end
+
+wy_no:
+  player "Sorry, but I'm not interested."
+  npc "Fair enough."
+  end

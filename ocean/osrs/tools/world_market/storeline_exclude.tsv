@@ -1,0 +1,17 @@
+# storeline rows left out of the shop tables, with the reason. sold_item * drops the whole shop
+# shop	sold_item	reason
+Diango	*	holiday item retrieval, wiki infobox_shop specialty Item retrieval
+Diango's Toy Store	*	holiday item trader (infobox_shop specialty), event-gated stock
+Lost Property shop	*	item retrieval (infobox_shop specialty), not a stock shop
+Mixology Rewards	*	Mastering Mixology rewards shop, minigame-gated stock
+Where Wyrmscraig's Wear Wares Were	*	content newer than the pinned cache (prices.tsv ids above OSRS_OBJ_COUNT)
+Cart conductor	*	minecart tickets are a travel fee, no cache obj carries the wiki ticket names
+Cart conductor (Dwarven Mine)	*	minecart tickets are a travel fee, no cache obj carries the wiki ticket names
+Cart conductor (White Wolf Mountain)	*	minecart tickets are a travel fee, no cache obj carries the wiki ticket names
+Mysterious Stranger (shop)	Escape crystal	two cache objs (tob_teleport, gauntlet_escape_crystal) carry the name, no source says which
+Rick (Wizards' Tower)	Escape crystal	two cache objs (tob_teleport, gauntlet_escape_crystal) carry the name, no source says which
+Rohak	Dwarven rock cake	hot and cool rock cake share the name, no source says which is sold
+Efaritay's Supplies	Rod of Ivandis	no cache obj named Rod of Ivandis (charged variants only)
+Slayer Equipment (shop)	Fungicide spray	no cache obj named Fungicide spray (charge variants only)
+General Store (Canifis)	Blood talisman	Demonic Pacts League worlds only (wiki General Store (Canifis), section Demonic Pacts League)
+Multicannon parts for sale	Dwarf cannon set	Nulodion dialogue bundle of the four parts at 750000, not a stock line, the Nulodion row keeps it

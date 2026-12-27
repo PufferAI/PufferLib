@@ -1,0 +1,16 @@
+# Draynor Manor's crypt stairs (Count Draynor's coffin, Vampyre Slayer). OpenRune db69cb0 DraynorManorStairs.kt enterCrypt/leaveCrypt:
+# arriveDelay, telejump to the crypt (3077,9771) or back beside the manor stairs (3115,3356); lostcity stairs.rs2 cryptstairsdown and
+# cryptstairsup agree on the squares. Without them the generic climb sent the stairs into Ernest's puzzle basement (3114,9757). The landing
+# keeps no approach column (OpenRune offsets x by the 0..1 column the agent came from): always the west column.
+on oploc cryptstairsdown "Climb-down" -> crypt_down
+on oploc cryptstairsup "Climb-up" -> crypt_up
+
+crypt_down:
+  delay 1
+  tele 3077 9771 0
+  end
+
+crypt_up:
+  delay 1
+  tele 3115 3356 0
+  end

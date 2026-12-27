@@ -1,0 +1,453 @@
+# Mourning's End Part II. Cache dbrow quest_mourningsendpart2 (varbit mourning_quest_main 0..60, endstate 60,
+# 2 QP, 60,000 Agility XP, Crystal trinket, Death Altar & Dark Beasts access).
+# Prereq: Mourning's End Part I.
+# Cache varbits: mourning_door_1_1_south, mourning_door_1_1_east, mourning_door_1_b, mourning_door_1_c,
+# mourning_light_door_1_c_first_time, mourning_light_temple_safe_guards, mourning_dwarf_vis.
+# Sources: OSRS Wiki Mourning's End Part II / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_mourningsendpart2
+reward mourning_crystal_trinket 1
+unlock death_altar quest_mourningsendpart2
+unlock dark_beasts quest_mourningsendpart2
+
+world gasmask mourning_mourner_top mourning_mourner_legs mourning_mourner_boots mourning_mourner_gloves mourning_mourner_cloak
+world rope bucket_water spade hammer chisel tinderbox
+
+objset mep2_outfit gasmask mourning_mourner_top mourning_mourner_legs mourning_mourner_boots mourning_mourner_gloves mourning_mourner_cloak
+
+var mep2_beam_yellow 1
+var mep2_beam_cyan 1
+var mep2_beam_white 1
+var mep2_thorgel_done 1
+
+area mep2_temple_area 1850 4605 1960 4675 0
+area mep2_death_chamber 1854 4632 1863 4646 0
+
+# ---------- Triggers ----------
+
+on oploc mourning_office_table_pre "Search" -> mep2_office_desk
+on oploc mourning_office_chest_closed "Open" -> mep2_office_desk
+on opheld mourning_notes "Read" -> mep2_read_notes
+on oploc mourner_hideout_door4 "Open" -> mep2_dark_door
+on oploc mourning_temple_light_wall_collector "Collect" -> mep2_dispenser
+on oploc mourning_temple_light_wall_lever "Collect" -> mep2_dispenser
+on oploc mourning_temple_pillar_light "Search" -> mep2_pillar_menu
+on oploc mourning_temple_pillar_3_a "Search" -> mep2_pillar_menu
+on useloc mourning_mirror mourning_temple_pillar_light -> mep2_pillar_menu
+on useloc mourning_crystal_yellow mourning_temple_pillar_light -> mep2_pillar_menu
+on useloc mourning_crystal_cyan mourning_temple_pillar_light -> mep2_pillar_menu
+on useloc mourning_crystal_blue mourning_temple_pillar_light -> mep2_pillar_menu
+on useloc mourning_fractured_crystal_1 mourning_temple_pillar_light -> mep2_pillar_menu
+on useloc mourning_mirror mourning_temple_pillar_3_a -> mep2_pillar_menu
+on useloc mourning_crystal_blue mourning_temple_pillar_3_a -> mep2_pillar_menu
+on oploc mourning_temple_circle_stairs_base "Climb-up" -> mep2_stairs_up
+on oploc mourning_temple_circle_stairs_top "Climb-down" -> mep2_stairs_down
+on oploc mourning_temple_stairs_base "Climb-up" -> mep2_stairs_up
+on oploc mourning_temple_stairs_top "Climb-down" -> mep2_stairs_down
+on oploc mourning_door_of_light_white "Pass-through" -> mep2_white_door
+on oploc mourning_temple_obsidian_crystal_dead "Search" -> mep2_obsidian_crystal
+on useloc mourning_crystal_new_sample mourning_temple_obsidian_crystal_dead -> mep2_charge_and_seal
+on useloc mourning_crystal_new_powered mourning_temple_obsidian_crystal_dead -> mep2_seal_temple
+on useloc mourning_crystal_new_sample death_altar -> mep2_imbue_at_altar
+on oploc cavewalltunnel_to_temple_open "Descend" -> mep2_cave_to_temple
+on oploc mourning_temple_light_wall_with_hole "Enter" -> mep2_dwarf_tunnel
+on talk mourning_deathalter_dwarf_vis -> mep2_thorgel
+on opheld mourning_deathalter_list "Read" -> mep2_read_list
+
+# ---------- Arianwyn in Lletya (reached from mep1_arianwyn) ----------
+
+mep2_arianwyn:
+  if status quest_mourningsendpart2 done -> mep2_arianwyn_done
+  if var progress == 50 -> mep2_arianwyn_finish
+  if var progress >= 10 -> mep2_arianwyn_remind
+  player "Hello Arianwyn. What have the Mourners been excavating beneath West Ardougne?"
+  npc "Our scouts report they have breached an ancient Elven sanctuary deep below the Mourner Headquarters — the Temple of Light! If Lord Iorwerth unlocks what lies inside, disaster will follow."
+  npc "Will you infiltrate the Mourner tunnels once more, locate the Temple of Light, and uncover what the Mourners are searching for?"
+  menu "Start Mourning's End Part II?"
+    "Yes." -> mep2_start_yes
+    "No." -> end
+
+mep2_start_yes:
+  player "Yes, I will investigate the Temple of Light."
+  set progress 10
+  npc "Wear your Mourner disguise into the HQ basement, search Essyllt's office desk for the key to the dark excavation door, and enter the Temple of Light."
+  end
+
+mep2_arianwyn_remind:
+  if var progress == 40 -> mep2_arianwyn_40
+  npc "Investigate the Temple of Light beneath the West Ardougne Mourner HQ, solve its light puzzle, and restore its crystal seal."
+  end
+
+mep2_arianwyn_40:
+  npc "Take the blackened crystal from the Temple of Light to Eluned so she can chant a fresh crystal, then charge it at the Death Altar and restore the Temple's central crystal!"
+  end
+
+mep2_arianwyn_finish:
+  ifnot slots >= 1 -> mep2_inv_full
+  player "I solved the Temple of Light, obtained a Death Talisman from a dwarf named Thorgel, and restored the Temple's crystal seal using the Death Altar!"
+  npc "The Death Altar itself lies within the Temple of Light... By Seren, Iorwerth means to breach the seal holding back the Dark Lord! You have bought us precious time, adventurer."
+  npc "Take this crystal trinket — it will let you enter the Temple of Light freely, and both the Death Altar and the cavern of Dark Beasts are now open to you."
+  complete
+  end
+
+mep2_arianwyn_done:
+  if owns mourning_crystal_trinket -> mep2_arianwyn_post
+  ifnot slots >= 1 -> mep2_inv_full
+  give mourning_crystal_trinket 1
+  npc "Here is a replacement crystal trinket for the Temple of Light."
+  end
+
+mep2_arianwyn_post:
+  npc "Keep watch over West Ardougne, adventurer. When Edmond or Elena brings word of Lathas's next move, we must be ready."
+  end
+
+# ---------- Mourner HQ Excavation Key & Dark Door ----------
+
+mep2_essyllt:
+  npc "The excavation team hit a wall of solid crystal behind the southern tunnel door. Don't go poking around my desk!"
+  end
+
+mep2_office_desk:
+  ifnot var progress >= 10 -> mep2_desk_nothing
+  if owns mourning_excavation_key -> mep2_desk_already
+  ifnot slots >= 2 -> mep2_inv_full
+  give mourning_excavation_key 1
+  give mourning_notes 1
+  if var progress == 10 -> mep2_desk_adv
+  objbox mourning_excavation_key "You find a new key and scrawled notes in Essyllt's desk."
+  end
+
+mep2_desk_adv:
+  set progress 20
+  objbox mourning_excavation_key "You find a new key and scrawled notes in Essyllt's desk! Use the key on the dark tunnel door to enter the Temple of Light."
+  end
+
+mep2_desk_already:
+  mes "You have already taken Essyllt's excavation key and notes."
+  end
+
+mep2_desk_nothing:
+  mes "You find nothing of interest among the Mourner reports."
+  end
+
+mep2_read_notes:
+  mesbox "Scrawled notes: Beyond the dark beasts lies the Temple of Light. Mirrors and coloured crystals direct beams of light to unseal the coloured barriers and reach the central obsidian crystal."
+  end
+
+mep2_dark_door:
+  if in mep2_temple_area -> mep2_dark_door_out
+  if status quest_mourningsendpart2 done -> mep2_dark_door_in
+  if var progress >= 20 -> mep2_dark_door_check_key
+  mes "The dark door is locked tight."
+  end
+
+mep2_dark_door_check_key:
+  ifnot has mourning_excavation_key -> mep2_dark_door_need_key
+  goto mep2_dark_door_in
+
+mep2_dark_door_need_key:
+  mes "You need Essyllt's new key from the office desk to unlock this door."
+  end
+
+mep2_dark_door_in:
+  tele 1882 4639 0
+  mes "You unlock the heavy door and pass through the Dark Beast cavern into the Temple of Light."
+  end
+
+mep2_dark_door_out:
+  tele 2034 4636 0
+  mes "You return to the Mourner HQ basement."
+  end
+
+mep2_cave_to_temple:
+  tele 1882 4639 0
+  mes "You descend into the Temple of Light."
+  end
+
+mep2_dwarf_tunnel:
+  tele 2311 9793 0
+  mes "You squeeze through the dwarf tunnel into the Underground Pass."
+  end
+
+mep2_stairs_up:
+  if in mep2_temple_area -> mep2_st_up_go
+  end
+
+mep2_st_up_go:
+  tele 1882 4639 1
+  mes "You climb the crystal staircase."
+  end
+
+mep2_stairs_down:
+  tele 1882 4639 0
+  mes "You descend to the ground floor of the Temple of Light."
+  end
+
+# ---------- Temple of Light Mirror & Crystal Puzzle ----------
+
+mep2_dispenser:
+  ifnot var progress >= 20 -> mep2_disp_locked
+  if has mourning_mirror & has mourning_crystal_yellow & has mourning_crystal_cyan & has mourning_crystal_blue & has mourning_fractured_crystal_1 -> mep2_disp_full
+  ifnot slots >= 5 -> mep2_inv_full
+  ifnot has mourning_mirror -> mep2_disp_mirror
+  goto mep2_disp_yellow
+
+mep2_disp_mirror:
+  give mourning_mirror 1
+  goto mep2_disp_yellow
+
+mep2_disp_yellow:
+  ifnot has mourning_crystal_yellow -> mep2_disp_give_yellow
+  goto mep2_disp_cyan
+
+mep2_disp_give_yellow:
+  give mourning_crystal_yellow 1
+  goto mep2_disp_cyan
+
+mep2_disp_cyan:
+  ifnot has mourning_crystal_cyan -> mep2_disp_give_cyan
+  goto mep2_disp_blue
+
+mep2_disp_give_cyan:
+  give mourning_crystal_cyan 1
+  goto mep2_disp_blue
+
+mep2_disp_blue:
+  ifnot has mourning_crystal_blue -> mep2_disp_give_blue
+  goto mep2_disp_frac
+
+mep2_disp_give_blue:
+  give mourning_crystal_blue 1
+  goto mep2_disp_frac
+
+mep2_disp_frac:
+  ifnot has mourning_fractured_crystal_1 -> mep2_disp_give_frac
+  mes "You collect mirrors and coloured crystals from the dispenser."
+  end
+
+mep2_disp_give_frac:
+  give mourning_fractured_crystal_1 1
+  mes "You pull the lever and collect a Hand mirror, Yellow crystal, Cyan crystal, Blue crystal, and Fractured crystal from the dispenser!"
+  end
+
+mep2_disp_full:
+  mes "You already carry the mirrors and crystals from the dispenser."
+  end
+
+mep2_disp_locked:
+  mes "The crystal dispenser does not respond."
+  end
+
+mep2_pillar_menu:
+  ifnot var progress >= 20 -> mep2_disp_locked
+  if var progress >= 30 -> mep2_pillar_solved
+  ifnot has mourning_mirror -> mep2_pillar_need_items
+  menu "Temple of Light Pillar"
+    "Rotate mirror & align Yellow crystal" -> mep2_align_yellow
+    "Rotate mirror & align Cyan crystal" -> mep2_align_cyan
+    "Insert Fractured & Blue crystals for Death Altar beam" -> mep2_align_white
+    "Leave pillar." -> end
+
+mep2_pillar_need_items:
+  mes "Collect a Hand mirror and crystals from the Crystal Dispenser first."
+  end
+
+mep2_align_yellow:
+  ifnot has mourning_crystal_yellow -> mep2_pillar_need_items
+  set mep2_beam_yellow 1
+  set mourning_door_1_1_south 1
+  set mourning_door_1_1_east 1
+  mes "You rotate the mirror and focus the Yellow beam — the yellow light barriers turn white!"
+  end
+
+mep2_align_cyan:
+  ifnot var mep2_beam_yellow == 1 -> mep2_need_yellow
+  ifnot has mourning_crystal_cyan -> mep2_pillar_need_items
+  set mep2_beam_cyan 1
+  set mourning_door_1_b 1
+  mes "You rotate the second mirror and refract the Cyan beam — the cyan light barrier turns white!"
+  end
+
+mep2_need_yellow:
+  mes "Align the Yellow beam first to route light into the upper chambers."
+  end
+
+mep2_align_white:
+  ifnot var mep2_beam_cyan == 1 -> mep2_need_cyan
+  ifnot has mourning_crystal_blue & has mourning_fractured_crystal_1 -> mep2_pillar_need_items
+  set mep2_beam_white 1
+  set mourning_door_1_c 1
+  set mourning_light_door_1_c_first_time 1
+  set mourning_dwarf_vis 1
+  set progress 30
+  mesbox "The fractured crystal splits the focused blue and white beams straight onto the central obsidian crystal! The Death Altar light door blazes brilliant white!"
+  end
+
+mep2_need_cyan:
+  mes "Align the Cyan beam first to channel light toward the Death Altar seal."
+  end
+
+mep2_pillar_solved:
+  mes "The mirrors and crystals are aligned, flooding the Death Altar door with white light."
+  end
+
+mep2_white_door:
+  if in mep2_death_chamber -> mep2_white_door_east
+  ifnot var mourning_door_1_c == 1 -> mep2_door_sealed
+  tele 1862 4639 0
+  mes "You pass through the blazing white light door into the Death Altar chamber."
+  end
+
+mep2_white_door_east:
+  tele 1882 4639 0
+  mes "You step back into the main hall of the Temple of Light."
+  end
+
+mep2_door_sealed:
+  mes "The light door is sealed. Align the mirrors and crystals to turn it white."
+  end
+
+# ---------- Central Crystal, Thorgel & Death Altar ----------
+
+mep2_obsidian_crystal:
+  if status quest_mourningsendpart2 done -> mep2_crystal_restored
+  if var progress == 50 -> mep2_crystal_restored
+  if has mourning_crystal_new_powered -> mep2_seal_temple
+  if has mourning_crystal_new_sample -> mep2_charge_and_seal
+  if var progress == 30 -> mep2_take_blackened
+  if var progress == 40 & owns mourning_crystal_sample -> mep2_crystal_40_remind
+  if var progress == 40 -> mep2_take_blackened_reclaim
+  mes "A huge blackened crystal sits at the heart of the Temple of Light. Focus the white light beam onto it first."
+  end
+
+mep2_take_blackened:
+  ifnot slots >= 1 -> mep2_inv_full
+  give mourning_crystal_sample 1
+  set progress 40
+  objbox mourning_crystal_sample "You chip a Blackened crystal from the central seal! Take it to Eluned to chant a fresh crystal, and speak with the dwarf Thorgel beyond the white light door."
+  end
+
+mep2_take_blackened_reclaim:
+  ifnot slots >= 1 -> mep2_inv_full
+  give mourning_crystal_sample 1
+  objbox mourning_crystal_sample "You chip another Blackened crystal from the central seal."
+  end
+
+mep2_crystal_40_remind:
+  mes "Take the Blackened crystal to Eluned to chant a fresh crystal, then charge it at the Death Altar!"
+  end
+
+mep2_crystal_restored:
+  mes "The newly made crystal gleams cleanly at the heart of the Temple of Light."
+  end
+
+mep2_thorgel:
+  if status quest_mourningsendpart2 done -> mep2_thorgel_post
+  if var mep2_thorgel_done == 1 -> mep2_thorgel_post
+  ifnot var progress >= 30 -> mep2_thorgel_early
+  if has death_talisman -> mep2_thorgel_has_tali
+  if owns mourning_deathalter_list -> mep2_thorgel_check_list
+  player "Hello there! What is a dwarf doing down in this elven temple?"
+  npc "Name's Thorgel! I dug straight into this ancient Death Altar chamber from the Underground Pass. I've got a Death talisman that opens the altar, if you'll fetch some supplies from my 50-item list!"
+  ifnot slots >= 1 -> mep2_inv_full
+  give mourning_deathalter_list 1
+  objbox mourning_deathalter_list "Thorgel hands you his lengthy item list."
+  npc "Bring me a rope, bucket of water, spade, hammer, chisel, and tinderbox from the top of my list — or bring your own Death talisman — and I'll let you straight into the Death Altar!"
+  end
+
+mep2_thorgel_early:
+  npc "Keep clear, stranger! Wait until the light puzzle opens this chamber properly."
+  end
+
+mep2_thorgel_has_tali:
+  set mep2_thorgel_done 1
+  npc "Aha, you've already got a Death talisman! Let me guide you right to the Death Altar whenever you're ready."
+  goto mep2_thorgel_altar_menu
+
+mep2_thorgel_check_list:
+  ifnot has rope 1 & has bucket_water 1 & has spade 1 & has hammer 1 & has chisel 1 & has tinderbox 1 -> mep2_thorgel_need_items
+  take rope 1
+  take bucket_water 1
+  take spade 1
+  take hammer 1
+  take chisel 1
+  take tinderbox 1
+  take mourning_deathalter_list 1
+  give death_talisman 1
+  set mep2_thorgel_done 1
+  objbox death_talisman "Thorgel hands you a Death talisman in exchange for his supplies!"
+  npc "Brilliant! Take this Death talisman. Ask me anytime if you want to step through to the Death Altar."
+  end
+
+mep2_thorgel_need_items:
+  npc "Still need the supplies from my list: rope, bucket of water, spade, hammer, chisel, and tinderbox! Or show me a Death talisman."
+  end
+
+mep2_thorgel_post:
+  npc "Good to see you, friend! Want to enter the Death Altar?"
+  goto mep2_thorgel_altar_menu
+
+mep2_thorgel_altar_menu:
+  menu "Death Altar"
+    "Enter the Death Altar." -> mep2_enter_death_altar
+    "No thanks." -> end
+
+mep2_enter_death_altar:
+  ifnot status quest_mourningsendpart2 done -> mep2_enter_da_chk
+  tele 2205 4838 0
+  mes "You step through the mysterious ruins into the Death Altar."
+  end
+
+mep2_enter_da_chk:
+  ifnot has death_talisman -> mep2_need_tali
+  tele 2205 4838 0
+  mes "Your Death talisman pulses as you step into the Death Altar!"
+  end
+
+mep2_need_tali:
+  mes "You need a Death talisman to enter the Death Altar."
+  end
+
+mep2_read_list:
+  mesbox "Thorgel's 50-Item Death Talisman List: Rope, Bucket of water, Spade, Hammer, Chisel, Tinderbox, and forty-four other surface curiosities."
+  end
+
+# ---------- Eluned Chants Crystal (hooked from roving_elves.qst) & Death Altar Imbue ----------
+
+mep2_eluned_chant:
+  player "Eluned! I found this blackened crystal inside the Temple of Light beneath West Ardougne."
+  npc "A darkened Seren crystal... Let me chant a fresh vessel tuned to its harmonic."
+  swap mourning_crystal_sample mourning_crystal_new_sample
+  objbox mourning_crystal_new_sample "Eluned chants the blackened crystal into a Newly made crystal!"
+  npc "Charge this newly made crystal at the Death Altar, then place it back into the Temple of Light's central seal."
+  end
+
+mep2_imbue_at_altar:
+  ifnot var progress == 40 -> end
+  ifnot has mourning_crystal_new_sample -> end
+  swap mourning_crystal_new_sample mourning_crystal_new_powered
+  mes "The Death Altar surges with energy, charging your Newly made crystal! Return it to the Temple of Light's central crystal."
+  end
+
+mep2_charge_and_seal:
+  ifnot var progress == 40 -> end
+  ifnot var mep2_thorgel_done == 1 -> mep2_need_da_charge
+  mes "Charge the Newly made crystal at the Death Altar first!"
+  end
+
+mep2_need_da_charge:
+  mes "Speak to Thorgel beyond the white light door to reach the Death Altar and charge the crystal."
+  end
+
+mep2_seal_temple:
+  ifnot var progress == 40 -> end
+  ifnot has mourning_crystal_new_powered -> end
+  take mourning_crystal_new_powered 1
+  set mourning_light_temple_safe_guards 1
+  set progress 50
+  mesbox "You slot the charged crystal into the central plinth. Light floods the Temple of Light, sealing the rift! Return to Arianwyn in Lletya."
+  end
+
+mep2_inv_full:
+  mes "You don't have enough free inventory space."
+  end

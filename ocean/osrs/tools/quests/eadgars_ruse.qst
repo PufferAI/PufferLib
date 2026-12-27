@@ -1,0 +1,749 @@
+# Eadgar's Ruse. Dialogue and flow: lostcity-content quest_eadgar (quest_eadgar.rs2, eadgar_druid_washing, eadgar_troll_chief_cook,
+# eadgar_troll_thistle, eadgar_zoo_keeper_aviary), areas/area_taverly sanfew.rs2 and quest_troll troll_eadgar.rs2; the herblore steps
+# from lostcity skill_cooking cooking_generic_troll_thistle (dried over a fire), the grinding skill row (the dried thistle ground with a
+# pestle and mortar) and brew_potion.struct eadgar_ground_troll_thistle_potion (Herblore 31, 77.5 xp). Progress is eadgar_quest
+# (lostcity's values, "from osrs"): 10 started, 15 Eadgar, 20/25 Burntmeat first/second, 30 the parrot, 50 the plan, 60 the parrot
+# hidden, 70 the scarecrow's items, 80 the potion, 85 the parrot back, 86 got it, 87 the fake man, 90 the burnt meat, 100 the storeroom,
+# 110 done (cache endstate). Lostcity's eadgar_bits, eadgar_grain and eadgar_chickens are server vars here. The storeroom guard's
+# knockout lands at 0_44_157_49_40 = 2865,10088,0.
+# Not built: the patrolling troll guards' knockout (lostcity troll_sguard ai_timer); the thistle moving after a pick (npc_tele among
+# five spots); the player's and Eadgar's counting lines over the scarecrow's items (built from the counts); the bank searched for the
+# parrot, robe or key; Eadgar's mountain goat stew for logs; Sanfew's goutweed swap for random herbs; the knockout's 0-6 damage (the
+# storeroom guard, asleep on his tile, always throws: lostcity npc_findexact; the teleport out stands).
+# Rewards: wiki Eadgar's Ruse, Rewards: 1 QP, 11,000 Herblore XP (cache row).
+quest quest_eadgarsruse
+var er_logs 1
+var er_clothes 1
+var er_chickens 3
+var er_grain 4
+var er_pete1 1
+var er_pete2 1
+world pineapple_chunks vodka gin brandy whisky raw_chicken grain logs ranarrvial pestle_and_mortar eadgar_ground_troll_thistle
+area er_storeroom_inside 2869 10085 2869 10085 0
+
+on talk eadgar_druid_washing -> er_tegid
+on talk eadgar_troll_chief_cook -> er_burntmeat
+on usenpc eadgar_fake_man eadgar_troll_chief_cook -> er_burntmeat
+on talk eadgar_zoo_keeper_aviary -> er_pete
+on useheld pineapple_chunks vodka -> er_chunks_vodka
+on useheld pineapple_chunks gin -> er_chunks_gin
+on useheld pineapple_chunks brandy -> er_chunks_brandy
+on useheld pineapple_chunks whisky -> er_chunks_whisky
+on useloc eadgar_alco_chunks eadgar_aviary_wall_hatch -> er_hatch_catch
+on useloc pineapple_chunks eadgar_aviary_wall_hatch -> er_hatch_chunks
+on useloc vodka eadgar_aviary_wall_hatch -> er_hatch_liquor
+on useloc gin eadgar_aviary_wall_hatch -> er_hatch_liquor
+on useloc brandy eadgar_aviary_wall_hatch -> er_hatch_liquor
+on useloc whisky eadgar_aviary_wall_hatch -> er_hatch_liquor
+on oploc eadgar_rack "Search" -> er_rack
+on useloc eadgar_drunk_parrot eadgar_rack -> er_rack_hide
+on oploc eadgar_kitchen_drawers "Open" -> er_drawers_open
+on oploc eadgar_kitchen_drawers_open "Close" -> er_drawers_close
+on oploc eadgar_kitchen_drawers_open "Search" -> er_drawers_search
+on oploc eadgar_storeroomdoor "Open" -> er_storeroom_door
+on oploc eadgar_crate_goutweed "Search" -> er_crate
+on opnpc eadgar_troll_thistle "Pick" -> er_thistle
+on useloc eadgar_troll_thistle fire -> er_dry_thistle
+on useheld eadgar_ground_troll_thistle ranarrvial -> er_brew
+on useheld eadgar_troll_thistle ranarrvial -> er_thistle_vial
+on useheld eadgar_dried_troll_thistle ranarrvial -> er_dried_vial
+
+er_sanfew:
+  if var progress == 100 & has eadgar_goutweed_herb -> er_sanfew_complete
+  if var progress == 110 -> er_sanfew_done
+  if var progress >= 10 -> er_sanfew_quest
+  ifnot status quest_druidicritual done -> end
+  menu
+    "Have you any more work for me, to help reclaim the circle?" -> er_sanfew_more_work
+    "Actually I don't need to speak to you." -> er_sanfew_dont_need
+
+er_sanfew_quest:
+  ifnot var progress == 70 -> er_sanfew_reminder_menu
+  if has eadgar_dirty_druid_robe -> er_sanfew_reminder_menu
+  player "Eadgar says he needs some dirty clothes for his plan, and he said you might be able to help."
+  npc "Now why would he need that?"
+  player "It's a long story."
+  npc "Never mind then... I think Tegid is doing his laundry outside. You could ask him if you can borrow one of his dirty robes."
+  end
+
+er_sanfew_reminder_menu:
+  menu
+    "What was I meant to be doing again?" -> er_sanfew_reminder
+    "Actually I don't need to speak to you." -> er_sanfew_dont_need
+
+er_sanfew_reminder:
+  player "What was I meant to be doing again?"
+  npc "I've told you already."
+  npc "Journey to the north into the land of the trolls, and find the secret of the herb the trolls call goutweed."
+  npc "My friend Eadgar lives in the area, and he may be able to help you. Bring some goutweed back and I will teach you something useful."
+  player "I'll get on with it."
+  end
+
+er_sanfew_dont_need:
+  player "Actually, I don't need to speak to you."
+  npc "Well, we all make mistakes sometimes."
+  mes "Sanfew grunts."
+  end
+
+er_sanfew_more_work:
+  player "Have you any more work for me to help reclaim the stone circle?"
+  ifnot status quest_deathplateau done & status quest_trollstronghold done -> er_sanfew_no_work
+  ifnot stat herblore >= 31 -> er_sanfew_herblore
+  npc "Ah, you've come just in time. I need a certain herb for the next part of the purification ritual..."
+  npc "It used to be quite common, but nowadays only the trolls know where to find it. They use it in their cooking, you see. It's a very prized ingredient."
+  player "And what exactly do you want me to do?"
+  npc "Journey to the north into the land of the trolls, and find the secret of the herb the trolls call 'goutweed'."
+  npc "My friend Eadgar lives in the area, and he may be able to help you. Bring some goutweed back and I will teach you something useful."
+  menu
+    "I'll do it." -> er_sanfew_do_it
+    "No thanks." -> er_sanfew_no_thanks
+
+er_sanfew_no_work:
+  npc "Well, not right now I don't think young 'un. In fact, I need to make some more preparations myself for the ritual. Rest assured, if I need any more help I will ask you again."
+  end
+
+er_sanfew_herblore:
+  npc "I'm afraid you are not yet learned enough in the art of Herblore to be able to help me, adventurer..."
+  end
+
+er_sanfew_do_it:
+  set progress 10
+  player "I'll do it."
+  npc "Thank you, adventurer!"
+  end
+
+er_sanfew_no_thanks:
+  player "No thanks."
+  npc "Oh well. No doubt some other adventurer will eventually come who can help me."
+  end
+
+er_sanfew_complete:
+  take eadgar_goutweed_herb 1
+  player "I have some goutweed!"
+  npc "Excellent! I will be able to complete the next part of the ritual now. I will teach you a new spell and give you some of my knowledge in herblore as a token of thanks."
+  npc "If you ever come across more goutweed, bring it to me; I don't need any more for the ritual, but it's still quite difficult for me to get. I'll exchange it for some other herbs."
+  complete
+  end
+
+er_sanfew_done:
+  menu
+    "Did you say you needed more goutweed?" -> er_sanfew_more_goutweed
+    "Have you any more work for me, to help reclaim the circle?" -> er_sanfew_no_work_player
+    "Actually I don't need to speak to you." -> er_sanfew_dont_need
+
+er_sanfew_more_goutweed:
+  player "Did you say you needed more goutweed?"
+  npc "I don't need any more goutweed for the ritual, but it's still quite difficult for me to get. If you ever come across some, bring it to me; I'll exchange it for some other herbs."
+  end
+
+er_sanfew_no_work_player:
+  player "Have you any more work for me to help reclaim the stone circle?"
+  goto er_sanfew_no_work
+
+er_eadgar:
+  if var progress == 10 -> er_eadgar_initial
+  if var progress == 15 -> er_eadgar_cook
+  if var progress == 25 -> er_eadgar_cook
+  if var progress == 20 -> er_eadgar_goutweed
+  if var progress == 30 -> er_eadgar_parrot
+  if var progress == 50 -> er_eadgar_unhidden
+  if var progress == 60 -> er_eadgar_hid
+  if var progress == 70 -> er_eadgar_getting_on
+  if var progress == 80 -> er_eadgar_potion
+  if var progress == 85 -> er_eadgar_parrot_back
+  if var progress == 86 -> er_eadgar_got_parrot_back
+  if var progress == 87 -> er_eadgar_fake_man
+  goto er_eadgar_plan_worked
+
+er_eadgar_greeting:
+  player "Hi!"
+  npc troll_eadgar "Welcome to Mad Eadgar's! Happiness in a bowl!"
+  npc troll_eadgar "Would you care to sample our delicious home cooking?"
+  if var progress == 10 -> er_eadgar_initial
+  goto er_eadgar_default
+
+er_eadgar_initial:
+  menu
+    "I need to find some goutweed." -> er_eadgar_goutweed
+    "Why do you live so close to the trolls?" -> er_eadgar_live
+    "What do you have to offer?" -> er_eadgar_offer
+    "No thanks, Eadgar." -> er_eadgar_no_thanks
+
+er_eadgar_anything:
+  npc troll_eadgar "Anything else I can do for you?"
+  goto er_eadgar_default
+
+er_eadgar_default:
+  menu
+    "Why do you live so close to the trolls?" -> er_eadgar_live
+    "What do you have to offer?" -> er_eadgar_offer
+    "No thanks, Eadgar." -> er_eadgar_no_thanks
+
+er_eadgar_live:
+  player "Why do you live so close to the trolls? Isn't it dangerous?"
+  npc troll_eadgar "Well, I suppose I do keep getting captured by the trolls and thrown in prison...But they always release me in the end, I'm far too old and skinny for their tastes."
+  npc troll_eadgar "In any case, this is my home, and I'm not leaving it. And this area has the tastiest goats!"
+  end
+
+er_eadgar_offer:
+  player "What do you have to offer?"
+  npc troll_eadgar "The chef's recommendation for today is mountain goat stew. I'll give some stew in exchange for logs for my fire. They're hard to come by around here."
+  menu
+    "I'd like some mountain goat stew, please." -> er_eadgar_stew
+    "No thanks, Eadgar." -> er_eadgar_no_thanks
+
+er_eadgar_stew:
+  player "I'd like some mountain goat stew, please."
+  end
+
+er_eadgar_no_thanks:
+  player "No thanks, Eadgar."
+  npc troll_eadgar "Your loss!"
+  end
+
+er_eadgar_goutweed:
+  player "I need to find some goutweed. Sanfew said you might be able to help."
+  npc troll_eadgar "Sanfew, you say? Ah, haven't seen him in a while..."
+  if var progress == 20 -> er_eadgar_cook
+  npc troll_eadgar "Goutweed is used as an ingredient in troll cooking. You should ask one of their cooks."
+  set progress 15
+  goto er_eadgar_cook
+
+er_eadgar_cook:
+  if var progress == 15 -> er_eadgar_cook_yet
+  player "I talked to the troll cook but he wouldn't tell me anything, and now he wants me to find him some tasty human for his stew."
+  npc troll_eadgar "Oh dear, that's no good. You can't just go hand over a human to those trolls..."
+  npc troll_eadgar "Aha! I have a plan!"
+  player "Really?"
+  set progress 30
+  npc troll_eadgar "Yes! It's bound to work. First of all, I will need a parrot!"
+  player "A PARROT? Where am I going to find one of those?"
+  npc troll_eadgar "At the zoo, where else?"
+  goto er_eadgar_anything
+
+er_eadgar_cook_yet:
+  npc troll_eadgar "Oh, it's you. Have you talked to the troll cook yet?"
+  player "Not yet."
+  npc troll_eadgar "Well, you should do that then."
+  goto er_eadgar_anything
+
+er_eadgar_parrot:
+  npc troll_eadgar "Oh, it's you. Have you got me a parrot yet?"
+  ifnot has eadgar_drunk_parrot -> er_eadgar_no_parrot
+  npc eadgar_parrotts "Raaawk! Polly wanna cracker!"
+  player "Here it is! How are you going to explain your plan?"
+  npc troll_eadgar "Yes, yes, of course. It's quite ingenious really!"
+  npc troll_eadgar "What we need is something that looks like a human, sounds like a human, smells like a human and tastes like a human."
+  player "How are we going to make it look like a human?"
+  npc troll_eadgar "We'll just make a scarecrow. We'll need logs, and 10 sheaves of wheat for stuffing."
+  player "How are we going to make it sound like a human?"
+  npc troll_eadgar "That's what the parrot's for, of course."
+  npc eadgar_parrotts "Who's a pretty boy then?"
+  npc troll_eadgar "Although the trolls might get suspicious if it doesn't say what they expect a human to say..."
+  npc troll_eadgar "You should hide it for a while somewhere it can pick up some more appropriate catchphrases."
+  player "How are we going to make it smell like a human?"
+  npc troll_eadgar "Well, we'll need to dress it up anyway; if we use dirty clothes it'll smell human to the trolls."
+  npc troll_eadgar "I'm a man of few clothes myself, so you might want to ask old Sanfew about that one."
+  player "And how are we going to make it taste like a human?"
+  npc troll_eadgar "That's easy, we'll just stuff it with a few chickens. Everything tastes like chicken! Five raw chickens should be enough!"
+  set progress 50
+  npc troll_eadgar "That's the plan. Anything else I can do for you?"
+  goto er_eadgar_default
+
+er_eadgar_no_parrot:
+  player "I haven't been able to find one yet."
+  npc troll_eadgar "Well, go see if the zoo have one."
+  menu
+    "Where's the zoo?" -> er_eadgar_zoo
+    "Okay, I'll be right back." -> er_eadgar_brb
+
+er_eadgar_zoo:
+  player "Where's the zoo?"
+  npc troll_eadgar "It's in Ardougne, south west of here."
+  goto er_eadgar_brb
+
+er_eadgar_brb:
+  player "Okay, I'll be right back."
+  goto er_eadgar_anything
+
+er_eadgar_unhidden:
+  ifnot has eadgar_drunk_parrot -> er_eadgar_lost_parrot
+  goto er_eadgar_what_parrot
+
+er_eadgar_what_parrot:
+  player "What should I do with this parrot?"
+  npc troll_eadgar "I told you, put it somewhere it'll learn to say the sort of thing the trolls will expect it to say."
+  npc troll_eadgar "This is likely to be screaming. There's bound to be a good spot somewhere in the troll prison."
+  goto er_eadgar_scarecrow
+
+er_eadgar_lost_parrot:
+  npc troll_eadgar "Oh, it's you. You didn't lose your parrot did you? One flew over here and I managed to capture it."
+  player "..."
+  if slots < 1 -> er_eadgar_lost_parrot_full
+  give eadgar_drunk_parrot 1
+  npc troll_eadgar "That's what I thought. Have it back."
+  goto er_eadgar_what_parrot
+
+er_eadgar_lost_parrot_full:
+  npc troll_eadgar "That's what I thought. Clear some space and take it back."
+  goto er_eadgar_what_parrot
+
+er_eadgar_scarecrow:
+  npc troll_eadgar "Anything else I can do for you?"
+  menu
+    "How are we going to make it look like a human?" -> er_eadgar_look
+    "How are we going to make it sound like a human?" -> er_eadgar_sound
+    "How are we going to make it smell like a human?" -> er_eadgar_smell
+    "How are we going to make it taste like a human?" -> er_eadgar_taste
+    "More" -> er_eadgar_default
+
+er_eadgar_look:
+  player "How are we going to make it look like a human?"
+  npc troll_eadgar "We'll just make a scarecrow. We'll need logs, and 10 sheaves of wheat for stuffing."
+  goto er_eadgar_scarecrow
+
+er_eadgar_sound:
+  player "How are we going to make it sound like a human?"
+  npc troll_eadgar "That's what the parrot's for, of course."
+  npc troll_eadgar "You should hide it for a while somewhere it can pick up some more appropriate catchphrases."
+  goto er_eadgar_scarecrow
+
+er_eadgar_smell:
+  player "How are we going to make it smell like a human?"
+  npc troll_eadgar "Well, we'll need to dress it up anyway; if we use dirty clothes it'll smell human to the trolls."
+  npc troll_eadgar "I'm a man of few clothes myself, so you might want to ask old Sanfew about that one."
+  goto er_eadgar_scarecrow
+
+er_eadgar_taste:
+  player "How are we going to make it smell like a human?"
+  npc troll_eadgar "That's easy, we'll just stuff it with a few chickens. Everything tastes like chicken! Five raw chickens should be enough."
+  goto er_eadgar_scarecrow
+
+er_eadgar_hid:
+  player "I hid the parrot under the rack in the troll prison."
+  npc troll_eadgar "Good work. How about those other items?"
+  set progress 70
+  goto er_eadgar_items
+
+er_eadgar_getting_on:
+  npc troll_eadgar "How are you getting on?"
+  goto er_eadgar_items
+
+er_eadgar_items:
+  if var er_logs == 1 -> er_eadgar_items_logs_done
+  ifnot has logs -> er_eadgar_items_logs_done
+  take logs 1
+  set er_logs 1
+  goto er_eadgar_items_logs_done
+
+er_eadgar_items_logs_done:
+  deliver raw_chicken er_chickens 5
+  deliver grain er_grain 10
+  if var er_clothes == 1 -> er_eadgar_items_count
+  ifnot has eadgar_dirty_druid_robe -> er_eadgar_items_count
+  take eadgar_dirty_druid_robe 1
+  set er_clothes 1
+  goto er_eadgar_items_count
+
+er_eadgar_items_count:
+  ifnot var er_logs == 1 & var er_clothes == 1 & var er_chickens == 5 & var er_grain == 10 -> er_eadgar_anything
+  npc troll_eadgar "That's everything!"
+  npc troll_eadgar "Good, good, everything is almost finished."
+  npc troll_eadgar "Of course, we can't just give him the dummy and expect to get anything useful out of him."
+  player "Oh?"
+  npc troll_eadgar "No, of course not. We need to make sure he'll tell you what you need to know."
+  player "And how do we do that?"
+  npc troll_eadgar "I happen to know that the trolls are susceptible to a certain kind of plant that grows around this mountain. I call it Troll Thistle. If properly prepared, it can be made into a sort of Troll truth potion."
+  goto er_eadgar_prepare
+
+er_eadgar_prepare:
+  player "How do you prepare it?"
+  npc troll_eadgar "You'll have to dry it in a fire, then grind it and mix it into a potion with Ranarr weed."
+  set progress 80
+  player "Okay, I'll be back with that soon."
+  goto er_eadgar_anything
+
+er_eadgar_potion:
+  ifnot has eadgar_ground_troll_thistle_potion -> er_eadgar_potion_again
+  player "I've got the troll truth potion."
+  take eadgar_ground_troll_thistle_potion 1
+  set progress 85
+  npc troll_eadgar "Excellent, hand it here. Now just go fetch that poor parrot back, it's probably had enough by now."
+  end
+
+er_eadgar_potion_again:
+  player "How do I make the troll truth potion again?"
+  npc troll_eadgar "Troll Thistle grows around this mountain. If properly prepared, it can be made into a sort of Troll truth potion."
+  goto er_eadgar_prepare
+
+er_eadgar_parrot_back:
+  npc troll_eadgar "Did you get that parrot back?"
+  player "Not yet."
+  npc troll_eadgar "Hurry up then."
+  end
+
+er_eadgar_got_parrot_back:
+  ifnot has eadgar_drunk_parrot -> er_eadgar_got_parrot_lost
+  player "I've brought the parrot."
+  npc troll_eadgar "Hand it here...there we go! Can you tell this isn't a bona fide human being? I sure can't!"
+  goto er_eadgar_give_fake_man
+
+er_eadgar_got_parrot_lost:
+  npc troll_eadgar "Oh, it's you. You didn't lose your parrot did you? One flew over here and I managed to capture it."
+  player "..."
+  npc troll_eadgar "That's what I thought."
+  npc troll_eadgar "Just give me a moment...there we go! Can you tell this isn't a bona fide human being? I sure can't!"
+  goto er_eadgar_give_fake_man
+
+er_eadgar_give_fake_man:
+  set progress 87
+  give eadgar_fake_man 1
+  take eadgar_drunk_parrot 1
+  npc eadgar_parrotts "What am I doing here? Ow! Where's the rest of the Guard? Agh! I won't tell you anything!"
+  goto er_eadgar_default
+
+er_eadgar_fake_man:
+  npc troll_eadgar "Have you given the fake man to the troll cook yet?"
+  ifnot has eadgar_fake_man -> er_eadgar_fake_man_lost
+  player "Not yet."
+  npc troll_eadgar "Go on then, give it to the cook!"
+  goto er_eadgar_anything
+
+er_eadgar_fake_man_lost:
+  player "No. I lost it."
+  npc troll_eadgar "You bumbling imbecile!"
+  give eadgar_fake_man 1
+  npc troll_eadgar "Never mind, here's one I prepared earlier."
+  goto er_eadgar_anything
+
+er_eadgar_plan_worked:
+  npc troll_eadgar "Well? Did the plan work?"
+  player "Yes! I can get into the storeroom now."
+  npc troll_eadgar "Glad to hear it!"
+  goto er_eadgar_anything
+
+er_tegid:
+  if var mourning_quest == 3 & has mourning_bloody_mourner_top -> mep1_tegid
+  player "So, you're doing laundry, eh?"
+  npc "Yes. What is it to you?"
+  player "Nice day for it."
+  npc "I suppose it is."
+  ifnot var progress == 70 & var er_clothes == 0 -> end
+  if has eadgar_dirty_druid_robe -> end
+  player "You wouldn't be able to spare any of those dirty robes by any chance? It's a matter of the utmost importance."
+  npc "What? No! These are my robes!"
+  menu
+    "Fine." -> er_tegid_fine
+    "Sanfew won't be happy..." -> er_tegid_sanfew
+    "You'll give me those robes right now..." -> er_tegid_threaten
+
+er_tegid_fine:
+  player "Fine."
+  end
+
+er_tegid_sanfew:
+  player "I'm sure Sanfew won't be happy when I tell him it's your fault he can't perform the purification ritual."
+  npc "What? Oh well, if it's a matter of that much importance, I suppose you can borrow one..."
+  give eadgar_dirty_druid_robe 1
+  end
+
+er_tegid_threaten:
+  player "You'll give me those robes right now...or I'm going to cut down trees until you do."
+  npc "You wouldn't dare!"
+  player "Of course I would. They're just trees."
+  npc "You monster! Take the robes and leave this place!"
+  give eadgar_dirty_druid_robe 1
+  end
+
+er_burntmeat:
+  if var progress > 15 & var progress < 87 -> er_burntmeat_human
+  if var progress == 90 -> er_burntmeat_stew
+  if var progress == 87 & has eadgar_fake_man -> er_burntmeat_fake_man
+  player "Er, hi."
+  npc "Hmm? What human do in troll kitchen? Burntmeat tired of cooking goats. Human look tasty."
+  player "Oh, you don't want to eat me! I'm a tough, hardened adventurer, not tender or tasty at all!"
+  npc "Hmm. Burntmeat think you probably right. What human doing here?"
+  if var progress == 10 -> er_burntmeat_quest
+  if var progress == 15 -> er_burntmeat_quest
+  player "Nothing. I was just leaving."
+  end
+
+er_burntmeat_human:
+  npc "Did you find tasty human?"
+  player "Erm, not yet, but I'm working on it..."
+  end
+
+er_burntmeat_quest:
+  player "I'm on a quest to find some goutweed."
+  npc "Bwahahaha! Burntmeat not give his greatest cooking secret away so easily!"
+  npc "But Burntmeat also has quest for human!"
+  player "Really? What is it?"
+  npc "Bring back a tasty human for Burntmeat's stew. If you find tasty human, Burntmeat will give you good reward."
+  if var progress == 10 -> er_burntmeat_first
+  set progress 25
+  player "Right. I'll just...go fetch that for you then. Bye!"
+  end
+
+er_burntmeat_first:
+  set progress 20
+  player "Right. I'll just...go fetch that for you then. Bye!"
+  end
+
+er_burntmeat_fake_man:
+  npc "Did you find tasty human? Burntmeat smell something good."
+  player "Yes! Look!"
+  npc eadgar_parrotts "Heeeeeeelp!"
+  npc "Ah, dat look like nice tasty human."
+  npc eadgar_parrotts "Aaaargh! Somebody save me!"
+  npc "Yep, sound like human too. Burntmeat put it in stew. Good work, human. Burnmeat give precious reward."
+  set progress 90
+  take eadgar_fake_man 1
+  give burnt_meat 1
+  player "This is burnt meat."
+  npc "It first thing I ever try to cook! Very precious to Burntmeat."
+  player "Thank you... and how's the stew?"
+  goto er_burntmeat_slurp
+
+er_burntmeat_stew:
+  player "How's the stew?"
+  goto er_burntmeat_slurp
+
+er_burntmeat_slurp:
+  npc eadgar_troll_chief_cook "Slurp, mmm... Human stew cheer Burntmeat up!"
+  menu
+    "So, where can I get some goutweed?" -> er_burntmeat_where
+    "I'll be going now." -> er_burntmeat_going
+
+er_burntmeat_where:
+  player "So, where can I get some goutweed?"
+  npc eadgar_troll_chief_cook "Hah! Trolls pick it all until none left, many years ago. Only remaining stock in storeroom."
+  npc eadgar_troll_chief_cook "It well guarded, and Burntmeat hide key in fake bottom of kitchen drawer. Nobody find it there."
+  player "That's some well-guarded secret alright. I'll just be off on my way now."
+  end
+
+er_burntmeat_going:
+  player "I'll be going now."
+  npc eadgar_troll_chief_cook "Bye, bye."
+  end
+
+er_pete:
+  npc "Good day, good day. Come to admire the new parrot aviary have we?"
+  menu
+    "It's very nice." -> er_pete_nice
+    "When did you add it?" -> er_pete_when
+    "What do you feed them?" -> er_pete_feed
+
+er_pete_nice:
+  player "It's very nice."
+  npc "Isn't it just?"
+  end
+
+er_pete_when:
+  player "When did you add it?"
+  npc "Just recently. It would have been sooner, but some wretch thought it would be amusing to replace their drinking water with vodka. The vet had to nurse them back to health for weeks!"
+  set er_pete1 1
+  end
+
+er_pete_feed:
+  player "What do you feed them?"
+  npc "Well, fruit and grain mostly. I try to give them a balanced diet, but their favourite treat is pineapple chunks."
+  set er_pete2 1
+  end
+
+er_chunks_vodka:
+  if var progress == 110 -> er_chunks_enough
+  ifnot var er_pete1 == 1 -> er_chunks_why
+  ifnot var er_pete2 == 1 -> end
+  if has eadgar_drunk_parrot -> er_chunks_enough
+  take pineapple_chunks 1
+  take vodka 1
+  give eadgar_alco_chunks 1
+  end
+
+er_chunks_gin:
+  if var progress == 110 -> er_chunks_enough
+  ifnot var er_pete1 == 1 -> er_chunks_why
+  ifnot var er_pete2 == 1 -> end
+  if has eadgar_drunk_parrot -> er_chunks_enough
+  take pineapple_chunks 1
+  take gin 1
+  give eadgar_alco_chunks 1
+  end
+
+er_chunks_brandy:
+  if var progress == 110 -> er_chunks_enough
+  ifnot var er_pete1 == 1 -> er_chunks_why
+  ifnot var er_pete2 == 1 -> end
+  if has eadgar_drunk_parrot -> er_chunks_enough
+  take pineapple_chunks 1
+  take brandy 1
+  give eadgar_alco_chunks 1
+  end
+
+er_chunks_whisky:
+  if var progress == 110 -> er_chunks_enough
+  ifnot var er_pete1 == 1 -> er_chunks_why
+  ifnot var er_pete2 == 1 -> end
+  if has eadgar_drunk_parrot -> er_chunks_enough
+  take pineapple_chunks 1
+  take whisky 1
+  give eadgar_alco_chunks 1
+  end
+
+er_chunks_enough:
+  mes "You don't need to make any more."
+  end
+
+er_chunks_why:
+  mes "Why would you want to do that?"
+  end
+
+er_hatch_catch:
+  if has eadgar_drunk_parrot -> er_hatch_caught
+  if var progress >= 50 -> er_hatch_flew
+  take eadgar_alco_chunks 1
+  give eadgar_drunk_parrot 1
+  mesbox "You manage to attract a parrot and catch it."
+  player "Hah! Got you now!"
+  npc eadgar_parrotts "Sqwaawk...*hic*"
+  ifnot npc_near eadgar_zoo_keeper_aviary 14 -> end
+  npc eadgar_zoo_keeper_aviary "Hey! What are you doing with that parrot?"
+  player "Nothing."
+  npc eadgar_zoo_keeper_aviary "It looks drunk! You should NEVER feed alcohol to a parrot!"
+  player "Well, good thing I found it! I'll just take it to the vet for you, shall I?"
+  npc eadgar_zoo_keeper_aviary "Oh, thank you! We're ever so busy here at the Zoo."
+  end
+
+er_hatch_caught:
+  mes "You've already caught one."
+  end
+
+er_hatch_flew:
+  player "The parrott flew off, I wonder where it went? Silly thing prefered Eadgar to me!"
+  mes "The parrott flew off, you need to find it again."
+  end
+
+er_hatch_chunks:
+  take pineapple_chunks 1
+  mesbox "You manage to attract a parrot, but it flies away when you try to catch it."
+  player "I need some way to slow it down..."
+  end
+
+er_hatch_liquor:
+  player "They won't drink it straight from the bottle..."
+  end
+
+er_rack:
+  if var progress >= 60 & var progress <= 80 -> er_rack_squawk
+  if var progress == 85 -> er_rack_parrot
+  mesbox "You look under the rack but find nothing."
+  end
+
+er_rack_squawk:
+  npc eadgar_parrotts "Polly wanna cracker!"
+  player "I don't think it's done yet."
+  end
+
+er_rack_parrot:
+  mesbox "You look under the rack and find the drunk parrot."
+  npc eadgar_parrotts "Ah, hello Sir. Could you please free me? I seem to have ... OW! What are you doing? That's my spleen!"
+  player "I think it's probably heard enough."
+  give eadgar_drunk_parrot 1
+  set progress 86
+  end
+
+er_rack_hide:
+  ifnot var progress == 50 -> er_chunks_why
+  set progress 60
+  mes "You hide the parrot under the torture rack."
+  take eadgar_drunk_parrot 1
+  end
+
+er_drawers_open:
+  delay 1
+  locchange eadgar_kitchen_drawers eadgar_kitchen_drawers_open 1 300
+  end
+
+er_drawers_close:
+  delay 1
+  locchange eadgar_kitchen_drawers_open eadgar_kitchen_drawers 1 300
+  end
+
+er_drawers_search:
+  mes "You search the drawers..."
+  delay 1
+  ifnot var progress == 90 -> er_drawers_nothing
+  if has eadgar_troll_storeroom_key -> er_drawers_nothing
+  if slots < 1 -> er_drawers_full
+  mes "You open the fake bottom of the drawer and find the storeroom key."
+  give eadgar_troll_storeroom_key 1
+  end
+
+er_drawers_nothing:
+  mes "You don't find anything."
+  end
+
+er_drawers_full:
+  mes "You open the fake bottom of the drawer and see a key, but don't have space to take it."
+  end
+
+er_storeroom_door:
+  if in er_storeroom_inside -> er_storeroom_pass
+  if var progress >= 100 -> er_storeroom_pass
+  ifnot has eadgar_troll_storeroom_key & var progress == 90 -> er_storeroom_locked
+  set progress 100
+  mes "You unlock the door."
+  take eadgar_troll_storeroom_key 1
+  goto er_storeroom_pass
+
+er_storeroom_pass:
+  pass
+  end
+
+er_storeroom_locked:
+  mes "You need to find the right key to open this door."
+  end
+
+er_crate:
+  give eadgar_goutweed_herb 1
+  objbox eadgar_goutweed_herb "You've found some goutweed!"
+  mes "Guard: Hm?"
+  delay 3
+  tele 2865 10088 0
+  end
+
+er_thistle:
+  mes "You pick the Troll Thistle."
+  give eadgar_troll_thistle 1
+  end
+
+er_dry_thistle:
+  swap eadgar_troll_thistle eadgar_dried_troll_thistle
+  mes "You dry the troll thistle over the fire."
+  end
+
+er_brew:
+  if var progress > 80 -> er_chunks_enough
+  ifnot var progress == 80 -> er_brew_unpredictable
+  ifnot stat herblore >= 31 -> er_brew_level
+  take eadgar_ground_troll_thistle 1
+  swap ranarrvial eadgar_ground_troll_thistle_potion
+  xp herblore 77.5
+  mes "You add the ground Troll Thistle to the potion."
+  end
+
+er_brew_unpredictable:
+  player "Hmmm...perhaps I shouldn't try and mix these together. It might have unpredictable results..."
+  end
+
+er_brew_level:
+  mesbox "You need level 31 Herblore to make this potion."
+  end
+
+er_thistle_vial:
+  mes "I need to dry it in a fire first."
+  end
+
+er_dried_vial:
+  mes "It's too big to fit in the vial."
+  end

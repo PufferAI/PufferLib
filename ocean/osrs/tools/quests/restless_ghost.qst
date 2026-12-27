@@ -1,0 +1,450 @@
+# The Restless Ghost. Dialogue: wiki Transcript:The Restless Ghost (truth). Mechanics: wiki The Restless Ghost walkthrough and lostcity-content
+# quest_priest (quest_priest.rs2, restless_ghost.rs2): progress 1 started, 2 spoken to Urhney, 3 spoken to the ghost, 4 skull taken, 5 done.
+# The altar (multiloc restless_ghost_altar, var restless_ghost_altar_var) shows the skull at 0 and no skull at 1. The skull is taken from the
+# altar by Search (wiki walkthrough). The coffin's open state is the server var ghost_coffin_open (no loc change verb).
+# Opening the coffin raises the agent's own ghost until the quest is done (lostcity check_restlessghost_spawn: npc_add(0_50_49_49_58, ghostx)),
+# released ghosts leave.
+# Rewards: wiki The Restless Ghost, Reward: 1 QP and 1,125 Prayer XP (cache row). The amulet of ghostspeak comes from Urhney, not the reward.
+quest quest_restlessghost
+var ghost_coffin_open 1
+
+on talk father_aereck -> rg_aereck
+on talk father_urhney -> rg_urhney
+on talk ghostx -> rg_ghost
+on usenpc ghostskull ghostx -> rg_ghost_skull_use
+on oploc shutghostcoffin "Open" -> rg_coffin_open
+on useloc ghostskull shutghostcoffin -> rg_coffin_skull
+on oploc restless_ghost_altar_skull "Search" -> rg_altar
+on oploc restless_ghost_altar_no_skull "Search" -> rg_altar
+
+rg_aereck:
+  if var dttd_main == 2 & var dttd_tour_priest == 0 -> dttd_aereck_tour
+  if var lost_tribe_quest >= 1 & var lost_tribe_quest <= 2 -> tlt_aereck_menu
+  if var progress == 1 -> rg_aereck_urhney
+  if var progress == 2 -> rg_aereck_amulet
+  if var progress == 3 -> rg_aereck_skull
+  if var progress == 4 -> rg_aereck_found
+  npc "Welcome to the church of holy Saradomin."
+  menu "Select an option"
+    "Who's Saradomin?" -> rg_aereck_who
+    "Nice place you've got here." -> rg_aereck_nice
+    "I'm looking for a quest!" -> rg_aereck_quest
+
+# Non-quest branches: lostcity father_aereck.rs2 (the wiki transcript lists them without text).
+rg_aereck_who:
+  player "Who's Saradomin?"
+  npc "Surely you have heard of the god, Saradomin?"
+  npc "He who creates the forces of goodness and purity in this world? I cannot believe your ignorance!"
+  npc "This is the God with more followers than any other!.. At least in this part of the world."
+  npc "He who created this world along with his brothers Guthix and Zamorak?"
+  menu "Select an option"
+    "Oh, THAT Saradomin..." -> rg_aereck_that
+    "Oh, sorry. I'm not from this world." -> rg_aereck_world
+
+rg_aereck_that:
+  player "Oh, THAT Saradomin..."
+  npc "There... is only one Saradomin..."
+  end
+
+rg_aereck_world:
+  player "Oh, sorry. I'm not from this world."
+  npc "..."
+  npc "That's... strange."
+  npc "I thought things not from this world were all slime and tenticles."
+  menu "Select an option"
+    "You don't understand. This is a computer game!" -> rg_aereck_game
+    "I am - do you like my disguise?" -> rg_aereck_disguise
+
+rg_aereck_game:
+  player "You don't understand. This is a computer game!"
+  npc "I... beg your pardon?"
+  player "Never mind."
+  end
+
+rg_aereck_disguise:
+  player "I am - do you like my disguise?"
+  npc "Aargh! Begone foul creature from another dimension!"
+  player "Ok, ok, I was only joking..."
+  end
+
+rg_aereck_nice:
+  player "Nice place you've got here."
+  npc "It is, isn't it? It was built over 230 years ago."
+  end
+
+rg_aereck_quest:
+  player "I'm looking for a quest."
+  if status quest_restlessghost done -> rg_aereck_one_quest
+  npc "That's lucky, I need someone to do a quest for me."
+  menu "Start The Restless Ghost quest?"
+    "Yes" -> rg_aereck_yes
+    "No" -> rg_aereck_no
+
+rg_aereck_one_quest:
+  npc "Sorry, I only had the one quest."
+  end
+
+rg_aereck_no:
+  player "Sorry, I don't have time right now."
+  npc "Oh well. If you do have some spare time on your hands, come back and talk to me."
+  end
+
+rg_aereck_yes:
+  player "Okay, let me help then."
+  set progress 1
+  npc "Thank you. The problem is, there is a ghost in the church graveyard. I would like you to get rid of it."
+  npc "If you need any help, my friend Father Urhney is an expert on ghosts."
+  npc "I believe he is currently living as a hermit in Lumbridge swamp. He has a little shack in the far west of the swamps."
+  npc "Exit the graveyard through the south gate to reach the swamp. I'm sure if you told him that I sent you he'd be willing to help."
+  npc "My name is Father Aereck by the way. Pleased to meet you."
+  player "Likewise."
+  npc "Take care travelling through the swamps, I have heard they can be quite dangerous."
+  player "I will, thanks."
+  end
+
+rg_aereck_urhney:
+  npc "Have you got rid of the ghost yet?"
+  player "I can't find Father Urhney at the moment."
+  npc "Well, you can get to the swamp he lives in by going south through the cemetery."
+  npc "You'll have to go right into the far western depths of the swamp, near the coastline. That is where his house is."
+  end
+
+rg_aereck_amulet:
+  npc "Have you got rid of the ghost yet?"
+  player "I had a talk with Father Urhney. He has given me this funny amulet to talk to the ghost with."
+  npc "I always wondered what that amulet was... Well, I hope it's useful. Tell me when you get rid of the ghost!"
+  end
+
+rg_aereck_skull:
+  npc "Have you got rid of the ghost yet?"
+  player "I've found out that the ghost's corpse has lost its skull. If I can find the skull, the ghost should leave."
+  npc "That WOULD explain it."
+  npc "Hmmmmm. Well, I haven't seen any skulls."
+  player "Yes, I think a warlock has stolen it."
+  npc "I hate warlocks."
+  npc "Ah well, good luck!"
+  end
+
+rg_aereck_found:
+  npc "Have you got rid of the ghost yet?"
+  player "I've finally found the ghost's skull!"
+  npc "Great! Put it in the ghost's coffin and see what happens!"
+  end
+
+rg_urhney:
+  npc "Go away! I'm meditating!"
+  if var progress >= 2 -> rg_urhney_lost_menu
+  menu "Select an option"
+    "Well, that's friendly." -> rg_urhney_friendly
+    "Father Aereck sent me to talk to you." -> rg_urhney_sent
+    "I've come to repossess your house." -> rg_urhney_house
+
+rg_urhney_lost_menu:
+  menu "Select an option"
+    "Well, that's friendly." -> rg_urhney_friendly
+    "I've lost the Amulet of Ghostspeak." -> rg_urhney_lost
+    "I've come to repossess your house." -> rg_urhney_house
+
+rg_urhney_friendly:
+  player "Well, that's friendly."
+  npc "I SAID go AWAY."
+  player "Okay, okay... sheesh, what a grouch."
+  end
+
+rg_urhney_sent:
+  player "Father Aereck sent me to talk to you."
+  npc "I suppose I'd better talk to you then. What problems has he got himself into this time?"
+  ifnot var progress == 1 -> end
+  menu "Select an option"
+    "He's got a ghost haunting his graveyard." -> rg_urhney_ghost
+    "You mean he gets himself into lots of problems?" -> rg_urhney_problems
+
+rg_urhney_problems:
+  player "You mean he gets himself into lots of problems?"
+  npc "Yeah. For example, when we were trainee priests he kept on getting stuck up bell ropes."
+  npc "Anyway. I don't have time for chitchat. What's his problem THIS time?"
+  goto rg_urhney_ghost
+
+rg_urhney_ghost:
+  player "He's got a ghost haunting his graveyard."
+  npc "Oh, the silly fool."
+  npc "I leave town for just five months, and ALREADY he can't manage."
+  npc "(sigh)"
+  npc "Well, I can't go back and exorcise it. I vowed not to leave this place. Until I had done a full two years of prayer and meditation."
+  npc "Tell you what I can do though; take this amulet."
+  give amulet_of_ghostspeak 1
+  set progress 2
+  objbox amulet_of_ghostspeak "Father Urhney hands you an amulet."
+  npc "It is an Amulet of Ghostspeak."
+  npc "So called, because when you wear it you can speak to ghosts. A lot of ghosts are doomed to be ghosts because they have left some important task uncompleted."
+  npc "Maybe if you know what this task is, you can get rid of the ghost. I'm not making any guarantees mind you, but it is the best I can do right now."
+  player "Thank you. I'll give it a try!"
+  end
+
+rg_urhney_lost:
+  player "I've lost the Amulet of Ghostspeak."
+  mesbox "Father Urhney sighs."
+  if owns amulet_of_ghostspeak -> rg_urhney_has_it
+  if slots < 1 -> rg_urhney_no_space
+  npc "How careless can you get? Those things aren't easy to come by you know! It's a good job I've got a spare."
+  give amulet_of_ghostspeak 1
+  objbox amulet_of_ghostspeak "Father Urhney hands you an amulet."
+  npc "Be more careful this time."
+  player "Okay, I'll try to be."
+  end
+
+rg_urhney_has_it:
+  npc "What are you talking about? You've still got it! Check your belongings."
+  end
+
+rg_urhney_no_space:
+  npc "How careless can you get? Those things aren't easy to come by you know! Now clear some space in your inventory and I'll give you another one."
+  end
+
+rg_urhney_house:
+  player "I've come to repossess your house."
+  npc "Under what grounds???"
+  menu "Select an option"
+    "Repeated failure on mortgage repayments." -> rg_urhney_mortgage
+    "I don't know. I just wanted this house." -> rg_urhney_want
+
+rg_urhney_mortgage:
+  player "Repeated failure on mortgage repayments."
+  npc "What?"
+  npc "But... I don't have a mortgage! I built this house myself!"
+  player "Sorry. I must have got the wrong address. All the houses look the same around here."
+  npc "What? What houses? What ARE you talking about???"
+  player "Never mind."
+  end
+
+rg_urhney_want:
+  player "I don't know. I just wanted this house..."
+  npc "Oh... go away and stop wasting my time!"
+  end
+
+rg_coffin_open:
+  mes "You open the coffin."
+  set ghost_coffin_open 1
+  if status quest_restlessghost done -> end
+  spawn ghostx 3249 3194 0
+  end
+
+rg_coffin_skull:
+  if var ghost_coffin_open == 0 -> rg_coffin_shut
+  ifnot var progress == 4 -> rg_coffin_nothing
+  take ghostskull 1
+  npc ghostx "Release! Thank you stranger.."
+  despawn ghostx
+  complete
+  end
+
+rg_coffin_shut:
+  mesbox "Maybe I should open it first."
+  end
+
+rg_coffin_nothing:
+  mes "Nothing interesting happens."
+  end
+
+rg_altar:
+  if status quest_restlessghost done -> rg_altar_empty
+  if owns ghostskull -> rg_altar_have
+  if var progress == 4 -> rg_altar_replace
+  if var progress == 3 -> rg_altar_take
+  mesbox "That skull looks scary. I've got no reason to take it, I think I'll leave it alone."
+  end
+
+rg_altar_take:
+  give ghostskull 1
+  set restless_ghost_altar_var 1
+  set progress 4
+  mes "The skeleton in the corner suddenly comes to life!"
+  end
+
+rg_altar_replace:
+  give ghostskull 1
+  objbox ghostskull "You retrieve the ghost's skull from the altar again."
+  end
+
+rg_altar_have:
+  mesbox "You already have the Ghost's skull."
+  end
+
+rg_altar_empty:
+  mesbox "Surprisingly, this altar is empty. Probably because you took the skull off it earlier."
+  end
+
+rg_ghost:
+  if status quest_restlessghost done -> rg_ghost_done
+  player "Hello ghost, how are you?"
+  ifnot worn amulet_of_ghostspeak -> rg_ghost_woo
+  if var progress == 3 -> rg_ghost_again
+  if var progress == 4 -> rg_ghost_found
+  ifnot var progress == 2 -> rg_ghost_woo
+  npc "Not very good actually."
+  player "What's the problem then?"
+  npc "Did you just understand what I said???"
+  menu "Select an option"
+    "Yep, now tell me what the problem is." -> rg_ghost_yep
+    "No, you sound like you're speaking nonsense to me." -> rg_ghost_nonsense
+    "Wow, this amulet works!" -> rg_ghost_works
+
+rg_ghost_done:
+  mes "The ghost doesn't appear interested in talking."
+  end
+
+rg_ghost_yep:
+  player "Yep, now tell me what the problem is."
+  npc "WOW! This is INCREDIBLE! I didn't expect anyone to ever understand me again!"
+  player "Ok, Ok, I can understand you!"
+  player "But have you any idea WHY you're doomed to be a ghost?"
+  npc "Well, to be honest... I'm not sure."
+  goto rg_ghost_task
+
+rg_ghost_nonsense:
+  player "No, you sound like you're speaking nonsense to me."
+  npc "Oh that's a pity. You got my hopes up there."
+  player "Yeah, it is a pity. Sorry about that."
+  npc "Hang on a second... you CAN understand me!"
+  menu "Select an option"
+    "No I can't." -> rg_ghost_cant
+    "Yep, clever aren't I?" -> rg_ghost_clever
+
+rg_ghost_cant:
+  player "No I can't."
+  npc "Great. The first person I can speak to in ages...and they're a moron."
+  end
+
+rg_ghost_clever:
+  player "Yep, clever aren't I?"
+  npc "I'm impressed. You must be very powerful. I don't suppose you can stop me being a ghost?"
+  goto rg_ghost_why_menu
+
+rg_ghost_works:
+  player "Wow, this amulet works!"
+  npc "Oh! It's your amulet that's doing it! I did wonder. I don't suppose you can help me? I don't like being a ghost."
+  goto rg_ghost_why_menu
+
+rg_ghost_why_menu:
+  menu "Select an option"
+    "Yes, ok. Do you know WHY you're a ghost?" -> rg_ghost_why
+    "No, you're scary!" -> rg_ghost_scary
+
+rg_ghost_why:
+  player "Yes, ok. Do you know WHY you're a ghost?"
+  npc "Nope. I just know I can't do much of anything like this!"
+  goto rg_ghost_task
+
+rg_ghost_scary:
+  player "No, you're scary!"
+  npc "Great."
+  npc "The first person I can speak to in ages..."
+  npc "..and they're an idiot."
+  end
+
+rg_ghost_task:
+  player "I've been told a certain task may need to be completed so you can rest in peace."
+  npc "I should think it is probably because a warlock has come along and stolen my skull. If you look inside my coffin there, you'll find my corpse without a head on it."
+  player "Do you know where this warlock might be now?"
+  npc "I think it was one of the warlocks who lives in the big tower by the sea south-west from here."
+  player "Ok. I will try and get the skull back for you, then you can rest in peace."
+  set progress 3
+  npc "Ooh, thank you. That would be such a great relief!"
+  npc "It is so dull being a ghost..."
+  end
+
+rg_ghost_again:
+  npc "How are you doing finding my skull?"
+  player "Sorry, I can't find it at the moment."
+  npc "Ah well. Keep on looking."
+  npc "I'm pretty sure it's somewhere in the tower south-west from here. There's a lot of levels to the tower, though. I suppose it might take a little while to find."
+  end
+
+rg_ghost_found:
+  npc "How are you doing finding my skull?"
+  player "I have found it!"
+  npc "Hurrah! Now I can stop being a ghost! You just need to put it in my coffin there, then I'll be free!"
+  end
+
+rg_ghost_skull_use:
+  mesbox "I can't give it to him. It goes right through him."
+  npc "If you just put it in my coffin that should do the trick..."
+  end
+
+rg_ghost_woo:
+  npc "Wooo wooo wooooo!"
+  menu "Select an option"
+    "Sorry, I don't speak ghost." -> rg_ghost_dont_speak
+    "Ooh... THAT'S interesting." -> rg_ghost_interesting
+    "Any hints where I can find some treasure?" -> rg_ghost_treasure
+
+rg_ghost_dont_speak:
+  player "Sorry, I don't speak ghost."
+  npc "Woo woo?"
+  player "Nope, still don't understand you."
+  npc "WOOOOOOOOO!"
+  player "Never mind."
+  end
+
+rg_ghost_interesting:
+  player "Ooh, THAT'S interesting."
+  npc "Woo wooo. Woooooooooooooooooo!"
+  menu "Select an option"
+    "Did he really?" -> rg_ghost_really
+    "Yeah, that's what I thought." -> rg_ghost_thought
+
+rg_ghost_really:
+  player "Did he really?"
+  npc "Woo."
+  menu "Select an option"
+    "My brother had EXACTLY the same problem." -> rg_ghost_brother
+    "Goodbye. Thanks for the chat." -> rg_ghost_bye
+
+rg_ghost_brother:
+  player "My brother had EXACTLY the same problem."
+  npc "Woo Wooooo!"
+  npc "Wooooo Woo woo woo!"
+  menu "Select an option"
+    "Goodbye. Thanks for the chat." -> rg_ghost_bye
+    "You'll have to give me the recipe some time..." -> rg_ghost_recipe
+
+rg_ghost_recipe:
+  player "You'll have to give me the recipe some time..."
+  npc "Wooooooo woo woooooooo."
+  menu "Select an option"
+    "Goodbye. Thanks for the chat." -> rg_ghost_bye
+    "Hmm... I'm not so sure about that." -> rg_ghost_not_sure
+
+rg_ghost_thought:
+  player "Yeah, that's what I thought."
+  npc "Wooo woooooooooooooo..."
+  menu "Select an option"
+    "Goodbye. Thanks for the chat." -> rg_ghost_bye
+    "Hmm I'm not sure about that." -> rg_ghost_not_sure
+
+rg_ghost_bye:
+  player "Goodbye. Thanks for the chat."
+  npc "Wooo wooo?"
+  end
+
+rg_ghost_not_sure:
+  player "Hmm... I'm not so sure about that."
+  npc "Wooo woo?"
+  player "Well, if you INSIST."
+  npc "Wooooooooo!"
+  player "Ah well, better be off now..."
+  npc "Woo."
+  player "Bye."
+  end
+
+rg_ghost_treasure:
+  player "Any hints where I can find some treasure?"
+  npc "Wooooooo woo! Wooooo woo wooooo woowoowoo woo Woo wooo. Wooooo woo woo? Woooooooooooooooooo!"
+  menu "Select an option"
+    "Sorry, I don't speak ghost." -> rg_ghost_dont_speak
+    "Thank you. You've been very helpful." -> rg_ghost_helpful
+
+rg_ghost_helpful:
+  player "Thank you. You've been very helpful."
+  npc "Wooooooo."
+  end

@@ -1,0 +1,8 @@
+# ingredient	ground	source
+# Grinds lostcity has and the wiki's Recipe templates do not, and the obj a wiki grind makes when its output page has several versions
+# (gen_skill_data grinding reads the wiki's first): lostcity
+# grind_ingredient.rs2 [proc,attempt_grind_ingredient] grinds an obj with a grindable_ingredient_refined param, no level, no xp.
+regicide_sulphar	regicide_sulphar_dust	lostcity quest_regicide.obj regicide_sulphar's grindable params
+tbwt_raw_karambwan	tbwt_raw_karambwan_paste	lostcity fishing.obj tbwt_raw_karambwan's grindable_ingredient_refined
+tbwt_poorly_cooked_karambwan	tbwt_poisonous_karambwan_paste	lostcity tbwt_poorly_cooked_karambwan's grindable_ingredient_refined (wiki Poison karambwan: ground into karambwan paste that poisons spears)
+tbwt_cooked_karambwan	tbwt_cooked_karambwan_paste	lostcity tbwt_cooked_karambwan's grindable_ingredient_refined

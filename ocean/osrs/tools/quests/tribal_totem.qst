@@ -1,0 +1,360 @@
+# Tribal Totem. Dialogue and mechanics: lostcity-content quest_totem (quest_totem.rs2, the constants and varps) and the npcs'
+# area scripts (area_brimhaven kangai_mau.rs2, area_ardougne_east rdpt_employee.rs2, horacio.rs2, wizard_cromperty.rs2). Progress is the
+# cache's totemquest varp: 1 started, 2 the crate's label replaced, 3 the crate delivered, 4 teleported into the mansion, then the cache
+# endstate. tot_lock is handelmort_traps_disabled bit 0 (the door's combination solved), tot_stairs its bit 21 (the stairs' trap found).
+# The door's combination is KURT, Lord Handelmort's middle name (lostcity tribal_door2: 10, 20, 17, 19 on a-z wheels).
+# Not built: Cromperty's talk option to the Rune Essence (his Teleport op takes the agent there), the stairs' walk to the bottom step
+# before climbing or searching, the fall's blackout.
+# Rewards: wiki Tribal Totem, Rewards: 1 QP, 1,775 Thieving xp (cache row), 5 swordfish.
+quest quest_tribaltotem
+var tot_lock 1
+var tot_stairs 1
+reward swordfish 5
+
+on talk kangai_mau -> tot_kangai
+on talk rpdt_employee -> tot_rpdt
+on talk horacio -> tot_horacio
+on talk cromperty_pre_diary -> tot_cromperty
+on talk cromperty_post_diary -> tot_cromperty
+on oploc horncrate "Investigate" -> tot_horncrate
+on useloc tribal_totem_label teleportcrate -> tot_label
+on oploc teleportcrate "Investigate" -> tot_crate_read
+on oploc tribaltotemdoor "Open" -> tot_inner_door
+on oploc combodoor "Open" -> tot_combodoor
+on oploc totemtrapstairs "Climb-up" -> tot_stairs_up
+on oploc totemtrapstairs "Investigate" -> tot_stairs_search
+on oploc totemshutchest "Open" -> tot_chest_open
+on oploc totemopenchest "Search" -> tot_chest_search
+on oploc totemopenchest "Close" -> tot_chest_close
+
+# ---- Kangai Mau (lostcity kangai_mau.rs2) ----
+
+tot_kangai:
+  if status quest_tribaltotem done -> tot_kangai_done
+  if var progress >= 1 -> tot_kangai_back
+  npc "Hello. I Kangai Mau of the Rantuki tribe."
+  menu
+    "And what are you doing in Brimhaven?" -> tot_kangai_brimhaven
+    "I'm in search of adventure!" -> tot_kangai_adventure
+    "Who are the Rantuki tribe?" -> tot_kangai_tribe
+
+tot_kangai_adventure:
+  player "I'm in search of adventure!"
+  npc "Adventure is something I may be able to give."
+  goto tot_kangai_mission
+
+tot_kangai_tribe:
+  player "Who are the Rantuki tribe?"
+  npc "A proud and noble tribe of Karamja. But now we are few, as men come from across sea, steal our land, and settle on our hunting grounds."
+  goto tot_kangai_brimhaven
+
+tot_kangai_brimhaven:
+  player "And what are you doing in Brimhaven?"
+  npc "I looking for someone brave to go on important mission for me. Someone skilled in thievery and sneaking about. I am told I can find such people in Brimhaven."
+  menu
+    "Tell me of this mission." -> tot_kangai_tell
+    "Yep, I have heard there are many of that type here." -> tot_kangai_many
+
+tot_kangai_tell:
+  player "Tell me of this mission."
+  goto tot_kangai_mission
+
+tot_kangai_many:
+  player "Yep, I have heard there are many of that type here."
+  npc "Let's hope I find some help soon."
+  end
+
+tot_kangai_mission:
+  npc "I need someone to go on a mission to the city of Ardougne. There you will find the house of Lord Handelmort. In his house he has our tribal totem."
+  npc "We need it back."
+  menu
+    "Ok, I will get it back." -> tot_kangai_start
+    "Why does he have it?" -> tot_kangai_why
+    "How can I find Handelmort's house?" -> tot_kangai_house
+
+tot_kangai_start:
+  set progress 1
+  player "Ok, I will get it back."
+  npc "Best of luck with that adventurer."
+  end
+
+tot_kangai_why:
+  player "Why does he have it?"
+  npc "Lord Handelmort is an Ardougnese explorer which means he think he have the right to come to my tribal home, steal our stuff and put in his private museum."
+  menu
+    "Ok, I will get it back." -> tot_kangai_start
+    "How can I find Handelmort's house?" -> tot_kangai_house
+
+tot_kangai_house:
+  player "How can I find Handelmort's house? Ardougne IS a big place..."
+  npc "I don't know Ardougne. You tell me."
+  menu
+    "Ok, I will get it back." -> tot_kangai_start
+    "Why does he have it?" -> tot_kangai_why
+
+tot_kangai_back:
+  npc "Have you got our totem back?"
+  ifnot has tribal_totem -> tot_kangai_no
+  ifnot var progress == 4 -> tot_kangai_no
+  player "Yes I have."
+  npc "You have??? Many thanks brave adventurer! Here, have some freshly cooked Karamjan fish, caught specially by my tribe."
+  mesbox "You hand over the Tribal Totem."
+  take tribal_totem 1
+  complete
+  end
+
+tot_kangai_no:
+  player "No, it's not that easy."
+  npc "Bah, you no good."
+  end
+
+tot_kangai_done:
+  npc "Many greetings esteemed thief."
+  player "Hey."
+  end
+
+# ---- the RPDT depot (lostcity rdpt_employee.rs2) ----
+
+tot_rpdt:
+  npc "Welcome to RPDT!"
+  if var progress == 2 -> tot_rpdt_crate
+  player "Thank you very much."
+  end
+
+tot_rpdt_crate:
+  menu
+    "So, when are you going to deliver this crate?" -> tot_rpdt_deliver
+    "Thank you, it's interesting in here." -> tot_rpdt_interesting
+
+tot_rpdt_deliver:
+  player "So, when are you going to deliver this crate?"
+  set progress 3
+  npc "Well... I guess we could do it now..."
+  end
+
+tot_rpdt_interesting:
+  player "Thank you, it's interesting in here."
+  npc "We're the premier delivery service in ALL of RuneScape!"
+  end
+
+tot_horncrate:
+  ifnot var progress >= 1 -> tot_crate_shut
+  if has tribal_totem_label -> tot_horncrate_peeled
+  mesbox "There is a label on this crate. It says; To Lord Handelmort, Handelmort Mansion, Ardougne.You carefully peel it off and take it."
+  give tribal_totem_label 1
+  goto tot_crate_shut
+
+tot_horncrate_peeled:
+  mesbox "You can see the gluey outline from where you peeled the address label off."
+  goto tot_crate_shut
+
+tot_crate_shut:
+  mes "This crate is securely fastened shut."
+  end
+
+tot_label:
+  if var progress >= 2 -> tot_label_done
+  mesbox "You carefully place the delivery label over the existing label, covering it completely."
+  take tribal_totem_label 1
+  set progress 2
+  player "Now I just need someone to deliver it for me."
+  end
+
+tot_label_done:
+  mes "You have already replaced the delivery address label."
+  end
+
+tot_crate_read:
+  mesbox "There is a label on this crate. It says;"
+  ifnot var progress >= 2 -> tot_crate_read_clerk
+  mesbox "To Lord Handelmort, Handelmort Mansion, Ardougne."
+  goto tot_crate_read_clerk
+
+tot_crate_read_clerk:
+  mesbox "Senior Patents Clerk, Chamber of Invention, The Wizards' Tower, Misthalin. The crate is securely fastened shut and ready for delivery."
+  end
+
+# ---- Horacio (lostcity horacio.rs2, its quest branch) ----
+
+tot_horacio:
+  npc "It's a fine day to be out in the garden isn't it?"
+  menu
+    "Yes, it's very nice." -> tot_horacio_nice
+    "So... who are you?" -> tot_horacio_who
+
+tot_horacio_nice:
+  player "Yes, it's very nice."
+  npc "Days like these make me glad to be alive!"
+  end
+
+tot_horacio_who:
+  player "So... who are you?"
+  npc "My name is Horacio Dobson. I'm the gardener to Lord Handelmort. Take a look around this beautiful garden, all of this is my handiwork."
+  ifnot var progress >= 1 -> end
+  menu
+    "So... do you garden round the back too?" -> tot_horacio_back
+    "Do you need any help?" -> tot_horacio_help
+
+tot_horacio_back:
+  player "So... do you garden round the back too?"
+  npc "That I do!"
+  player "Doesn't all of the security around the house get in your way then?"
+  npc "Ah, I'm used to all that. I have my keys, the guard dogs know me, and I know the combination to the door lock. It's rather easy, it's his middle name."
+  player "Whose middle name?"
+  npc "Hum. I probably shouldn't have said that. Forget I mentioned it."
+  end
+
+tot_horacio_help:
+  player "Do you need any help?"
+  npc "Trying to muscle in on my job eh? I'm more than happy to do this all by myself!"
+  end
+
+# ---- Wizard Cromperty (lostcity wizard_cromperty.rs2) ----
+
+tot_cromperty:
+  npc "Hello there. My name is Cromperty. I am a Wizard, and an inventor."
+  menu
+    "Two jobs? That's got to be tough." -> tot_crom_jobs
+    "So what have you invented?" -> tot_crom_invented
+
+tot_crom_jobs:
+  player "Two jobs? That's got to be tough."
+  npc "Not when you combine them it isn't! I invent MAGIC things!"
+  menu
+    "So what have you invented?" -> tot_crom_invented
+    "Well, I shall leave you to your inventing." -> tot_crom_leave
+
+tot_crom_leave:
+  player "Well, I shall leave you to your inventing."
+  npc "Thank you for dropping by! Stop again anytime!"
+  end
+
+tot_crom_invented:
+  player "So what have you invented?"
+  npc "Ah! My latest invention is my patent pending teleportation block! It emits a low level magical signal, that will allow me to locate it anywhere in the world, and teleport anything"
+  npc "directly to it! I hope to revolutionise the entire teleportation system! Don't you think I'm great? Uh, I mean it's great?"
+  menu
+    "So where is the other block?" -> tot_crom_where
+    "Can I be teleported please?" -> tot_crom_teleport
+    "Well done, that's very clever." -> tot_crom_clever
+
+tot_crom_where:
+  player "So where is the other block?"
+  npc "Well... Hmm. I would guess somewhere between here and the Wizards' Tower in Misthalin. All I know is that it hasn't got there yet as the wizards there would have contacted me."
+  npc "I'm using the RPDT for delivery. They assured me it would be delivered promptly."
+  menu
+    "Can I be teleported please?" -> tot_crom_teleport
+    "Who are the RPDT?" -> tot_crom_rpdt
+
+tot_crom_rpdt:
+  player "Who are the RPDT?"
+  npc "The RuneScape Parcel Delivery Team. They come very highly recommended. Their motto is: 'We aim to deliver your stuff at some point after you have paid us!'"
+  end
+
+tot_crom_clever:
+  player "Well done, that's very clever."
+  npc "Yes it is isn't it? Forgive me for feeling a little smug, this is a major breakthrough in the field of teleportation!"
+  end
+
+tot_crom_teleport:
+  player "Can I be teleported please?"
+  npc "By all means! I'm afraid I can't give you any specifics as to where you will come out however. Presumably wherever the other block is located."
+  menu
+    "Yes, that sounds good. Teleport me!" -> tot_crom_yes
+    "That sounds dangerous. Leave me here." -> tot_crom_no
+
+tot_crom_no:
+  player "That sounds dangerous. Leave me here."
+  npc "As you wish."
+  end
+
+tot_crom_yes:
+  player "Yes, that sounds good. Teleport me!"
+  npc "Okey dokey! Ready?"
+  if status quest_tribaltotem done -> tot_crom_nosignal
+  delay 4
+  if var progress >= 3 -> tot_crom_mansion
+  tele 2649 3271 0
+  end
+
+tot_crom_mansion:
+  ifnot var progress == 3 -> tot_crom_mansion_tele
+  set progress 4
+  goto tot_crom_mansion_tele
+
+tot_crom_mansion_tele:
+  tele 2638 3321 0
+  end
+
+tot_crom_nosignal:
+  npc "Hmm.... that's odd... I can't seem to get a signal..."
+  end
+
+# ---- Handelmort Mansion (lostcity quest_totem.rs2) ----
+
+tot_inner_door:
+  if side north -> tot_door_through
+  mes "This door is securely locked."
+  end
+
+tot_door_through:
+  pass
+  end
+
+tot_combodoor:
+  if var tot_lock == 1 -> tot_door_through
+  lock KURT -> tot_lock_solved
+  mes "This combination is incorrect."
+  end
+
+tot_lock_solved:
+  set tot_lock 1
+  mes "The combination seems correct!"
+  end
+
+tot_stairs_up:
+  if var tot_stairs == 1 -> tot_stairs_safe
+  mes "As you climb the stairs you hear a click..."
+  delay 2
+  mes "You have fallen through a trap!"
+  tele 2640 9719 0
+  delay 2
+  damage 1 20
+  end
+
+tot_stairs_safe:
+  tele 2631 3321 1
+  mes "You climb up the stairs."
+  end
+
+tot_stairs_search:
+  ifnot stat thieving >= 21 -> tot_stairs_nothing
+  set tot_stairs 1
+  mesbox "Your trained senses as a thief enable you to see that there is a trap in these stairs. You make a note of its location for future reference when using these stairs."
+  end
+
+tot_stairs_nothing:
+  mes "You don't find anything interesting"
+  end
+
+tot_chest_open:
+  locchange totemshutchest totemopenchest 1 300
+  mes "You open the chest."
+  end
+
+tot_chest_search:
+  if owns tribal_totem -> tot_chest_empty
+  mesbox "Inside the chest you find the tribal totem."
+  give tribal_totem 1
+  locchange totemopenchest totemshutchest 1 300
+  end
+
+tot_chest_empty:
+  mes "The chest is empty."
+  locchange totemopenchest totemshutchest 1 300
+  end
+
+tot_chest_close:
+  locchange totemopenchest totemshutchest 1 300
+  mes "You close the chest."
+  end

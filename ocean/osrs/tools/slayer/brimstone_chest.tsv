@@ -1,0 +1,45 @@
+# Brimstone chest loot (wiki Brimstone chest, Loot; wiki Drop table, Pre-roll: a hit on the pre-roll replaces the main roll).
+# pre	obj	weight	min	max: the pre-roll, hit 1 time in the chest row's pre chance, then by weight (wiki: hasta 1/200, each dusk piece 1/1000).
+# main	obj	weight	min	max: the main table by weight (wiki x/60); obj fish is the fish roll.
+# fish	obj	denominator	min	max	Fishing level	lure: the fish roll (wiki 1/20 of openings), rows in order until one succeeds, success when the row's
+#     Fishing level is met (base) and random(denominator) < 1 + Fishing/33, the last row always; a lure row's success gives shark lures instead
+#     half the time (OpenRune BrimstoneChestDropTable: the success odds and the lure half, which the wiki leaves to its chart). Quantities: wiki.
+# lure	obj	step	min	max: shark lures in steps of 2 (wiki Brimstone chest: multiples of two).
+pre	broken_dragon_hasta	5	1	1
+pre	mystic_hat_dusk	1	1	1
+pre	mystic_robe_top_dusk	1	1	1
+pre	mystic_robe_bottom_dusk	1	1	1
+pre	mystic_gloves_dusk	1	1	1
+pre	mystic_boots_dusk	1	1	1
+main	cert_uncut_diamond	5	25	35
+main	cert_uncut_ruby	5	25	35
+main	cert_coal	5	300	500
+main	coins	5	50000	150000
+main	cert_gold_ore	4	100	200
+main	dragon_arrowheads	4	50	200
+main	cert_iron_ore	3	350	500
+main	cert_rune_full_helm	3	2	4
+main	cert_rune_platebody	3	1	2
+main	cert_rune_platelegs	3	1	2
+main	cert_runite_ore	2	10	15
+main	cert_steel_bar	2	300	500
+main	cert_magic_logs	2	120	160
+main	dragon_dart_tip	2	40	160
+main	palm_tree_seed	1	2	4
+main	magic_tree_seed	1	2	3
+main	celastrus_tree_seed	1	2	4
+main	dragonfruit_tree_seed	1	2	4
+main	redwood_tree_seed	1	1	1
+main	torstol_seed	1	3	5
+main	snapdragon_seed	1	3	5
+main	ranarr_seed	1	3	5
+main	cert_blankrune_high	1	3000	6000
+main	fish	3	0	0
+fish	cert_raw_mantaray	20	80	160	33	lure
+fish	cert_raw_seaturtle	20	80	200	17	lure
+fish	cert_raw_shark	8	80	250	17	lure
+fish	cert_raw_monkfish	3	100	300	1	-
+fish	cert_raw_swordfish	2	100	300	1	-
+fish	cert_raw_tuna	2	100	350	1	-
+fish	cert_raw_lobster	1	100	350	1	-
+lure	shark_lure	2	160	500

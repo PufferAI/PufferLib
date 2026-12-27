@@ -1,0 +1,5 @@
+# Ticks for wiki recipe pages whose Recipe template states none. page	ticks	source
+Swamp paste	4	wiki Cooking: a cook on a fire or range takes 4 ticks (every fire row with stated ticks, e.g. Lobster, says 4); lostcity skill_cooking cooking_generic_raw_swamp_paste is the recipe (warmed over a fire)
+Nettle tea	4	wiki Cooking: a cook on a fire or range takes 4 ticks (every fire row with stated ticks, e.g. Lobster, says 4); wiki Nettle tea (Fire, Cooking range)
+Conductor	3	wiki Crafting: every silver-mould furnace cast with stated ticks (Silver sickle, Unstrung symbol, Unstrung emblem, Tiara) takes 3 ticks; wiki Conductor (Furnace)
+Silvthrill rod	3	wiki Crafting: every silver-mould furnace cast with stated ticks (Silver sickle, Conductor) takes 3 ticks; wiki Silvthrill rod (Furnace)

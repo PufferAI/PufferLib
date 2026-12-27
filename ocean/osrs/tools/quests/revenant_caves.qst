@@ -1,0 +1,38 @@
+# The Revenant Caves entry fee (wiki Revenant Caves, Features; Cavern (Revenant Caves); Crevice (Revenant Caves)): 100,000 coins before
+# entering by any of the three one-way entrances (the level 17 and 40 caverns, the level 26 crevice), taken from the bank when not
+# carried. Paid, it holds until the player dies inside the caves (to anything) or is killed by another player anywhere in the
+# Wilderness (the only place agents fight agents); a player killer gets the 100,000 as loot. Entering lands as the entrance's transport
+# (shortest-path transports.tsv Revenant Caves). The wiki quotes no prompt or refusal lines, so the prompt is not built and a refusal
+# says nothing.
+var rc_paid 1
+export rc_paid rc_paid
+area rc_caves 3136 10048 3263 10239 0
+world coins
+
+on oploc wild_cave_entrance_low "Enter" -> rc_enter
+on oploc wild_cave_entrance_high "Enter" -> rc_enter
+on oploc wild_cave_entrance_mid "Jump-Down" -> rc_enter
+on died -> rc_died
+
+rc_enter:
+  if var rc_paid == 1 -> rc_in
+  ifnot afford coins 100000 -> end
+  pay coins 100000
+  set rc_paid 1
+  goto rc_in
+
+rc_in:
+  traverse
+  end
+
+rc_died:
+  ifnot var rc_paid == 1 -> end
+  if killedby player -> rc_died_pk
+  ifnot in rc_caves -> end
+  set rc_paid 0
+  end
+
+rc_died_pk:
+  set rc_paid 0
+  deathdrop coins 100000
+  end

@@ -1,0 +1,1374 @@
+# The Slug Menace. Sources: wiki The Slug Menace, Transcript:The Slug Menace, Slug Prince, Proselyte armour,
+# Commorb v2, Dead sea slug, Imposing Doors, Shortcut (Witchaven Dungeon), Sir Tiffy Cashien, and live cache configs
+# (quest dbrow 137 quest_slugmenace, varp 875 quest_slug2, varbits 2611..2632 slug2_main..slug2_haveslug,
+# objs 9667..9700 Proselyte armour + harnesses + Commorb v2 + Door transcription + Dead sea slug + pages/fragments +
+# blank/empowered runes, npcs 2833/4782..4806/6242..6253, locs 18224/18270/18354/18359/18360/18412..18416/19124).
+# Stages (slug2_main 0..14):
+# 0 unstarted, 1 started at Sir Tiffy (Commorb v2), 2 briefed by Col. O'Niall (investigate Holgart, Maledict, Hobb +
+# scan Hobb), 3 reported to O'Niall (investigate Witchaven Dungeon shrine; hidden wall opens), 4 approached Imposing
+# Doors (Savant asks for scan), 5 scanned doors (Door transcription, visit Jorral), 6 Jorral translated Mahey'ish Medron,
+# 7 Savant briefed on Mother Mallum (report to O'Niall), 8 O'Niall sends player to possessed Maledict, 9 Maledict asks
+# for 3 stolen pages (desk Page 1, Lovecraft Page 2, possessed O'Niall 3 torn fragments), 10 swamp paste rejected by
+# Savant (render dead sea slug with Bailey into glue), 11 fragments glued into Page 3 (shape 5 blank runes, empower at
+# Air/Water/Earth/Fire/Mind altars, place all 5 on Imposing Doors), 12 doors opened / fighting Slug Prince (melee-only,
+# prayer drain, recoil-immune), 13 Slug Prince slain & Mother Mallum cutscene / Savant emergency teleport to Falador Park,
+# 14 complete (1 QP, 3,500 Crafting/Runecraft/Thieving XP, Proselyte armour wear unlock & Sir Tiffy Proselyte armoury).
+# Shared NPCs: Sir Tiffy Cashien hands off from recruitment_drive.qst; Holgart and Bailey hand off from sea_slug.qst.
+quest quest_slugmenace
+unlock proselyte_armour quest_slugmenace
+wear proselyte_armour basic_tk_rank2_helm basic_tk_rank2_body basic_tk_rank2_legs basic_tk_rank2_plateskirt
+
+world swamppaste chisel blankrune blankrune_high
+
+area smn_platform 2755 3260 2805 3305 0
+area smn_hobb_house 2705 3287 2716 3297 0
+area smn_door_north 2346 5094 2354 5102 0
+
+# Proselyte armour packs
+on opheld basic_tk_pack_orange "Unpack" -> smn_unpack_m
+on opheld basic_tk_pack_female "Unpack" -> smn_unpack_f
+
+# Commorb v2
+on opheld slug2_crystal_ball "Scan" -> smn_orb_scan
+on opheld slug2_crystal_ball "Contact" -> smn_orb_contact
+on opheld slug2_crystal_ball "Playback" -> smn_orb_playback
+on opheld slug2_crystal_ball "Drop" -> smn_orb_drop
+
+# Witchaven & Outpost NPCs
+on talk slug2_oniall_stage1 -> smn_oniall
+on talk slug2_oniall_stage2 -> smn_oniall_possessed
+on talk slug2_hobb_stage2 -> smn_hobb
+on talk slug2_hobb_stage3 -> smn_hobb_after
+on talk slug2_maledict_stage1 -> smn_maledict
+on talk slug2_maledict_stage2 -> smn_maledict_possessed
+on talk slug2_lovecraft -> smn_lovecraft
+on talk slug2_jeb_stage1 -> smn_jeb_early
+on talk slug2_jeb_stage2 -> smn_jeb
+on opnpc slug2_jeb_stage2 "Travel" -> smn_jeb_travel
+on talk slug2_villager1_stage1 -> smn_villager_normal
+on talk slug2_villager2_stage1 -> smn_villager_normal
+on talk slug2_villager3_stage1 -> smn_villager_normal
+on talk slug2_villager1_stage2 -> smn_villager_possessed
+on talk slug2_villager2_stage2 -> smn_villager_possessed
+on talk slug2_villager3_stage2 -> smn_villager_possessed
+on talk makinghistory_jorral -> smn_jorral
+
+# Witchaven Study Desk & Dungeon
+on oploc slug2_mayors_desk "Search" -> smn_desk
+on oploc slug2_dungeon_door_close "Push" -> smn_wall_push
+on oploc slug2_dungeon_door_open "Enter" -> smn_wall_enter
+on oploc slug2_cave_entrance "Enter" -> smn_cave_exit
+on oploc slug2_cave_wall_shortcut "Climb-through" -> smn_shortcut
+on enter smn_door_north -> smn_door_approach
+on oploc slug2_cave_doors_closed "Open" -> smn_doors_open
+on opobj slug2_seaslug_young "Take" -> smn_take_slug
+
+# Page fragments & glue
+on useheld swamppaste slug2_page4a -> smn_paste_frag
+on useheld swamppaste slug2_page4b -> smn_paste_frag
+on useheld swamppaste slug2_page4c -> smn_paste_frag
+on useheld slug2_slug_paste slug2_page4a -> smn_glue_frag
+on useheld slug2_slug_paste slug2_page4b -> smn_glue_frag
+on useheld slug2_slug_paste slug2_page4c -> smn_glue_frag
+
+# Holy book pages: Read & Shape runes
+on opheld slug2_page1 "Read" -> smn_read_p1
+on opheld slug2_page1 "Shape-Earth" -> smn_shape_earth
+on opheld slug2_page1 "Shape-Air" -> smn_shape_air
+on opheld slug2_page2 "Read" -> smn_read_p2
+on opheld slug2_page2 "Shape-Fire" -> smn_shape_fire
+on opheld slug2_page2 "Shape-Water" -> smn_shape_water
+on opheld slug2_page3 "Read" -> smn_read_p3
+on opheld slug2_page3 "Shape-Mind" -> smn_shape_mind
+
+# Empowering blank runes at Runecrafting Altars
+on useloc slug2_rune_air_blank air_altar -> smn_emp_air
+on useloc slug2_rune_water_blank water_altar -> smn_emp_water
+on useloc slug2_rune_earth_blank earth_altar -> smn_emp_earth
+on useloc slug2_rune_fire_blank fire_altar -> smn_emp_fire
+on useloc slug2_rune_mind_blank mind_altar -> smn_emp_mind
+
+# Placing empowered runes on Imposing Doors
+on useloc slug2_rune_earth slug2_cave_doors_closed -> smn_door_earth
+on useloc slug2_rune_air slug2_cave_doors_closed -> smn_door_air
+on useloc slug2_rune_fire slug2_cave_doors_closed -> smn_door_fire
+on useloc slug2_rune_water slug2_cave_doors_closed -> smn_door_water
+on useloc slug2_rune_mind slug2_cave_doors_closed -> smn_door_mind
+
+# Slug Prince combat
+on hitnpc slug2_the_slug_prince -> smn_prince_hit
+on kill slug2_the_slug_prince -> smn_prince_kill
+
+# ---------- Sir Tiffy Cashien (handed off from recruitment_drive.qst) ----------
+
+smn_tiffy_start:
+  player "Okay... So when can I start doing missions for the Temple Knights, and get some better Temple Knight armour and weapons and stuff?"
+  ifnot status quest_seaslug done -> smn_tiffy_no_req
+  ifnot status quest_wanted done -> smn_tiffy_no_req
+  ifnot stat crafting >= 30 -> smn_tiffy_no_req
+  ifnot stat runecraft >= 30 -> smn_tiffy_no_req
+  ifnot stat slayer >= 30 -> smn_tiffy_no_req
+  ifnot stat thieving >= 30 -> smn_tiffy_no_req
+  npc "Well, now that you are a White Knight we can process your application form correctly."
+  player "And how long will that take?"
+  npc "Already done, old bean! The scales of justice never sleep."
+  player "Uh, right."
+  npc "So then, with that in mind, we have a mission for you."
+  player "Really? Great! Am I to be flung to some far off and exotic land to defeat some evil genius?"
+  npc "What? Ah, no actually. We're sending you to Ardougne."
+  player "Ardougne?"
+  npc "Hmm, what's happening in Ardougne?"
+  player "I don't know, you were about to tell me."
+  npc "No, no, no, nothing happening in Ardougne. However, there is something going on in Witchaven to the south-east of Ardougne."
+  menu "Start The Slug Menace quest?"
+    "Yes." -> smn_tiffy_accept
+    "No." -> smn_tiffy_decline
+
+smn_tiffy_no_req:
+  npc "Well, I may have a mission for you, but it seems you are not quite ready for it yet."
+  mesbox "You do not meet all of the requirements to start The Slug Menace quest."
+  end
+
+smn_tiffy_decline:
+  player "Sorry, but I'm not interested."
+  npc "As you wish, old bean. Do let me know if you reconsider."
+  end
+
+smn_tiffy_accept:
+  player "Are you sure? I mean, you're not a little... senile, maybe?"
+  npc "Haw, Haw, Haw, very funny old bean. I need you to report to Col O'Niall in Witchaven. He's a retired Temple Knight, but his clearance is still active. He will be able to fill you in."
+  npc "Remember to use the Temple Knight code phrase: 'In Falador, the geese fly backwards on Tuesdays'."
+  player "You know, I'm still not sure this isn't some giant wind up."
+  npc "Nonsense, we take our work very seriously. The fate of the world rests in our hands, don't you know."
+  if has wanted_crystal_ball 1 -> smn_tiffy_upgrade_orb
+  if owns wanted_crystal_ball -> smn_tiffy_need_orb
+  ifnot slots >= 1 -> smn_tiffy_noroom
+  npc "Oh, before you go, let me issue you an updated CommOrb with the new mission parameters."
+  give slug2_crystal_ball 1
+  set progress 1
+  objbox slug2_crystal_ball "Sir Tiffy hands you a Commorb v2."
+  end
+
+smn_tiffy_need_orb:
+  npc "Hmm, you'll need to get your CommOrb from your bank before I send you off old bean."
+  end
+
+smn_tiffy_noroom:
+  npc "Free up some inventory space first, what?"
+  end
+
+smn_tiffy_upgrade_orb:
+  npc "Oh, before you go, I just need to update your CommOrb with the new mission parameters."
+  swap wanted_crystal_ball slug2_crystal_ball
+  set progress 1
+  objbox slug2_crystal_ball "Sir Tiffy upgrades your Commorb to Commorb v2."
+  end
+
+smn_tiffy_active:
+  ifnot owns slug2_crystal_ball -> smn_tiffy_replace_orb
+  npc "Jolly good show on getting into the White Knights, what?"
+  menu "Select an Option"
+    "Slug Menace." -> smn_tiffy_quest
+    "Can I buy some armour?" -> rd_tiffy_shop
+    "Can I switch respawns, please?" -> rd_tiffy_respawn
+    "Goodbye." -> rd_tiffy_bye
+
+smn_tiffy_replace_orb:
+  player "Hey Tiffy, I lost my CommOrb..."
+  ifnot slots >= 1 -> smn_tiffy_noroom
+  give slug2_crystal_ball 1
+  npc "Very careless of you, what? Here, take another, but be careful of this one!"
+  objbox slug2_crystal_ball "Sir Tiffy hands you a replacement Commorb v2."
+  goto smn_tiffy_active
+
+smn_tiffy_quest:
+  if var progress == 13 -> smn_tiffy_finish
+  player "Hey, Sir Tiffy."
+  npc "Greetings. Anything to report?"
+  player "Not yet, sir, but I'm working on it."
+  npc "Good show! That's the spirit."
+  end
+
+smn_tiffy_finish:
+  npc "Greetings. Anything to report?"
+  player "Sir Tiffy, it's all gone horribly wrong!"
+  npc "Nonsense, old bean, it can't be as bad as all that. Why don't you relax a little and tell Sir Tiffy what's wrong, hmm?"
+  player "The town of Witchaven has been overrun by mind controlling sea slugs!"
+  npc "Hmm, go on."
+  player "Well, the Mayor of the town was first, then brother Maledict, and finally Colonel O'Niall."
+  npc "Oh dear, that is a shame. Please go on."
+  player "Well, they tricked me into opening the prison that kept their Queen imprisoned."
+  npc "Ahh, the Mother Mallum. Dear-oh-dear, this isn't good news at all."
+  player "Well, it isn't all bad. I did manage to kill the Prince."
+  npc "Excellent! That should delay her plans somewhat. If she follows the same pattern as last time, the important figures of Gielinor will be her next targets."
+  player "That cannot be allowed to happen! What can we do about it?"
+  npc "I think we are going to have to increase our surveillance somewhat. Seeing as you already have a familiarity with the sea slugs, I am going to place you personally in charge of this mission."
+  player "If you think I'm ready for it, Sir Tiffy."
+  npc "Of course you are, old bean. Now you will need access to some of the more restricted resources of the Temple Knights."
+  npc "So, with immediate effect, I am promoting you within the Temple Knights. Congratulations! I only wish it were under better circumstances."
+  player "Wow! I am honoured."
+  npc "Tish, pashaw and nonsense. It's about time you were rewarded for your work. Report back to me in a little while and I'll have some new tasks for you."
+  player "Yes sir, I'll keep my eyes open for any signs of sea slug infiltration."
+  npc "Good stuff, old bean. Oh and Colonel O'Niall has been placed on our disavowed list. He should be considered extremely dangerous and is to be killed on sight."
+  player "Right, no problem. Well, I'll see you soon."
+  npc "Ta ta, old bean."
+  complete
+  end
+
+smn_tiffy_shop:
+  npc "Of course old bean. As a Proselyte you may purchase both Initiate and Proselyte armour, what?"
+  openshop 6
+  end
+
+# ---------- Proselyte Harness Unpack ----------
+
+smn_unpack_m:
+  if slots < 2 -> smn_unpack_no_space
+  take basic_tk_pack_orange 1
+  give basic_tk_rank2_helm 1
+  give basic_tk_rank2_body 1
+  give basic_tk_rank2_legs 1
+  mes "You unpack the proselyte harness."
+  end
+
+smn_unpack_f:
+  if slots < 2 -> smn_unpack_no_space
+  take basic_tk_pack_female 1
+  give basic_tk_rank2_helm 1
+  give basic_tk_rank2_body 1
+  give basic_tk_rank2_plateskirt 1
+  mes "You unpack the proselyte harness."
+  end
+
+smn_unpack_no_space:
+  mes "You need at least two free inventory slots to unpack this harness."
+  end
+
+# ---------- Commorb v2: Scan, Contact, Playback, Drop ----------
+
+smn_orb_drop:
+  take slug2_crystal_ball 1
+  mes "Your CommOrb will automatically self destruct when dropped. Please speak to your Temple Knight superior to receive another."
+  end
+
+smn_orb_scan:
+  if var progress == 2 & var slug2_scan_mayor == 1 -> smn_scan_check_hobb
+  if var progress == 4 -> smn_scan_check_door
+  if var progress == 3 & in smn_door_north -> smn_scan_door_now
+  mes "The CommOrb pings, but detects nothing unusual nearby."
+  end
+
+smn_scan_check_hobb:
+  if in smn_hobb_house -> smn_scan_hobb
+  if npc_near slug2_hobb_stage2 6 -> smn_scan_hobb
+  mes "You need to get closer for the scan to work."
+  end
+
+smn_scan_hobb:
+  set slug2_scan_mayor 2
+  set slug2_npc_track3 1
+  npc wanted_savant "Okay, I'm looking at the scan results now."
+  npc wanted_savant "Hmm, that's odd. He doesn't seem possessed by any spirits and I can detect no residual magic around him."
+  player "But?"
+  npc wanted_savant "The CommOrb must need calibrating, as I can register two life forms present at his location."
+  player "Are you sure you're not just reading me?"
+  npc wanted_savant "I could have been but I doubt it. Hmm, I'll continue to analyse the results and see what I can come up with. Savant out."
+  end
+
+smn_scan_check_door:
+  if in smn_door_north -> smn_scan_door_now
+  mes "You need to get closer to the doors for the scan to work."
+  end
+
+smn_scan_door_now:
+  set slug2_doorscan 1
+  set slug2_savant_scan 1
+  npc wanted_savant "I thought so. Those glyphs look similar to some ancient Saradomin runes I studied at the academy."
+  npc wanted_savant "Hmm, I know a man who can translate them for us, just be careful as he's not a member of the Knights."
+  if owns slug2_transcript -> smn_scan_door_have
+  ifnot slots >= 1 -> smn_scan_door_noroom
+  give slug2_transcript 1
+  set progress 5
+  npc wanted_savant "I have added a transcript of the runes into your pack. The man you need to see is called Jorral. You can find him in his tower north-west of Ardougne."
+  player "Fantastic - I'll get right on it."
+  end
+
+smn_scan_door_have:
+  set progress 5
+  npc wanted_savant "The man you need to see is called Jorral. You can find him in his tower north-west of Ardougne."
+  player "Fantastic - I'll get right on it."
+  end
+
+smn_scan_door_noroom:
+  set progress 4
+  player "Um... So how am I supposed to show him the glyphs?"
+  npc wanted_savant "Empty some space out of your pack and use the CommOrb to get a transcription of the glyphs."
+  end
+
+smn_orb_contact:
+  if var progress == 1 -> smn_contact_1
+  if var progress == 2 -> smn_contact_2
+  if var progress == 3 -> smn_contact_3
+  if var progress == 4 -> smn_contact_4
+  if var progress == 5 -> smn_contact_5
+  if var progress == 6 -> smn_contact_mallum_brief
+  if var progress >= 7 & var progress <= 12 -> smn_contact_mallum_remind
+  if var progress == 13 -> smn_contact_tiffy
+  npc wanted_savant "You have no active assignment right now. Check with Sir Tiffy if anything new comes up. Savant out."
+  end
+
+smn_contact_1:
+  set slug2_savant_gotinfo 1
+  player "Hey, Savant! Good to speak to you again!"
+  npc wanted_savant "I am so glad you've been assigned this mission."
+  player "Me too. So, do you have anything you can tell me?"
+  npc wanted_savant "Only what is already available through your CommOrb I'm afraid. I'm currently collating a lot of other data pertaining to Witchaven. I'll keep you updated if anything turns up."
+  player "Thanks Savant. I know I can count on you."
+  npc wanted_savant "Savant out."
+  end
+
+smn_contact_2:
+  player "So, Savant, what do you think?"
+  npc wanted_savant "Hmm, sounds like Witchaven has some problems at the moment. You really need to investigate that area further."
+  player "Well, that's what Colonel O'Niall suggested. Best get on with it then."
+  npc wanted_savant "Good luck. Savant out."
+  end
+
+smn_contact_3:
+  npc wanted_savant "Hello. What can I do for you?"
+  player "Nothing thanks Savant. I was just checking this thing still worked!"
+  npc wanted_savant "Still, no harm done I guess! Investigate the shrine west of Witchaven and call me if you need me. Savant out."
+  end
+
+smn_contact_4:
+  npc wanted_savant "Scan those strange glyphs on the imposing doors in the shrine, or free up pack space to receive the transcription. Savant out."
+  end
+
+smn_contact_5:
+  player "Hey Savant? What did you think of those doors? Spooky hey?"
+  npc wanted_savant "Very, though I can't shake the feeling that I've seen something like that before. The answer is probably contained within those strange glyphs."
+  player "I only hope that Jorral can translate them."
+  npc wanted_savant "He has a very good track record in translation of ancient runes. Speak to him at his Outpost north-west of West Ardougne. Savant out."
+  end
+
+smn_contact_mallum_brief:
+  goto smn_savant_mallum_call
+
+smn_contact_mallum_remind:
+  player "So, Savant. Can you tell me about the Mother Mallum again please?"
+  npc wanted_savant "Sure thing. Centuries ago we discovered that a great evil called the Mother Mallum had taken control of influential people using sea slugs."
+  npc wanted_savant "The Temple Knights trapped her inside a mystical prison beneath Witchaven. The best thing we can do is reinforce it before she escapes."
+  player "Thanks for the reminder Savant."
+  npc wanted_savant "Don't mention it. Savant out."
+  end
+
+smn_contact_tiffy:
+  npc wanted_savant "You should report back to Sir Tiffy Cashien in Falador Park right away. Savant out."
+  end
+
+smn_orb_playback:
+  menu "Select Information"
+    "Current Assignment" -> smn_pb_current
+    "Previous Assignments" -> wnt_pb_current
+
+smn_pb_current:
+  if var progress >= 4 & var progress <= 5 -> smn_pb_current_check_tx
+  goto smn_pb_current_no_tx
+
+smn_pb_current_check_tx:
+  ifnot owns slug2_transcript -> smn_pb_current_tx
+  goto smn_pb_current_no_tx
+
+smn_pb_current_no_tx:
+  menu "Choose information log."
+    "Witchaven" -> smn_pb_witchaven
+    "Cancel" -> end
+
+smn_pb_current_tx:
+  menu "Choose information log."
+    "Witchaven" -> smn_pb_witchaven
+    "Receive Glyph Transcription" -> smn_pb_give_tx
+    "Cancel" -> end
+
+smn_pb_give_tx:
+  ifnot slots >= 1 -> smn_pb_nospace
+  if owns slug2_transcript -> end
+  give slug2_transcript 1
+  if var progress == 4 -> smn_pb_tx_adv
+  mes "You receive a transcription of the glyphs."
+  end
+
+smn_pb_tx_adv:
+  set progress 5
+  mes "You receive a transcription of the glyphs."
+  end
+
+smn_pb_nospace:
+  mes "You do not have enough space in your inventory."
+  end
+
+smn_pb_witchaven:
+  if var progress >= 2 -> smn_pb_witchaven_oniall
+  menu "Select Information Log"
+    "Dossier on Witchaven" -> smn_pb_dossier_wh
+    "Cancel" -> end
+
+smn_pb_witchaven_oniall:
+  menu "Select Information Log"
+    "Dossier on Witchaven" -> smn_pb_dossier_wh
+    "Related Information" -> smn_pb_related
+    "Cancel" -> end
+
+smn_pb_dossier_wh:
+  mesbox "CLASSIFIED - Witchaven. Pop: 23. Location: Southeast of Ardougne. Once a prosperous fishing town before the Fishing Platform diverted its trade."
+  end
+
+smn_pb_related:
+  menu "Select Dossier"
+    "Col O'Niall" -> smn_pb_oniall
+    "Cancel" -> end
+
+smn_pb_oniall:
+  if var progress >= 9 -> smn_pb_oniall_revoked
+  mesbox "CLASSIFIED - Col. Jake O'Niall, Age 52, Draynor Village. Clearance Level: Violet. Security clearance : Active."
+  end
+
+smn_pb_oniall_revoked:
+  mesbox "CLASSIFIED - Col. Jake O'Niall, Age 52, Draynor Village. Clearance Level: Revoked. Security clearance : Revoked."
+  end
+
+# ---------- Col. O'Niall ----------
+
+smn_oniall:
+  if var progress == 0 -> smn_oniall_early
+  ifnot owns slug2_crystal_ball -> smn_oniall_replace_orb
+  if var progress == 1 -> smn_oniall_intro
+  if var progress == 2 & var slug2_npc_alltrack == 7 -> smn_oniall_report
+  if var progress == 7 -> smn_oniall_mallum
+  if var progress >= 8 -> smn_oniall_ask_maledict
+  npc "Anything new to report?"
+  player "Not yet, but I was wondering if I could ask you some more questions?"
+  goto smn_oniall_menu
+
+smn_oniall_early:
+  npc "Move along, nothing to see here."
+  end
+
+smn_oniall_replace_orb:
+  player "Um Colonel, I lost my CommOrb..."
+  ifnot slots >= 1 -> smn_tiffy_noroom
+  give slug2_crystal_ball 1
+  npc "Very careless of you, what? Here, take another, but be careful of this one!"
+  goto smn_oniall_menu
+
+smn_oniall_intro:
+  player "Excuse me sir, would you be Col. O'Niall?"
+  npc "I might. Who's asking?"
+  player "Sir Tiffy Cashien sent me."
+  npc "And?"
+  player "Umm... In Falador the geese fly backwards on Tuesdays?"
+  npc "What? Are you mad?"
+  player "Uhh. I thought it was a Temple Knight secret code phrase."
+  npc "I see Sir Tiffy still has his fun with the Initiates. Sigh, I asked for a Knight and I get a whelp."
+  player "Whelp? I am a full member of the Temple Knights, sir!"
+  npc "Like I said, a whelp. And don't 'Sir' me, I work for a living. Jake will do fine. Now what do you want to know?"
+  set progress 2
+  goto smn_oniall_menu
+
+smn_oniall_menu:
+  menu "Select an Option"
+    "What's the mission?" -> smn_oniall_mission
+    "Tell me about Witchaven." -> smn_oniall_town
+    "Who are the important people in Witchaven?" -> smn_oniall_people
+    "That's enough for now." -> smn_oniall_bye
+
+smn_oniall_mission:
+  player "What's the mission?"
+  npc "Three weeks ago Mayor Hobb announced he's renovating the ancient shrine just west of town, and he's been bringing in mining equipment and large quantities of rune essence."
+  npc "Some of the villagers have also been disappearing overnight and reappearing in a dazed and confused state."
+  player "Okay, that sounds suspicious. I'll look into it."
+  goto smn_oniall_menu
+
+smn_oniall_town:
+  player "Tell me about Witchaven."
+  npc "This place used to be a bustling hive of industry until the Fishing Platform took away the business from the little guy. Almost overnight Witchaven became a ghost town."
+  goto smn_oniall_menu
+
+smn_oniall_people:
+  player "Who are the important people in Witchaven?"
+  npc "Firstly go speak to Mayor Hobb. He was the first to be acting strangely and isn't looking too healthy."
+  npc "Next, speak to Brother Maledict at the church. Finally, speak to Holgart the fisherman. I haven't seen him sailing in a while."
+  player "Will do Col. O'Niall. Thanks for the advice."
+  goto smn_oniall_menu
+
+smn_oniall_bye:
+  player "That's enough for now."
+  npc "Stay sharp."
+  end
+
+smn_oniall_report:
+  npc "So, what have you learned?"
+  player "Something is definitely very wrong here. Mayor Hobb has confiscated Holgart's boat and given it to someone else, and there's something very fishy about him."
+  npc "Hmm, fishy you say. Anything else?"
+  player "Yes, Brother Maledict is worried that his congregation is being led astray, and the shrine to the west has a very unpleasant feeling in the air."
+  set progress 3
+  npc "Sounds like this shrine needs a thorough investigation. I recommend taking a good look down there - see if anything is amiss."
+  player "I was thinking the same thing. I'll get right on it."
+  end
+
+smn_oniall_mallum:
+  player "Col. O'Niall, this is worse than we thought. There is something ancient and very evil trapped under Witchaven."
+  npc "Care to be more specific?"
+  player "It's called the Mother Mallum and may have some connection to the sea slugs."
+  npc "Hmm, it can't be a coincidence that the Mayor is 'renovating' the shrine. He must be preparing to break the Mother Mallum free."
+  player "I agree, but what can we do about it?"
+  set progress 8
+  npc "It might be worth speaking to that priest of Saradomin. See if he's got any more light to shed on this."
+  player "Of course! The temple of Saradomin has had a shrine here for centuries. I'll get right on it."
+  end
+
+smn_oniall_ask_maledict:
+  npc "Go speak to Brother Maledict at the church. See if he knows anything about the shrine."
+  end
+
+smn_oniall_possessed:
+  ifnot owns slug2_crystal_ball -> smn_oniall_possessed_orb
+  if var slug2_fixed_page == 1 -> smn_oniall_possessed_done
+  if owns slug2_page4a & owns slug2_page4b & owns slug2_page4c -> smn_oniall_possessed_have
+  npc "There you are."
+  player "Jake, I hope you can help me out here. Hang on a moment, you're looking a bit sickly. Oh no. They got to you too, didn't they?"
+  npc "Are you sure this is not some elaborate deception on my part, to fool them? You seek the last page of Maledict's holy book. It is right here for you."
+  player "That seems a tad convenient, but yes, I'll take it."
+  ifnot slots >= 3 -> smn_oniall_nospace
+  ifnot owns slug2_page4a -> smn_oniall_g1
+  goto smn_oniall_c2
+smn_oniall_g1:
+  give slug2_page4a 1
+  goto smn_oniall_c2
+smn_oniall_c2:
+  ifnot owns slug2_page4b -> smn_oniall_g2
+  goto smn_oniall_c3
+smn_oniall_g2:
+  give slug2_page4b 1
+  goto smn_oniall_c3
+smn_oniall_c3:
+  ifnot owns slug2_page4c -> smn_oniall_g3
+  goto smn_oniall_gdone
+smn_oniall_g3:
+  give slug2_page4c 1
+  goto smn_oniall_gdone
+smn_oniall_gdone:
+  set slug2_tornpages 1
+  npc "It has been torn into three pieces. You will need to stick them back together before you can use them."
+  player "Great, another complication I didn't need. I wonder if swamp paste will do the trick?"
+  npc "Don't mention it."
+  end
+
+smn_oniall_nospace:
+  npc "Well, you'll need to free up space for three items in your backpack first."
+  player "Right, I'll do that now."
+  end
+
+smn_oniall_possessed_have:
+  npc "Stick those three pieces back together. You know what must be done."
+  end
+
+smn_oniall_possessed_done:
+  npc "Soon the family will be whole again."
+  end
+
+smn_oniall_possessed_orb:
+  player "Um Colonel, I lost my CommOrb..."
+  ifnot slots >= 1 -> smn_tiffy_noroom
+  give slug2_crystal_ball 1
+  npc "Very careless of you, what? Here, take another, but be careful of this one!"
+  end
+
+# ---------- Mayor Hobb ----------
+
+smn_hobb:
+  ifnot var progress >= 2 -> smn_hobb_early
+  if var slug2_scan_mayor >= 1 -> smn_hobb_again
+  npc "Well hello there; welcome to our little village. Pray, stay a while."
+  player "Good day to you. Would you be the Mayor?"
+  npc "Indeed. Mayor Eustace Hobb, in fact. Tell me, what brings you to Witchaven?"
+  menu "Select an Option"
+    "I'm here to relax." -> smn_hobb_reason
+    "I'm just looking around." -> smn_hobb_reason
+    "I'm here to fish." -> smn_hobb_reason
+
+smn_hobb_early:
+  npc "Well hello there; welcome to our little village. Pray, stay awhile."
+  end
+
+smn_hobb_reason:
+  npc "That's good, yes, that's good. Witchaven is a nice quiet village - very relaxing, good fishing."
+  player "Are you alright? You seem a little, hazy."
+  npc "It's nothing, I'm just a little tired at the moment. To the West, the shrine needs... work, yes work."
+  npc "Are you sure that's the only reason you are here?"
+  player "Well, I'm also here to visit a friend, Jake O'Niall. Err, how did you know my name?"
+  npc "It does not matter. One of my... villagers, must have mentioned that you are here. Is there anything else you need to know?"
+  goto smn_hobb_menu
+
+smn_hobb_again:
+  npc "Hello again. Is there anything else you need to know?"
+  goto smn_hobb_menu
+
+smn_hobb_menu:
+  menu "Select an Option"
+    "What can you tell me about Witchaven?" -> smn_hobb_wh
+    "What improvements are you making to the shrine?" -> smn_hobb_shrine
+    "Do you know you look very ill?" -> smn_hobb_ill
+    "Nothing at the moment thanks." -> smn_hobb_bye
+
+smn_hobb_wh:
+  player "What can you tell me about Witchaven?"
+  npc "The Fishing Platform heralds a new beginning for Witchaven, undreamed of by those who built it. It was... a necessary step."
+  npc "Is there anything else you need to know?"
+  goto smn_hobb_menu
+
+smn_hobb_shrine:
+  player "What improvements are you making to the shrine?"
+  npc "Ahh, the shrine - the future, our destiny, our heritage. That which the shrine holds can unlock a new path for all of Witchaven, and in time the whole of Gielinor."
+  npc "Is there anything else you need to know?"
+  goto smn_hobb_menu
+
+smn_hobb_ill:
+  player "Do you know you look very ill?"
+  npc "Ill? No, merely tired. A touch of food poisoning perhaps. Soon, all will be well again. Have no fear."
+  npc "Is there anything else you need to know?"
+  goto smn_hobb_menu
+
+smn_hobb_bye:
+  player "Nothing at the moment thanks."
+  npc "Then please feel free to stay in our village a while longer. Farewell."
+  if var progress == 2 & var slug2_scan_mayor == 0 -> smn_hobb_savant_prompt
+  end
+
+smn_hobb_savant_prompt:
+  set slug2_scan_mayor 1
+  npc wanted_savant "Hold on! Something about Mayor Hobb seems very strange. Use the Scan option on your CommOrb while near him!"
+  end
+
+smn_hobb_after:
+  npc "You will not stop the Mother Mallum. Leave us be!"
+  end
+
+# ---------- Brother Maledict ----------
+
+smn_maledict:
+  ifnot var progress >= 2 -> smn_maledict_early
+  if var slug2_npc_track2 == 1 -> smn_maledict_again
+  player "Good day to you, sir."
+  npc "And a good day to you. I am Brother Maledict, at your service. To be perfectly honest with you, I am a little concerned."
+  player "Really, what's up?"
+  npc "It's my congregation. Less and less people have been attending my services lately. The only thing I can think of is that the Mayor has asked them to help improve the shrine."
+  set slug2_npc_track2 1
+  goto smn_maledict_menu
+
+smn_maledict_early:
+  npc "The blessings of Saradomin be with you child."
+  end
+
+smn_maledict_again:
+  player "Good day to you, Brother Maledict."
+  npc "And a good day to you again. How can I help?"
+  goto smn_maledict_menu
+
+smn_maledict_menu:
+  menu "Select an Option"
+    "Tell me again, what's worrying you?" -> smn_maledict_worry
+    "What can you tell me about the shrine?" -> smn_maledict_shrine
+    "Tell me about the people of Witchaven." -> smn_maledict_people
+    "That's enough for now." -> smn_maledict_bye
+
+smn_maledict_worry:
+  player "Tell me again, what's worrying you?"
+  npc "My congregation have been drifting away. The Mayor has asked them to help improve the shrine."
+  goto smn_maledict_menu
+
+smn_maledict_shrine:
+  player "What can you tell me about the shrine?"
+  npc "That shrine is over one hundred and fifty years old. It was abandoned when the village came into being, and now the Mayor wants me to wait until it's ready to unveil."
+  goto smn_maledict_menu
+
+smn_maledict_people:
+  player "Tell me about the people of Witchaven."
+  npc "Something has changed over the past few weeks. They wander around the village in a listless state, everyone except the Mayor."
+  goto smn_maledict_menu
+
+smn_maledict_bye:
+  player "That's enough for now."
+  npc "Peace be with you child."
+  end
+
+smn_maledict_possessed:
+  if var progress >= 9 -> smn_maledict_possessed_after
+  player "So Maledict."
+  npc ". . . . . Hmm. Oh, yes. We are Maledict. Just a little tired at the moment. So much work, so much to do."
+  player "That sounds hauntingly familiar. I wanted to ask you about the Shrine to Saradomin and the huge pair of double doors."
+  npc "Most of the history of the shrine is contained within the holy book of Saradomin. We have yet to read that portion of the text."
+  player "Great! Can I have a look please?"
+  npc "No. Because the three pages pertaining to the shrine's history have been stolen."
+  player "Would you like me to find them for you?"
+  set progress 9
+  npc "It is imperative that you find them."
+  player "I'll get right on it."
+  npc "Peace be with you."
+  end
+
+smn_maledict_possessed_after:
+  npc "The joys of family are not to be underestimated child."
+  end
+
+# ---------- Holgart, Jeb & Bailey (handed off from sea_slug.qst) ----------
+
+smn_holgart:
+  if var slug2_npc_track1 == 1 -> smn_holgart_again
+  player "Hello again, Holgart. Is everything okay?"
+  npc "'Fraid not. I've been washed up and left to dry. Two weeks ago I was hauled up in front of the Mayor and told my boat is forfeit under his new Articles of sailing."
+  player "He took your boat?"
+  set slug2_npc_track1 1
+  npc "Aye. The Mayor has given it to Jeb Wormwood. He is running the boat to the Fishing Platform now. Speaking of which, since you were last there it's got a might bit stranger. You really should take a look."
+  player "I'll do that Holgart. I hope you get your boat back soon."
+  npc "Aye. Fare thee well."
+  end
+
+smn_holgart_again:
+  npc "I don't know what to do without my boat."
+  end
+
+smn_jeb_early:
+  npc "You are not part of us. Leave us alone."
+  end
+
+smn_jeb:
+  if in smn_platform -> smn_jeb_platform
+  ifnot var slug2_npc_track1 == 1 -> smn_jeb_early
+  player "I understand you can take me to the Fishing Platform."
+  npc "Yes, we can do that."
+  player "Will you take me please?"
+  npc "Board the boat and we shall depart."
+  goto smn_jeb_to_platform
+
+smn_jeb_travel:
+  if in smn_platform -> smn_jeb_to_shore
+  ifnot var slug2_npc_track1 == 1 -> smn_jeb_early
+  goto smn_jeb_to_platform
+
+smn_jeb_platform:
+  player "Hey, Jeb."
+  npc "Business here is complete. Do you wish to return to the dry land?"
+  menu "Select an Option"
+    "No, I'm going to stay a while." -> smn_jeb_stay
+    "Okay, let's go back." -> smn_jeb_back
+
+smn_jeb_stay:
+  player "No, I'm going to stay a while."
+  npc "Then stay if that is your wish."
+  end
+
+smn_jeb_back:
+  player "Okay, let's go back."
+  npc "Then board the rowing boat."
+  goto smn_jeb_to_shore
+
+smn_jeb_to_platform:
+  delay 2
+  tele 2782 3273 0
+  mesbox "You arrive at the fishing platform."
+  end
+
+smn_jeb_to_shore:
+  delay 2
+  tele 2722 3305 0
+  mesbox "The boat arrives at Witchaven."
+  end
+
+smn_bailey:
+  if var progress >= 10 & var slug2_fixed_page == 0 -> smn_bailey_check_glue
+  goto smn_bailey_lobsters
+
+smn_bailey_check_glue:
+  ifnot owns slug2_slug_paste -> smn_bailey_glue
+  goto smn_bailey_lobsters
+
+smn_bailey_lobsters:
+  player "Hello Bailey."
+  npc "Well, hello again. Are you insane? Have you seen the mutant lobsters out there? The fishermen hit them with a mallet, a Sea Slug jumps into the crack, and they swim off towards the mainland!"
+  player "This sounds very serious. I'd best get back to the mainland and see where these lobsters are heading."
+  npc "Please be quick, I can't leave whilst those things are out there."
+  end
+
+smn_bailey_glue:
+  npc "Waaaaah! Oh, sorry, I thought you were one of those fishermen. I am scared half to death out here."
+  player "Well, I have a page torn into three pieces that could eliminate the source of the sea slugs. I have it on good authority that you can render a dead sea slug down for glue."
+  npc "Well, you are in luck. I had been cooking a batch of gumbo that's become very thick and sticky. Do you have a dead sea slug I can use?"
+  ifnot has slug2_seaslug_young 1 -> smn_bailey_no_slug
+  player "Yes, here you go."
+  take slug2_seaslug_young 1
+  npc "Right, I'll get cooking."
+  delay 2
+  give slug2_slug_paste 1
+  npc "Right, there you go. That should do the trick."
+  player "Thanks very much. I'll get right to work on the parchment."
+  npc "Good luck."
+  end
+
+smn_bailey_no_slug:
+  player "Ah. Um. No, not at the moment."
+  npc "Well, get back to me when you have."
+  player "Sure."
+  end
+
+# ---------- Ezekial Lovecraft, Study Desk, Witchaven Villagers ----------
+
+smn_desk:
+  ifnot var progress >= 9 -> smn_desk_empty
+  if owns slug2_page1 -> smn_desk_empty
+  ifnot stat thieving >= 30 -> smn_desk_level
+  ifnot slots >= 1 -> smn_desk_nospace
+  give slug2_page1 1
+  mes "You open the locked drawer and find a page of Maledict's holy book."
+  end
+
+smn_desk_level:
+  mes "You need a Thieving level of 30 to pick the lock on the desk."
+  end
+
+smn_desk_nospace:
+  mes "You open the locked drawer and find a page of Maledict's holy book."
+  mes "However, you have no inventory space to store it."
+  end
+
+smn_desk_empty:
+  mes "The desk is empty."
+  end
+
+smn_lovecraft:
+  if var progress >= 9 -> smn_lovecraft_check
+  goto smn_lovecraft_default
+
+smn_lovecraft_check:
+  ifnot owns slug2_page2 -> smn_lovecraft_page
+  goto smn_lovecraft_default
+
+smn_lovecraft_default:
+  npc "Hello there. Looking for some fine fishing supplies?"
+  player "Just looking around, thanks."
+  end
+
+smn_lovecraft_page:
+  npc "Hello again. How are things?"
+  player "Frustrating, to be honest. Brother Maledict has asked me to find some pages that were torn out of his holy book."
+  npc "What, like this?"
+  player "Where on Gielinor did you get that?"
+  npc "Someone pushed it under my door just before you arrived. Do you mind if I take that?"
+  ifnot slots >= 1 -> smn_lovecraft_nospace
+  give slug2_page2 1
+  npc "Sure, here you go."
+  player "Thanks very much."
+  end
+
+smn_lovecraft_nospace:
+  npc "Sure, but I don't think you have enough space in your pack to hold it."
+  player "Hang on, I'll just make some room."
+  end
+
+smn_villager_normal:
+  player "Hello there."
+  npc "What is happening to the people in this town? People I've known for years are acting like they've never met me. I'm sorry, I'm too afraid to speak right now."
+  end
+
+smn_villager_possessed:
+  player "Hello there."
+  mesbox "Their eyes are staring vacantly into space."
+  if var progress >= 7 -> smn_villager_close
+  npc "Well, hello there... Welcome to our little village. Pray, stay a while."
+  player "You know, that seems like less and less of a good idea."
+  end
+
+smn_villager_close:
+  npc "She is close now... so close. Soon we will all be together..."
+  player "Erm... I'll leave you to it then."
+  end
+
+# ---------- Witchaven Dungeon: Wall, Cave, Shortcut, Dead Sea Slug, Imposing Doors ----------
+
+smn_wall_push:
+  ifnot var progress >= 3 -> smn_wall_early
+  set slug2_doorbit 1
+  mesbox "The wall creaks open to reveal a hidden entrance!"
+  ifnot has slug2_crystal_ball 1 -> smn_need_commorb
+  end
+
+smn_wall_early:
+  mesbox "You push the wall. It looks a bit odd, but not immediately interesting."
+  end
+
+smn_need_commorb:
+  player "I'd better carry my CommOrb so that Savant can see what's in there."
+  end
+
+smn_wall_enter:
+  ifnot has slug2_crystal_ball 1 -> smn_need_commorb
+  tele 2323 5104 0
+  goto smn_ensure_dead_slug
+
+smn_ensure_dead_slug:
+  if var slug2_fixed_page == 1 -> end
+  if owns slug2_seaslug_young -> end
+  if owns slug2_slug_paste -> end
+  if obj_at slug2_seaslug_young 2352 5095 0 -> end
+  drop_at slug2_seaslug_young 2352 5095 0
+  end
+
+smn_cave_exit:
+  tele 2700 9688 0
+  end
+
+smn_shortcut:
+  ifnot stat agility >= 30 -> smn_shortcut_lvl
+  ifnot chance agility 110 255 -> smn_shortcut_fail
+  if side east -> smn_shortcut_west
+  tele 2333 5096 0
+  mes "You squeeze through the hole."
+  end
+
+smn_shortcut_west:
+  tele 2330 5096 0
+  mes "You squeeze through the hole."
+  end
+
+smn_shortcut_lvl:
+  mes "You need an Agility level of 30 to use this shortcut."
+  end
+
+smn_shortcut_fail:
+  mes "You slip and fail to climb through the hole."
+  damage_roll 5
+  end
+
+smn_door_approach:
+  if var progress == 3 -> smn_door_approach_scan
+  goto smn_ensure_dead_slug
+
+smn_door_approach_scan:
+  ifnot has slug2_crystal_ball 1 -> smn_door_approach_noorb
+  set slug2_doorscan 1
+  set progress 4
+  npc wanted_savant "Hang on a second. The markings on that door look familiar. Can you take a scan for me please?"
+  player "I'll get right on it."
+  goto smn_ensure_dead_slug
+
+smn_door_approach_noorb:
+  player "Savant needs to see this. I better get my Comm Orb."
+  end
+
+smn_take_slug:
+  pickup
+  if var slug2_haveslug == 1 -> end
+  ifnot has slug2_crystal_ball 1 -> end
+  set slug2_haveslug 1
+  npc wanted_savant "Come in, this is Savant. I've detected a sea slug on you. Is everything okay?"
+  player "It's okay Savant. It's dead."
+  npc wanted_savant "Phew. I'm going to take a quick scan of the slug and perform some analysis. I'll get back to you when I have something."
+  player "Righty ho Savant. I look forward to your results."
+  end
+
+# ---------- Jorral (Outpost north-west of West Ardougne) ----------
+
+smn_jorral:
+  if var progress == 5 -> smn_jorral_menu
+  goto mh_jorral_main
+
+smn_jorral_menu:
+  menu "What do you want to talk about?"
+    "Translations" -> smn_jorral_translate
+    "History" -> mh_jorral_main
+
+smn_jorral_translate:
+  player "Excuse me? I understand you are something of a historian. Could you translate something for me please?"
+  npc "I am very busy, I could fit you in sometime next month."
+  npc wanted_savant "Psst... Tell him you are working for Petmel Books."
+  player "Apparently, I'm working for Petmel Books and this document is from them."
+  npc "Oh, right! No problem; hand over the document and I'll have a look."
+  ifnot has slug2_transcript 1 -> smn_jorral_no_tx
+  take slug2_transcript 1
+  set progress 6
+  npc "Hmm. Interesting. It's an early variation on a script used by the priests of Saradomin. It pertains to a great battle between the temple of Saradomin and something called the Mahey'ish Medron."
+  player "The Mavis Merton?"
+  npc "Mahey'ish Medron. It actually refers to something called Mother Mallum. They managed to trap the Mother Mallum behind a mystical prison where she was to wait for all time."
+  player "Well, thanks for that. You have been a great help."
+  npc "Any time. I recommend a doctor for those voices, though."
+  player "Uh, right. Goodbye."
+  goto smn_savant_mallum_call
+
+smn_jorral_no_tx:
+  player "Um, I don't appear to have it on me."
+  npc "Well, run along and fetch it then."
+  end
+
+smn_savant_mallum_call:
+  set progress 7
+  npc wanted_savant "Come in. This is Savant. That was the final piece of the puzzle I needed. Centuries ago the Temple Knights discovered the Mother Mallum controlling people with sea slugs."
+  npc wanted_savant "She was too powerful to destroy, so they trapped her inside a mystical prison. It looks like she's breaking free - we must repair or reinforce it before she escapes."
+  npc wanted_savant "I think the best thing you can do is take a look around Witchaven and speak to the locals to see if there are any clues."
+  player "Righty ho. I'll get to it. Thanks Savant."
+  npc wanted_savant "Savant out."
+  end
+
+# ---------- Gluing Fragments into Page 3 ----------
+
+smn_paste_frag:
+  ifnot has slug2_crystal_ball 1 -> smn_paste_noorb
+  if var progress < 10 -> smn_paste_adv
+  npc wanted_savant "Don't use swamp paste! Have someone experienced in aquatic cooking render a dead sea slug into glue."
+  end
+
+smn_paste_noorb:
+  player "I really should get my commorb before trying that."
+  end
+
+smn_paste_adv:
+  set progress 10
+  npc wanted_savant "Stop! Please don't use oil-rich swamp paste on an ancient parchment. It'll ruin it."
+  player "So, how do I stick the pages back together?"
+  npc wanted_savant "My preliminary sea slug analysis just finished. If you render a dead sea slug down, it forms a very sticky glue that dries clear. You'll need someone with years of experience in aquatic cooking."
+  player "No problem Savant. I'll snap to it right away."
+  end
+
+smn_glue_frag:
+  ifnot has slug2_page4a 1 & has slug2_page4b 1 & has slug2_page4c 1 -> smn_glue_need_all
+  ifnot has slug2_slug_paste 1 -> end
+  take slug2_slug_paste 1
+  take slug2_page4a 1
+  take slug2_page4b 1
+  take slug2_page4c 1
+  give slug2_page3 1
+  set slug2_fixed_page 1
+  if var progress < 11 -> smn_glue_adv
+  goto smn_glue_done
+
+smn_glue_adv:
+  set progress 11
+  goto smn_glue_done
+
+smn_glue_done:
+  mes "You carefully arrange and glue the three torn fragments back into a complete page."
+  player "That's it, it all makes sense now!"
+  end
+
+smn_glue_need_all:
+  mes "You need all three torn page fragments to glue the page back together."
+  end
+
+# ---------- Reading Pages & Shaping Blank Runes ----------
+
+smn_read_p1:
+  mesbox "Page 1 of Maledict's holy book shows diagrams for shaping blank Earth and Air runes from rune essence with a chisel."
+  end
+
+smn_read_p2:
+  mesbox "Page 2 of Maledict's holy book shows diagrams for shaping blank Fire and Water runes from rune essence with a chisel."
+  end
+
+smn_read_p3:
+  mesbox "Page 3 of Maledict's holy book shows diagrams for shaping a blank Mind rune from rune essence, and empowering all five runes at their Runecrafting altars to unlock the shrine doors."
+  end
+
+smn_shape_no_chisel:
+  mes "You need a chisel to be able to craft the rune."
+  end
+
+smn_shape_no_ess:
+  mes "You need some rune essence to be able to craft the rune."
+  end
+
+smn_shape_lvl:
+  mes "You need level 30 Runecraft and Crafting to shape this rune."
+  end
+
+smn_shape_already:
+  mes "You already have that rune."
+  end
+
+smn_shape_fail:
+  mes "You attempt to craft the stone but fail, destroying the essence."
+  end
+
+smn_shape_earth:
+  if var slug2_used_earth_rune == 1 -> smn_shape_already
+  if owns slug2_rune_earth -> smn_shape_already
+  if owns slug2_rune_earth_blank -> smn_shape_already
+  ifnot has chisel 1 -> smn_shape_no_chisel
+  ifnot stat runecraft >= 30 & stat crafting >= 30 -> smn_shape_lvl
+  if has blankrune 1 -> smn_shape_earth_r
+  if has blankrune_high 1 -> smn_shape_earth_p
+  goto smn_shape_no_ess
+smn_shape_earth_r:
+  take blankrune 1
+  goto smn_shape_earth_roll
+smn_shape_earth_p:
+  take blankrune_high 1
+  goto smn_shape_earth_roll
+smn_shape_earth_roll:
+  ifnot chance runecraft 110 253 -> smn_shape_fail
+  give slug2_rune_earth_blank 1
+  mes "You managed to shape the rune essence into the desired shape."
+  end
+
+smn_shape_air:
+  if var slug2_used_air_rune == 1 -> smn_shape_already
+  if owns slug2_rune_air -> smn_shape_already
+  if owns slug2_rune_air_blank -> smn_shape_already
+  ifnot has chisel 1 -> smn_shape_no_chisel
+  ifnot stat runecraft >= 30 & stat crafting >= 30 -> smn_shape_lvl
+  if has blankrune 1 -> smn_shape_air_r
+  if has blankrune_high 1 -> smn_shape_air_p
+  goto smn_shape_no_ess
+smn_shape_air_r:
+  take blankrune 1
+  goto smn_shape_air_roll
+smn_shape_air_p:
+  take blankrune_high 1
+  goto smn_shape_air_roll
+smn_shape_air_roll:
+  ifnot chance runecraft 110 253 -> smn_shape_fail
+  give slug2_rune_air_blank 1
+  mes "You managed to shape the rune essence into the desired shape."
+  end
+
+smn_shape_fire:
+  if var slug2_used_fire_rune == 1 -> smn_shape_already
+  if owns slug2_rune_fire -> smn_shape_already
+  if owns slug2_rune_fire_blank -> smn_shape_already
+  ifnot has chisel 1 -> smn_shape_no_chisel
+  ifnot stat runecraft >= 30 & stat crafting >= 30 -> smn_shape_lvl
+  if has blankrune 1 -> smn_shape_fire_r
+  if has blankrune_high 1 -> smn_shape_fire_p
+  goto smn_shape_no_ess
+smn_shape_fire_r:
+  take blankrune 1
+  goto smn_shape_fire_roll
+smn_shape_fire_p:
+  take blankrune_high 1
+  goto smn_shape_fire_roll
+smn_shape_fire_roll:
+  ifnot chance runecraft 110 253 -> smn_shape_fail
+  give slug2_rune_fire_blank 1
+  mes "You managed to shape the rune essence into the desired shape."
+  end
+
+smn_shape_water:
+  if var slug2_used_water_rune == 1 -> smn_shape_already
+  if owns slug2_rune_water -> smn_shape_already
+  if owns slug2_rune_water_blank -> smn_shape_already
+  ifnot has chisel 1 -> smn_shape_no_chisel
+  ifnot stat runecraft >= 30 & stat crafting >= 30 -> smn_shape_lvl
+  if has blankrune 1 -> smn_shape_water_r
+  if has blankrune_high 1 -> smn_shape_water_p
+  goto smn_shape_no_ess
+smn_shape_water_r:
+  take blankrune 1
+  goto smn_shape_water_roll
+smn_shape_water_p:
+  take blankrune_high 1
+  goto smn_shape_water_roll
+smn_shape_water_roll:
+  ifnot chance runecraft 110 253 -> smn_shape_fail
+  give slug2_rune_water_blank 1
+  mes "You managed to shape the rune essence into the desired shape."
+  end
+
+smn_shape_mind:
+  if var slug2_used_mind_rune == 1 -> smn_shape_already
+  if owns slug2_rune_mind -> smn_shape_already
+  if owns slug2_rune_mind_blank -> smn_shape_already
+  ifnot has chisel 1 -> smn_shape_no_chisel
+  ifnot stat runecraft >= 30 & stat crafting >= 30 -> smn_shape_lvl
+  if has blankrune 1 -> smn_shape_mind_r
+  if has blankrune_high 1 -> smn_shape_mind_p
+  goto smn_shape_no_ess
+smn_shape_mind_r:
+  take blankrune 1
+  goto smn_shape_mind_roll
+smn_shape_mind_p:
+  take blankrune_high 1
+  goto smn_shape_mind_roll
+smn_shape_mind_roll:
+  ifnot chance runecraft 110 253 -> smn_shape_fail
+  give slug2_rune_mind_blank 1
+  mes "You managed to shape the rune essence into the desired shape."
+  end
+
+# ---------- Empowering Blank Runes at Runecrafting Altars ----------
+
+smn_emp_fail:
+  mes "You attempt to empower the rune but fail, destroying the essence."
+  end
+
+smn_emp_air:
+  ifnot has slug2_rune_air_blank 1 -> end
+  take slug2_rune_air_blank 1
+  ifnot chance runecraft 110 253 -> smn_emp_fail
+  give slug2_rune_air 1
+  mes "You manage to empower the required air rune."
+  end
+
+smn_emp_water:
+  ifnot has slug2_rune_water_blank 1 -> end
+  take slug2_rune_water_blank 1
+  ifnot chance runecraft 110 253 -> smn_emp_fail
+  give slug2_rune_water 1
+  mes "You manage to empower the required water rune."
+  end
+
+smn_emp_earth:
+  ifnot has slug2_rune_earth_blank 1 -> end
+  take slug2_rune_earth_blank 1
+  ifnot chance runecraft 110 253 -> smn_emp_fail
+  give slug2_rune_earth 1
+  mes "You manage to empower the required earth rune."
+  end
+
+smn_emp_fire:
+  ifnot has slug2_rune_fire_blank 1 -> end
+  take slug2_rune_fire_blank 1
+  ifnot chance runecraft 110 253 -> smn_emp_fail
+  give slug2_rune_fire 1
+  mes "You manage to empower the required fire rune."
+  end
+
+smn_emp_mind:
+  ifnot has slug2_rune_mind_blank 1 -> end
+  take slug2_rune_mind_blank 1
+  ifnot chance runecraft 110 253 -> smn_emp_fail
+  give slug2_rune_mind 1
+  mes "You manage to empower the required mind rune."
+  end
+
+# ---------- Imposing Doors & Slug Prince Boss Fight ----------
+
+smn_door_earth:
+  if var slug2_used_earth_rune == 1 -> smn_door_already
+  ifnot has slug2_rune_earth 1 -> end
+  take slug2_rune_earth 1
+  set slug2_used_earth_rune 1
+  mes "You place the earth rune into its slot on the imposing doors."
+  goto smn_door_check_all
+
+smn_door_air:
+  if var slug2_used_air_rune == 1 -> smn_door_already
+  ifnot has slug2_rune_air 1 -> end
+  take slug2_rune_air 1
+  set slug2_used_air_rune 1
+  mes "You place the air rune into its slot on the imposing doors."
+  goto smn_door_check_all
+
+smn_door_fire:
+  if var slug2_used_fire_rune == 1 -> smn_door_already
+  ifnot has slug2_rune_fire 1 -> end
+  take slug2_rune_fire 1
+  set slug2_used_fire_rune 1
+  mes "You place the fire rune into its slot on the imposing doors."
+  goto smn_door_check_all
+
+smn_door_water:
+  if var slug2_used_water_rune == 1 -> smn_door_already
+  ifnot has slug2_rune_water 1 -> end
+  take slug2_rune_water 1
+  set slug2_used_water_rune 1
+  mes "You place the water rune into its slot on the imposing doors."
+  goto smn_door_check_all
+
+smn_door_mind:
+  if var slug2_used_mind_rune == 1 -> smn_door_already
+  ifnot has slug2_rune_mind 1 -> end
+  take slug2_rune_mind 1
+  set slug2_used_mind_rune 1
+  mes "You place the mind rune into its slot on the imposing doors."
+  goto smn_door_check_all
+
+smn_door_already:
+  mes "That rune has already been placed into the door."
+  end
+
+smn_door_check_all:
+  ifnot var slug2_used_runes == 31 -> end
+  mes "All five runes glow brightly and the imposing doors begin to unseal!"
+  ifnot has slug2_crystal_ball 1 -> smn_need_commorb
+  goto smn_enter_boss_first
+
+smn_doors_open:
+  if side south -> smn_doors_exit
+  if var progress == 12 -> smn_enter_boss_reenter
+  if var slug2_used_runes == 31 & var progress == 11 -> smn_doors_open_ready
+  if var progress >= 13 -> smn_doors_sealed_after
+  mes "A flash of light springs from the door, burning your hand."
+  damage 5
+  if var progress == 3 & has slug2_crystal_ball 1 -> smn_door_approach
+  end
+
+smn_doors_exit:
+  tele 2351 5094 0
+  end
+
+smn_doors_sealed_after:
+  mes "You have no reason to go back in there."
+  end
+
+smn_doors_open_ready:
+  ifnot has slug2_crystal_ball 1 -> smn_need_commorb
+  goto smn_enter_boss_first
+
+smn_enter_boss_first:
+  set progress 12
+  tele 2351 5091 0
+  npc slug2_hobb_stage3 "Ah, so good of you to finally join us. Surely you are smart enough to know when you've been played for a fool?"
+  player "Ahh, the penny drops. You got me to do your dirty work for you."
+  npc slug2_hobb_stage3 "Indeed. The enchantment placed upon this door by the Temple Knights prevented anyone not working in their interests from opening it."
+  npc slug2_hobb_stage3 "Behold, the beauteous visage of our beloved Prince."
+  player "So this is the Mother Mallum?"
+  npc slug2_hobb_stage3 "Mwahahaha... Fool. No, this is not our Great Mother. Sadly for you, this will be the last thing you ever see."
+  if npc_near slug2_the_slug_prince 20 -> end
+  spawn slug2_the_slug_prince 2351 5086 0
+  end
+
+smn_enter_boss_reenter:
+  ifnot has slug2_crystal_ball 1 -> smn_need_commorb
+  tele 2351 5091 0
+  npc slug2_hobb_stage3 "Behold, the beauteous visage of our beloved Prince."
+  player "So this is the Mother Mallum?"
+  npc slug2_hobb_stage3 "Mwahahaha... Fool. No, this is not our Great Mother."
+  if npc_near slug2_the_slug_prince 20 -> end
+  spawn slug2_the_slug_prince 2351 5086 0
+  end
+
+smn_prince_hit:
+  if hitstyle melee -> end
+  nohit
+  mes "Your attack bounces harmlessly off the Slug Prince. Only melee attacks can harm it!"
+  end
+
+smn_prince_kill:
+  ifnot var progress == 12 -> end
+  set progress 13
+  npc slug2_hobb_stage3 "No! Do you realise what you have done? The Prince will be reborn in all his glory! Now you face the true wrath of the Mother Mallum!"
+  npc slug2_the_slug_queen "Calm yourself, my child. We anticipated this eventuality. Go now and prepare the throne for our arrival."
+  npc slug2_hobb_stage3 "By your command, my queen."
+  npc slug2_the_slug_queen "So then, it is just us. You have great potential. After millennia, this husk is almost spent and requires replacement. Yes, you will make an excellent host."
+  player "Never! I'll never serve you. I shall fight until my last breath before giving in."
+  npc slug2_the_slug_queen "Yes, that's it, fight with all your heart. It's always so much sweeter when they resist us."
+  player "Nooooooooo!"
+  npc wanted_savant "Are you there? We've been having a few technical problems..."
+  player "Savant! Help me, please, for the love of Saradomin!"
+  npc wanted_savant "By the gods! I'll get you out of there immediately! Initiating emergency teleport."
+  npc slug2_the_slug_queen "Come with us. Come and be with us for all eternity."
+  npc wanted_savant "She's blocking my magic! One second, I'll try something else. Right, I think I've got it this time."
+  tele 2996 3375 0
+  npc wanted_savant "Are you okay? Speak to me!"
+  player "Phew! Yes, Savant. That was too close for comfort."
+  npc wanted_savant "Thank Saradomin! I thought we'd lost you there for a moment. I think you'd better talk to Sir Tiffy about this."
+  player "Indeed. I'll just get my breath back first."
+  end

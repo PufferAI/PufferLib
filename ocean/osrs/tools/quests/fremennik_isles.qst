@@ -1,0 +1,1626 @@
+# The Fremennik Isles. Dialogue and mechanics: OSRS Wiki The Fremennik Isles, Transcript:The Fremennik Isles,
+# Ice Troll King, Helm of Neitiznot, Yak-hide armour, Neitiznot shield, Woodcutting stump, Split log;
+# osrs-dumps config (fris_quest varbit 3311 endstate 340, fris_m_b3/b4/b5, fris_king, frisd_missiontype,
+# frisd_*_taxcollected, frisd_pub_favours); Void fremennik_isles.*.toml.
+# Progress (fris_quest, varbit 3311):
+#   0 unstarted, 10 started with Mord Gunnars, 20 Gjuki asked for raw tuna for HRH Hrafn, 30 fed raw tuna to Hrafn,
+#   40 Gjuki assigned ore (frisd_missiontype 1=8 tin, 2=7 coal, 3=6 mithril), 50 ore delivered (5,000 gp) -> jester chest & Neitiznot,
+#   60 met Slug Hemligssen, 70 completed jester performance 1, 80 reported to Slug (2,500 gp),
+#   90 Mawnis asked for 8 ropes, 100 showed 8 ropes (1,000 gp) -> asked for 8 split logs,
+#   110 showed 8 split logs (1,500 gp) -> repair bridges 3 and 4 (fris_m_b3, fris_m_b4),
+#   130 reported repaired bridges to Mawnis (1,500 gp) -> visit Gjuki,
+#   150 window tax round (4 buildings), 170 beard tax round (5 merchants), 190 sent back to Slug,
+#   200 Slug briefed jester mission 2, 210 completed jester performance 2, 220 reported to Slug (2,500 gp),
+#   230 Gjuki gave Royal decree, 240 delivered decree to Mawnis -> make yak-hide armour,
+#   250 showed yak-hide armour -> make Neitiznot shield, 260 showed shield & swore oaths (Champion of Neitiznot),
+#   280 entered eastern Ice Troll Cave -> slay 10 Frenzied ice trolls (fi_trolls),
+#   300 slayed 10 trolls -> cross bridge 6 & slay Ice Troll King,
+#   320 Ice Troll King slain -> decapitate corpse for head,
+#   340 complete (1 QP, 5,000 Construction/Crafting XP, 10,000 Woodcutting XP, Helm of Neitiznot, 2 x 10,000 combat XP choice,
+#       Mawnis crown removed via fris_king=1, runite bridge repaired via fris_m_b5=1, 50,000 gp helm reclaim).
+quest quest_fremennikisles
+world raw_tuna tin_ore cert_tin_ore coal cert_coal mithril_ore cert_mithril_ore rope arctic_pine_log bronze_axe knife hammer nails_bronze yak_hide coins
+world yak_hide_armour_body yak_hide_armour_greaves cabbage tuna strength4 3doseprayerrestore yak_hide_cured
+reward fris_kingly_helm 1
+
+var fi_trolls 4
+var fi_bork_food 1
+var fi_bork_str 1
+var fi_bork_pray 1
+var fi_xp_left 2
+
+objset fi_axes bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe
+objset fi_jester_hands frisd_jesterstick
+
+on talk fris_r_ferryman_rellekka -> fi_mord_rellekka
+on opnpc fris_r_ferryman_rellekka "Jatizso" -> fi_mord_to_jatizso
+on talk fris_r_ferryman_izso -> fi_mord_jatizso
+on opnpc fris_r_ferryman_izso "Rellekka" -> fi_mord_to_rellekka
+on talk fris_r_ferry_rellikka -> fi_maria_rellekka
+on opnpc fris_r_ferry_rellikka "Neitiznot" -> fi_maria_to_neitiznot
+on talk fris_r_ferry_iznot -> fi_maria_neitiznot
+on opnpc fris_r_ferry_iznot "Rellekka" -> fi_maria_to_rellekka
+
+on talk fris_r_king -> fi_gjuki
+on talk fris_r_kingscat -> fi_hrafn
+on usenpc raw_tuna fris_r_kingscat -> fi_hrafn_tuna
+on talk fris_r_chancellor -> fi_thorkel
+on oploc fris_chest_closed "Open" -> fi_chest_open
+on oploc fris_chest_open "Search" -> fi_chest_search
+
+on talk fris_spymaster -> fi_slug
+on talk fris_r_burgher_crown -> fi_mawnis
+on talk fris_r_burgher_nocrown -> fi_mawnis
+on talk fris_r_engineer -> fi_thakkrad
+on opnpc fris_r_engineer "Craft-goods" -> fi_thakkrad_cure_start
+on usenpc yak_hide fris_r_engineer -> fi_thakkrad_cure_start
+on talk fris_r_gaurdcaptain -> fi_fridleif
+
+on oploc iznot_shield_stump "Cut-wood" -> fi_stump
+on useloc arctic_pine_log iznot_shield_stump -> fi_stump
+
+on oploc frisb_bridge_3_s "Walk-across" -> fi_b3_north
+on oploc frisb_bridge_3_n "Walk-across" -> fi_b3_south
+on oploc frisb_bridge_3_s "Repair" -> fi_b3_repair
+on oploc frisb_bridge_3_n "Repair" -> fi_b3_repair
+on oploc frisb_bridge_4_s "Walk-across" -> fi_b4_north
+on oploc frisb_bridge_4_n "Walk-across" -> fi_b4_south
+on oploc frisb_bridge_4_s "Repair" -> fi_b4_repair
+on oploc frisb_bridge_4_n "Repair" -> fi_b4_repair
+on oploc frisb_bridge_5_s "Cross-bridge" -> fi_b5_north
+on oploc frisb_bridge_5_n "Walk-across" -> fi_b5_south
+
+on talk frisd_oremerchant -> fi_hring
+on talk frisd_armourmerchant -> fi_raum
+on talk frisd_weaponmerchant -> fi_skuli
+on talk frisd_fishmerchant -> fi_flosi
+on talk frisd_cook -> fi_keepa
+on talk frisd_izso_landlady -> fi_vanligga
+on talk frisd_beggertax -> fi_eric
+on talk frisd_banker_normal ap -> fi_magnus
+
+on opheld frisd_taxbag_empty "Check tax" -> fi_taxbag_check
+on opheld frisd_taxbag_light "Check tax" -> fi_taxbag_check
+on opheld frisd_taxbag_normal "Check tax" -> fi_taxbag_check
+on opheld frisd_taxbag_hefty "Check tax" -> fi_taxbag_check
+on opheld frisd_taxbag_bulging "Check taxes" -> fi_taxbag_check
+
+on oploc fris_troll_trapdoor_r2 "Open" -> fi_cave_east
+on oploc fris_troll_trapdoor_nurse "Open" -> fi_cave_blocked
+on oploc fris_troll_trapdoor_final "Open" -> fi_cave_west
+on talk frisb_n_phy -> fi_bork
+on opnpc frisb_n_phy "Request-supplies" -> fi_bork
+on kill fris_baby_troll_lowxp -> fi_troll_kill
+on kill fris_trollm_lowxp -> fi_troll_kill
+on kill fris_trollf_lowxp -> fi_troll_kill
+on kill fris_troll_bodyguard_lowxp -> fi_troll_kill
+on oploc frisb_bridge_6_n "Walk-across" -> fi_b6_south
+on oploc frisb_bridge_6_s "Walk-across" -> fi_b6_north
+on kill fris_troll_king_true -> fi_king_killed
+on oploc fris_troll_king_dead_head "Decapitate" -> fi_decapitate
+
+# ---------- Ferries: Mord Gunnars & Maria Gunnars ----------
+
+fi_mord_rellekka:
+  ifnot status quest_fremenniktrials done -> fi_ferry_outerlander
+  if var progress >= 10 -> fi_mord_rellekka_started
+  npc "Hello, are you Raklak by any chance?"
+  player "Well I am known as Raklak by the Fremennik. May I ask who you are?"
+  npc "Of course, I am Mord Gunnars, a humble ferryman. I come from an island north of here called Jatizso, while my wife Maria is from Neitiznot."
+  npc "The King of Jatizso has requested that I take you to him, as he has an important task for you."
+  menu "Start The Fremennik Isles quest?"
+    "Yes." -> fi_start_quest
+    "No." -> end
+
+fi_start_quest:
+  set progress 10
+  goto fi_mord_rellekka_menu
+
+fi_mord_rellekka_started:
+  player "Hello Mord."
+  goto fi_mord_rellekka_menu
+
+fi_mord_rellekka_menu:
+  menu "Select an Option"
+    "Can you ferry me to Jatizso?" -> fi_mord_sail_jatizso
+    "Tell me more about Jatizso's history." -> fi_mord_history
+    "No, thank you." -> end
+
+fi_mord_history:
+  player "Tell me more about Jatizso."
+  npc "Four generations ago a mighty king had two quarrelsome sons named Jatizso and Neitiznot. Each settled his own island to the north, and the two towns have feuded ever since."
+  goto fi_mord_rellekka_menu
+
+fi_mord_to_jatizso:
+  ifnot status quest_fremenniktrials done -> fi_ferry_outerlander
+  if var progress == 0 -> fi_mord_rellekka
+  goto fi_mord_sail_jatizso
+
+fi_mord_sail_jatizso:
+  npc "Let's set sail for Jatizso then."
+  delay 2
+  tele 2421 3781 0
+  end
+
+fi_mord_jatizso:
+  ifnot status quest_fremenniktrials done -> fi_ferry_outerlander
+  npc "Would you like to sail back to Rellekka?"
+  menu "Select an Option"
+    "Yes, please." -> fi_mord_sail_rellekka
+    "No, thanks." -> end
+
+fi_mord_to_rellekka:
+  ifnot status quest_fremenniktrials done -> fi_ferry_outerlander
+  goto fi_mord_sail_rellekka
+
+fi_mord_sail_rellekka:
+  npc "Let's set sail for Rellekka then."
+  delay 2
+  tele 2644 3709 0
+  end
+
+fi_maria_rellekka:
+  ifnot status quest_fremenniktrials done -> fi_ferry_outerlander
+  if var progress < 50 -> fi_maria_early
+  npc "Hello, Raklak. I am Maria Gunnars. What can I do for you?"
+  menu "Select an Option"
+    "Can you ferry me to Neitiznot?" -> fi_maria_sail_neitiznot
+    "I just stopped to say 'hello'." -> end
+
+fi_maria_early:
+  npc "I am Maria Gunnars, Mord's wife. You should speak with my husband; he has been looking for you."
+  end
+
+fi_maria_to_neitiznot:
+  ifnot status quest_fremenniktrials done -> fi_ferry_outerlander
+  if var progress < 50 -> fi_maria_early
+  goto fi_maria_sail_neitiznot
+
+fi_maria_sail_neitiznot:
+  npc "Let's set sail for Neitiznot then."
+  delay 2
+  tele 2311 3781 0
+  end
+
+fi_maria_neitiznot:
+  ifnot status quest_fremenniktrials done -> fi_ferry_outerlander
+  npc "Welcome, Raklak. Would you like me to ferry you back to Rellekka?"
+  menu "Select an Option"
+    "Yes, please." -> fi_maria_sail_rellekka
+    "No, thanks." -> end
+
+fi_maria_to_rellekka:
+  ifnot status quest_fremenniktrials done -> fi_ferry_outerlander
+  goto fi_maria_sail_rellekka
+
+fi_maria_sail_rellekka:
+  npc "Let's set sail for Rellekka then."
+  delay 2
+  tele 2644 3710 0
+  end
+
+fi_ferry_outerlander:
+  npc "Only a true Fremennik may sail on our boats, outerlander. Speak to Chieftain Brundt in Rellekka first."
+  end
+
+# ---------- King Gjuki Sorvott IV, HRH Hrafn, Thorkel, Jester Chest ----------
+
+fi_gjuki:
+  if var progress >= 340 -> fi_gjuki_done
+  if var progress >= 240 -> fi_gjuki_war
+  if var progress == 230 -> fi_gjuki_decree_check
+  if var progress == 220 -> fi_gjuki_give_decree
+  if var progress >= 190 -> fi_gjuki_go_slug2
+  if var progress == 170 -> fi_gjuki_beard_return
+  if var progress == 150 -> fi_gjuki_window_return
+  if var progress == 130 -> fi_gjuki_start_window_tax
+  if var progress >= 50 -> fi_gjuki_go_neitiznot
+  if var progress == 40 -> fi_gjuki_ore_return
+  if var progress == 30 -> fi_gjuki_assign_ore
+  if var progress == 20 -> fi_gjuki_wait_tuna
+  if var progress == 10 -> fi_gjuki_meet
+  npc "Leave my court, outlander!"
+  end
+
+fi_gjuki_meet:
+  npc "Guard, who is this outlander? You are the one given a Fremennik name, Raklak?"
+  player "Indeed I am. How may I assist your Highness?"
+  npc fris_r_kingscat "MEEEEOOOUW!!!!"
+  npc "Hrafn! Oh, alright, alright, I give in. Look, could you fetch my cat some raw tuna? Then we can finish our conversation in peace."
+  player "Yes, that's probably a good idea."
+  set progress 20
+  end
+
+fi_gjuki_wait_tuna:
+  npc "Please give my cat Hrafn a raw tuna so we can speak in peace. You can fish one on the south pier or buy one from Flosi Dalksson."
+  end
+
+fi_hrafn:
+  if var progress == 20 & has raw_tuna -> fi_hrafn_tuna
+  npc "Meeow!"
+  end
+
+fi_hrafn_tuna:
+  if var progress != 20 -> fi_hrafn_not_hungry
+  take raw_tuna 1
+  set progress 30
+  player "Here you go, enjoy your fish!"
+  npc "Purrrrrrrrrr."
+  mes "Hopefully Hrafn won't disturb your discussion with the King now."
+  end
+
+fi_hrafn_not_hungry:
+  npc "Purr."
+  end
+
+fi_gjuki_assign_ore:
+  npc "Hello again, Raklak. Hrafn seems quite content now."
+  npc fris_r_chancellor "Sire, Sire! The Kelda merchants have arrived early and our miners don't have enough ore!"
+  npc "Bah! Raklak, help my Chancellor gather the remaining ore for the Red Axe traders and I will reward you handsomely."
+  set progress 40
+  if stat mining >= 55 -> fi_assign_mithril
+  if stat mining >= 2 -> fi_assign_coal
+  set frisd_missiontype 1
+  npc "Bring me 8 tin ores, noted or unnoted."
+  end
+
+fi_assign_coal:
+  set frisd_missiontype 2
+  npc "Bring me 7 pieces of coal, noted or unnoted."
+  end
+
+fi_assign_mithril:
+  set frisd_missiontype 3
+  npc "Bring me 6 mithril ores, noted or unnoted."
+  end
+
+fi_gjuki_ore_return:
+  npc "Hello again, Raklak. Do you have all the ore my Chancellor requested?"
+  if var frisd_missiontype == 3 -> fi_check_mithril
+  if var frisd_missiontype == 2 -> fi_check_coal
+  if has tin_ore 8 -> fi_take_tin
+  if has cert_tin_ore 8 -> fi_take_cert_tin
+  player "Not yet."
+  npc "Please hurry back with 8 tin ores."
+  end
+
+fi_take_tin:
+  take tin_ore 8
+  goto fi_ore_reward
+
+fi_take_cert_tin:
+  take cert_tin_ore 8
+  goto fi_ore_reward
+
+fi_check_coal:
+  if has coal 7 -> fi_take_coal
+  if has cert_coal 7 -> fi_take_cert_coal
+  player "Not yet."
+  npc "Please hurry back with 7 pieces of coal."
+  end
+
+fi_take_coal:
+  take coal 7
+  goto fi_ore_reward
+
+fi_take_cert_coal:
+  take cert_coal 7
+  goto fi_ore_reward
+
+fi_check_mithril:
+  if has mithril_ore 6 -> fi_take_mithril
+  if has cert_mithril_ore 6 -> fi_take_cert_mithril
+  player "Not yet."
+  npc "Please hurry back with 6 mithril ores."
+  end
+
+fi_take_mithril:
+  take mithril_ore 6
+  goto fi_ore_reward
+
+fi_take_cert_mithril:
+  take cert_mithril_ore 6
+  goto fi_ore_reward
+
+fi_ore_reward:
+  ifnot slots >= 1 -> fi_gjuki_no_space
+  player "I have the ore here, sir."
+  npc fris_r_chancellor "Excellent news, your majesty."
+  give coins 5000
+  objbox coins "Thorkel Silkbeard hands you 5,000 coins."
+  set frisd_missiontype 0
+  set progress 50
+  npc "Right. Now let us get down to business. Neitiznot's Burgher, Mawnis Burowgar, is plotting against me. I need a spy!"
+  npc "Take the Silly jester costume from the chest behind my throne, sail to Neitiznot with Maria Gunnars, and meet my spymaster Slug Hemligssen behind their bank."
+  npc "Tell him the password: 'Free stuff please.'"
+  end
+
+fi_gjuki_no_space:
+  npc "Make some space in your inventory first."
+  end
+
+fi_gjuki_go_neitiznot:
+  npc "Take the jester costume from the chest behind my throne and report to Slug Hemligssen on Neitiznot with the password 'Free stuff please.'"
+  end
+
+fi_thorkel:
+  if var progress == 40 -> fi_thorkel_ore
+  if var progress == 150 -> fi_thorkel_tax
+  if var progress == 170 -> fi_thorkel_tax
+  npc "Speak with His Majesty King Gjuki Sorvott IV."
+  end
+
+fi_thorkel_ore:
+  if var frisd_missiontype == 3 -> fi_thorkel_mithril
+  if var frisd_missiontype == 2 -> fi_thorkel_coal
+  npc "We urgently need 8 tin ores for the Red Axe traders."
+  end
+
+fi_thorkel_coal:
+  npc "We urgently need 7 pieces of coal for the Red Axe traders."
+  end
+
+fi_thorkel_mithril:
+  npc "We urgently need 6 mithril ores for the Red Axe traders."
+  end
+
+fi_thorkel_tax:
+  npc "Collect the taxes from the citizens and bring the full bag to King Sorvott."
+  end
+
+fi_chest_open:
+  if var progress < 50 -> fi_chest_refuse
+  locchange fris_chest_closed fris_chest_open 4 100
+  mes "You open the chest."
+  end
+
+fi_chest_refuse:
+  player "I probably shouldn't mess with that."
+  end
+
+fi_chest_search:
+  if var progress < 50 -> fi_chest_refuse
+  ifnot slots >= 4 -> fi_chest_full
+  ifnot owns frisd_jester_hat -> fi_chest_give_hat
+  goto fi_chest_chk_top
+
+fi_chest_give_hat:
+  give frisd_jester_hat 1
+  goto fi_chest_chk_top
+
+fi_chest_chk_top:
+  ifnot owns frisd_jester_top -> fi_chest_give_top
+  goto fi_chest_chk_legs
+
+fi_chest_give_top:
+  give frisd_jester_top 1
+  goto fi_chest_chk_legs
+
+fi_chest_chk_legs:
+  ifnot owns frisd_jester_legs -> fi_chest_give_legs
+  goto fi_chest_chk_boots
+
+fi_chest_give_legs:
+  give frisd_jester_legs 1
+  goto fi_chest_chk_boots
+
+fi_chest_chk_boots:
+  ifnot owns frisd_jester_boots -> fi_chest_give_boots
+  mes "You search the chest and take any jester costume pieces you were missing."
+  end
+
+fi_chest_give_boots:
+  give frisd_jester_boots 1
+  mes "You take the Silly jester costume from the chest."
+  end
+
+fi_chest_full:
+  mes "You need at least 4 free inventory spaces to search the jester chest."
+  end
+
+# ---------- Spymaster Slug Hemligssen ----------
+
+fi_slug:
+  if var progress == 50 -> fi_slug_meet
+  if var progress == 60 -> fi_slug_wait1
+  if var progress == 70 -> fi_slug_report1
+  if var progress == 80 -> fi_slug_done1
+  if var progress == 190 -> fi_slug_mission2
+  if var progress == 200 -> fi_slug_wait2
+  if var progress == 210 -> fi_slug_report2
+  if var progress == 220 -> fi_slug_done2
+  npc "Shh! Keep moving, nothing to see here."
+  end
+
+fi_slug_meet:
+  menu "What do you want to say?"
+    "Hello." -> fi_slug_hello
+    "The blue fish leap northwards at dawn." -> fi_slug_wrong
+    "Free stuff please." -> fi_slug_password
+
+fi_slug_hello:
+  player "Hello."
+  npc "Hello. I'll be off then."
+  end
+
+fi_slug_wrong:
+  player "The blue fish leap northwards at dawn."
+  npc "Oranges are not the only fruit. You have no idea what you are talking about, do you?"
+  end
+
+fi_slug_password:
+  player "Free stuff please."
+  npc "Ah, Operative Budgie. Call me Operative Nighthawk. Put on the full Silly jester costume with empty hands, perform for Burgher Mawnis Burowgar, and listen closely to his guards."
+  set progress 60
+  end
+
+fi_slug_wait1:
+  npc "Equip the full jester costume with empty hands and entertain Burgher Mawnis Burowgar, then report back to me."
+  end
+
+fi_slug_report1:
+  npc "Have you obtained the information we require?"
+  menu "Select an Option"
+    "Yes I have." -> fi_slug_q1_1
+    "Not yet." -> end
+
+fi_slug_q1_1:
+  player "Yes I have."
+  npc "How soon does Thakkrad think Neitiznot's troops can be ready?"
+  menu "Select an Option"
+    "They are ready now." -> fi_slug_wrong_ans
+    "They will be ready tomorrow." -> fi_slug_wrong_ans
+    "They will be ready in two days." -> fi_slug_q1_2
+
+fi_slug_q1_2:
+  player "They will be ready in two days."
+  npc "How many militia have been trained?"
+  menu "Select an Option"
+    "Sixteen militia have been trained." -> fi_slug_wrong_ans
+    "Seventeen militia have been trained." -> fi_slug_q1_3
+    "Eighteen militia have been trained." -> fi_slug_wrong_ans
+
+fi_slug_q1_3:
+  player "Seventeen militia have been trained."
+  npc "How many bridges do they need to repair?"
+  menu "Select an Option"
+    "There are two bridges to repair." -> fi_slug_pass1
+    "There are three bridges to repair." -> fi_slug_wrong_ans
+
+fi_slug_wrong_ans:
+  npc "That doesn't match my other sources. Think carefully and tell me again."
+  end
+
+fi_slug_pass1:
+  ifnot slots >= 1 -> fi_slug_full
+  player "There are two bridges to repair."
+  npc "Excellent work, Operative Budgie. Here is your payment of 2,500 coins."
+  give coins 2500
+  objbox coins "Slug Hemligssen hands you 2,500 coins."
+  set progress 80
+  npc "Now take off that jester costume and go speak to Mawnis Burowgar directly to gain his trust."
+  end
+
+fi_slug_full:
+  npc "Make space in your inventory for your payment."
+  end
+
+fi_slug_done1:
+  npc "Take off the jester costume and go offer your services to Burgher Mawnis Burowgar."
+  end
+
+fi_slug_mission2:
+  npc "Welcome back, Operative Budgie. King Sorvott wants another intelligence report. Put on the full Silly jester costume with empty hands and entertain Mawnis Burowgar once more."
+  set progress 200
+  end
+
+fi_slug_wait2:
+  npc "Perform for Mawnis Burowgar in the jester costume and listen to his guards."
+  end
+
+fi_slug_report2:
+  npc "Are you ready to deliver your second report?"
+  menu "Select an Option"
+    "Yes, I am." -> fi_slug_q2_1
+    "Not yet." -> end
+
+fi_slug_q2_1:
+  player "Yes, I am."
+  npc "Where are Neitiznot's militia anchored?"
+  menu "Select an Option"
+    "Near Miscellania." -> fi_slug_wrong_ans
+    "They are in a secluded bay, near Etceteria." -> fi_slug_q2_2
+    "Near Rellekka." -> fi_slug_wrong_ans
+
+fi_slug_q2_2:
+  player "They are in a secluded bay, near Etceteria."
+  npc "What supplies are being sailed to them tonight?"
+  menu "Select an Option"
+    "They will be given some potions." -> fi_slug_q2_3
+    "They will be given weapons." -> fi_slug_wrong_ans
+
+fi_slug_q2_3:
+  player "They will be given some potions."
+  npc "And what did they say about the Burgher's new Champion?"
+  menu "Select an Option"
+    "They don't trust the Champion." -> fi_slug_wrong_ans
+    "I have been helping Neitiznot." -> fi_slug_pass2
+
+fi_slug_pass2:
+  ifnot slots >= 1 -> fi_slug_full
+  player "I have been helping Neitiznot."
+  npc "Interesting! Here is another 2,500 coins. Return to King Gjuki Sorvott IV on Jatizso and give him this update."
+  give coins 2500
+  objbox coins "Slug Hemligssen hands you 2,500 coins."
+  set progress 220
+  end
+
+fi_slug_done2:
+  npc "Report back to King Gjuki Sorvott IV on Jatizso."
+  end
+
+# ---------- Burgher Mawnis Burowgar ----------
+
+fi_mawnis:
+  if var progress >= 340 -> fi_mawnis_post
+  if var progress == 320 -> fi_mawnis_victory
+  if var progress >= 260 -> fi_mawnis_go_cave
+  if var progress == 250 -> fi_mawnis_check_shield
+  if var progress == 240 -> fi_mawnis_check_yak
+  if var progress == 230 -> fi_mawnis_decree
+  if var progress == 200 -> fi_mawnis_jester2
+  if var progress == 130 -> fi_mawnis_go_gjuki
+  if var progress == 110 -> fi_mawnis_check_bridges
+  if var progress == 100 -> fi_mawnis_check_logs
+  if var progress == 90 -> fi_mawnis_check_ropes
+  if var progress == 80 -> fi_mawnis_ask_ropes
+  if var progress == 60 -> fi_mawnis_jester1
+  npc "Greetings, Raklak. Welcome to Neitiznot."
+  end
+
+fi_mawnis_jester1:
+  ifnot worn frisd_jester_hat & worn frisd_jester_top & worn frisd_jester_legs & worn frisd_jester_boots -> fi_mawnis_need_jester
+  ifnot wields_only fi_jester_hands -> fi_mawnis_hands
+  player "Errr, hello. I'm an unemployed jester looking for work."
+  npc "Ah! A fool. Excellent. Shall I start? Dance, fool!"
+  npc fris_r_gaurdcaptain "When do we assault the caves?"
+  npc fris_r_engineer "In two days."
+  menu "Choose your jester trick"
+    "Dance" -> fi_jester1_s2
+    "Juggle" -> fi_jester_fail
+    "Bow" -> fi_jester_fail
+
+fi_jester1_s2:
+  npc "Haha! Now juggle, fool!"
+  npc fris_r_gaurdcaptain "Good. How many recruits are ready?"
+  npc fris_r_engineer "Seventeen so far. And the two bridges we need repaired."
+  menu "Choose your jester trick"
+    "Dance" -> fi_jester_fail
+    "Juggle" -> fi_jester1_s3
+    "Pie in face" -> fi_jester_fail
+
+fi_jester1_s3:
+  npc "Splendid! Now give yourself a pie in your face, fool!"
+  menu "Choose your jester trick"
+    "Bow" -> fi_jester_fail
+    "Pie in face" -> fi_jester1_win
+
+fi_jester1_win:
+  npc "HA HA HA! What an entertaining fool! That will do for now."
+  set progress 70
+  mes "You overheard Fridleif and Thakkrad: two days, seventeen militia, and two bridges."
+  end
+
+fi_mawnis_jester2:
+  ifnot worn frisd_jester_hat & worn frisd_jester_top & worn frisd_jester_legs & worn frisd_jester_boots -> fi_mawnis_need_jester
+  ifnot wields_only fi_jester_hands -> fi_mawnis_hands
+  npc "Aha! An encore? Every good performance deserves a reprise. Bow, fool!"
+  npc fris_r_gaurdcaptain "The Champion was helping you to repair the bridges. So are your militia ready?"
+  npc fris_r_engineer "I have them anchored near Etceteria."
+  menu "Choose your jester trick"
+    "Bow" -> fi_jester2_s2
+    "Dance" -> fi_jester_fail
+
+fi_jester2_s2:
+  npc "Marvelous! Now jig, you fool!"
+  npc fris_r_gaurdcaptain "Then I shall sail our potions to them tonight. Long live Burgher Burowgar!"
+  menu "Choose your jester trick"
+    "Jig" -> fi_jester2_win
+    "Juggle" -> fi_jester_fail
+
+fi_jester2_win:
+  npc "HA HA HA! Brilliant once again, fool!"
+  set progress 210
+  mes "You overheard Fridleif and Thakkrad: anchored near Etceteria, sailing potions, and the Champion was helping."
+  end
+
+fi_jester_fail:
+  npc "Boo! That wasn't what I asked for, fool! Try again!"
+  end
+
+fi_mawnis_need_jester:
+  npc "Greetings, stranger. Speak to me while dressed as a proper jester if you wish to entertain my court."
+  end
+
+fi_mawnis_hands:
+  mesbox "You will need to empty your hands of items before performing your tricks."
+  end
+
+fi_mawnis_ask_ropes:
+  if worn frisd_jester_hat -> fi_mawnis_remove_jester
+  if worn frisd_jester_top -> fi_mawnis_remove_jester
+  if worn frisd_jester_legs -> fi_mawnis_remove_jester
+  if worn frisd_jester_boots -> fi_mawnis_remove_jester
+  npc "Greetings, Raklak! Welcome to Neitiznot. We have bridges to the northern isles in need of repair."
+  npc "First, please bring me eight coils of rope. You can spin yak hair on our spinning wheel if you need some."
+  set progress 90
+  if has rope 8 -> fi_mawnis_rope_done
+  end
+
+fi_mawnis_remove_jester:
+  npc "Why are you still wearing that silly jester outfit? Take it off if you wish to speak of serious business."
+  end
+
+fi_mawnis_check_ropes:
+  ifnot has rope 8 -> fi_mawnis_need_ropes
+  goto fi_mawnis_rope_done
+
+fi_mawnis_need_ropes:
+  npc "Please bring me eight coils of rope."
+  end
+
+fi_mawnis_rope_done:
+  ifnot slots >= 1 -> fi_mawnis_full
+  player "I have the eight coils of rope right here."
+  npc "Excellent! Keep the ropes for the bridge repairs, and take 1,000 coins for your trouble."
+  give coins 1000
+  objbox coins "Thakkrad Sigmundson hands you 1,000 coins."
+  set progress 100
+  npc "Now please bring me eight split arctic pine logs. You can fell arctic pines and split them on the woodcutting stump outside."
+  if has arctic_pine_split 8 -> fi_mawnis_logs_done
+  end
+
+fi_mawnis_check_logs:
+  ifnot has arctic_pine_split 8 -> fi_mawnis_need_logs
+  goto fi_mawnis_logs_done
+
+fi_mawnis_need_logs:
+  npc "Please bring me eight split arctic pine logs."
+  end
+
+fi_mawnis_logs_done:
+  ifnot slots >= 1 -> fi_mawnis_full
+  player "I have the eight split logs right here."
+  npc "Splendid! Keep them for the repairs, and take 1,500 coins."
+  give coins 1500
+  objbox coins "Thakkrad Sigmundson hands you 1,500 coins."
+  set progress 110
+  npc fris_r_engineer "Now repair the two broken bridges leading to the northernmost isle. Each bridge needs four split logs, four ropes, a knife, and 20 Construction."
+  end
+
+fi_mawnis_check_bridges:
+  if var fris_m_b3 >= 1 & var fris_m_b4 >= 1 -> fi_mawnis_bridges_done
+  npc "Please repair both broken rope bridges to the northern isle. Each needs four split logs, four ropes, and a knife."
+  end
+
+fi_mawnis_bridges_done:
+  ifnot slots >= 1 -> fi_mawnis_full
+  player "I have repaired both bridges, Sir."
+  npc "Excellent! Thakkrad, reward Raklak with 1,500 coins."
+  give coins 1500
+  objbox coins "Thakkrad Sigmundson hands you 1,500 coins."
+  set progress 130
+  npc "We are preparing an assault on the Ice Troll caves to defeat the Troll King. Please inform King Gjuki Sorvott IV on Jatizso so he does not misunderstand our muster."
+  end
+
+fi_mawnis_go_gjuki:
+  npc "Please travel to Jatizso and speak with King Gjuki Sorvott IV about our assault on the trolls."
+  end
+
+fi_mawnis_decree:
+  if worn frisd_jester_hat -> fi_mawnis_remove_jester
+  if worn frisd_jester_top -> fi_mawnis_remove_jester
+  if worn frisd_jester_legs -> fi_mawnis_remove_jester
+  if worn frisd_jester_boots -> fi_mawnis_remove_jester
+  ifnot has frisd_reciept -> fi_mawnis_need_decree
+  take frisd_reciept 1
+  set progress 240
+  player "King Sorvott sent this royal decree declaring war on your militia."
+  npc "What foolishness! While he plays games, the trolls threaten us all. We have no time to lose."
+  npc fris_r_engineer "First, you must equip yourself with traditional Neitiznot yak-hide armour: a top and legs. Bring me yak-hide and I will cure it for 5 coins each, then sew them with needle and thread."
+  goto fi_mawnis_check_yak
+
+fi_mawnis_need_decree:
+  npc "Have you brought King Sorvott's reply? Fetch his royal decree first."
+  end
+
+fi_mawnis_check_yak:
+  if has yak_hide_armour_body & has yak_hide_armour_greaves -> fi_mawnis_yak_done
+  if worn yak_hide_armour_body & worn yak_hide_armour_greaves -> fi_mawnis_yak_done
+  if worn yak_hide_armour_body & has yak_hide_armour_greaves -> fi_mawnis_yak_done
+  if has yak_hide_armour_body & worn yak_hide_armour_greaves -> fi_mawnis_yak_done
+  npc "Please obtain both a yak-hide armour top and yak-hide armour legs. Thakkrad can cure yak-hide for you."
+  end
+
+fi_mawnis_yak_done:
+  player "Thakkrad has helped me complete the traditional yak-hide armour of a Fremennik warrior."
+  npc "Excellent news. The final piece of traditional arms is a large Fremennik round shield, the Neitiznot shield, which deflects the trolls' thrown rocks."
+  npc fris_r_engineer "You will need two arctic pine logs, a rope, a bronze nail, a hammer, and 56 Woodcutting at the woodcutting stump outside."
+  set progress 250
+  goto fi_mawnis_check_shield
+
+fi_mawnis_check_shield:
+  if has fremmenik_round_shield -> fi_mawnis_oaths
+  if worn fremmenik_round_shield -> fi_mawnis_oaths
+  npc "Have you completed the Neitiznot shield? Craft one at the woodcutting stump outside with two arctic pine logs, a bronze nail, a rope, and a hammer."
+  end
+
+fi_mawnis_oaths:
+  player "I have completed the traditional shield of the Fremennik warrior."
+  npc "Do you, Raklak, solemnly swear to uphold the virtues of courage and honour?"
+  player "I, Raklak, swear to uphold the virtues of courage and honour."
+  npc "Then it is done. I hereby appoint Raklak as Champion of Neitiznot!"
+  npc fris_r_gaurdcaptain "My guards have secured a foothold inside the easternmost Ice Troll cave on the northernmost isle. Lead them against the Troll King and bring back his head!"
+  set progress 260
+  end
+
+fi_mawnis_go_cave:
+  npc "Lead our honour guard in the easternmost cave on the northernmost isle, slay the Ice Troll King, and bring me his head!"
+  end
+
+fi_mawnis_victory:
+  ifnot has frisr_trollkinghead -> fi_mawnis_need_head
+  ifnot slots >= 1 -> fi_mawnis_full
+  player "I have returned victorious, Mawnis Burowgar. I offer the beast's head as proof."
+  take frisr_trollkinghead 1
+  npc "I thank you for bringing me this trophy, Raklak! As a mark of my gratitude, I offer you my helm."
+  set fris_king 1
+  set fris_m_b5 1
+  complete
+  objbox fris_kingly_helm "The Burgher hands you his crown."
+  npc fris_r_engineer "Now that the trolls are leaderless, I have repaired the eastern bridge to the runite island for you."
+  set fi_xp_left 2
+  goto fi_mawnis_xp_choice
+
+fi_mawnis_need_head:
+  npc fris_r_gaurdcaptain "Bring the Ice Troll King's decapitated head to Mawnis Burowgar as proof of your victory."
+  end
+
+fi_mawnis_xp_choice:
+  if var fi_xp_left == 0 -> fi_mawnis_xp_done
+  npc "As Champion of Neitiznot, choose a combat skill in which to receive 10,000 experience!"
+  menu "Choose your 10,000 combat XP reward"
+    "Attack" -> fi_xp_att
+    "Strength" -> fi_xp_str
+    "Defence" -> fi_xp_def
+    "Hitpoints" -> fi_xp_hp
+
+fi_xp_att:
+  xp attack 10000
+  add fi_xp_left -1
+  goto fi_mawnis_xp_choice
+
+fi_xp_str:
+  xp strength 10000
+  add fi_xp_left -1
+  goto fi_mawnis_xp_choice
+
+fi_xp_def:
+  xp defence 10000
+  add fi_xp_left -1
+  goto fi_mawnis_xp_choice
+
+fi_xp_hp:
+  xp hitpoints 10000
+  add fi_xp_left -1
+  goto fi_mawnis_xp_choice
+
+fi_mawnis_xp_done:
+  npc "May the Helm of Neitiznot serve you well in battle, Champion Raklak!"
+  end
+
+fi_mawnis_post:
+  if var fi_xp_left >= 1 -> fi_mawnis_xp_choice
+  npc "I am proud that the helm of my ancestors will be worn in battle. I thank you on behalf of all my kinsmen, Raklak."
+  menu "Select an Option"
+    "I thank you again for presenting me with such a helm." -> end
+    "Have you got any more of those helms?" -> fi_mawnis_reclaim
+
+fi_mawnis_reclaim:
+  player "Have you got any more of those helms?"
+  npc "I'm afraid I'm going to have to charge you a 50,000 coin handling cost."
+  ifnot has coins 50000 -> fi_mawnis_reclaim_poor
+  ifnot slots >= 1 -> fi_mawnis_full
+  menu "Pay 50,000 coins for a Helm of Neitiznot?"
+    "Very well, I accept." -> fi_mawnis_reclaim_buy
+    "No thanks." -> end
+
+fi_mawnis_reclaim_buy:
+  take coins 50000
+  give fris_kingly_helm 1
+  objbox fris_kingly_helm "The Burgher hands you his helm."
+  end
+
+fi_mawnis_reclaim_poor:
+  player "I don't have that much money on me."
+  npc "Well, come back when you do."
+  end
+
+fi_mawnis_full:
+  npc "Make space in your inventory first."
+  end
+
+# ---------- Thakkrad Sigmundson & Fridleif Shieldson ----------
+
+fi_thakkrad:
+  if var progress >= 240 & has yak_hide -> fi_thakkrad_cure_menu
+  if var progress >= 340 -> fi_thakkrad_post
+  if var progress == 110 -> fi_thakkrad_bridges
+  npc "Greetings! Speak with Burgher Mawnis Burowgar if you wish to help Neitiznot."
+  end
+
+fi_thakkrad_post:
+  npc "Thank you for leading our militia against the Troll King. I have repaired the bridge to the central runite island, and I can always cure yak-hide for you."
+  if has yak_hide -> fi_thakkrad_cure_menu
+  end
+
+fi_thakkrad_bridges:
+  npc "To repair each broken northern bridge you need four split logs, four ropes, a knife, and level 20 Construction."
+  end
+
+fi_thakkrad_cure_start:
+  if var progress < 240 -> fi_thakkrad_no_cure_yet
+  ifnot has yak_hide -> fi_thakkrad_no_hide
+  goto fi_thakkrad_cure_menu
+
+fi_thakkrad_no_cure_yet:
+  npc "I am too busy with the town's defences to cure yak-hide right now."
+  end
+
+fi_thakkrad_no_hide:
+  npc "Bring me some yak-hide and I can cure it for 5 coins per hide."
+  end
+
+fi_thakkrad_cure_menu:
+  npc "I will cure yak-hide for a fee of 5 coins per hide. How many hides do you want cured?"
+  menu "How many hides do you want cured?"
+    "Cure one hide." -> fi_cure_one
+    "Cure all my hides." -> fi_cure_all
+    "No thanks." -> end
+
+fi_cure_one:
+  ifnot has yak_hide -> fi_thakkrad_no_hide
+  ifnot has coins 5 -> fi_cure_poor
+  take coins 5
+  take yak_hide 1
+  give yak_hide_cured 1
+  npc "There you go."
+  end
+
+fi_cure_all:
+  ifnot has yak_hide -> fi_thakkrad_no_hide
+  ifnot has coins 5 -> fi_cure_poor
+  if has yak_hide 16 & has coins 80 -> fi_cure_16
+  goto fi_cure_chk8
+
+fi_cure_16:
+  take coins 80
+  take yak_hide 16
+  give yak_hide_cured 16
+  goto fi_cure_chk8
+
+fi_cure_chk8:
+  if has yak_hide 8 & has coins 40 -> fi_cure_8
+  goto fi_cure_chk4
+
+fi_cure_8:
+  take coins 40
+  take yak_hide 8
+  give yak_hide_cured 8
+  goto fi_cure_chk4
+
+fi_cure_chk4:
+  if has yak_hide 4 & has coins 20 -> fi_cure_4
+  goto fi_cure_chk2
+
+fi_cure_4:
+  take coins 20
+  take yak_hide 4
+  give yak_hide_cured 4
+  goto fi_cure_chk2
+
+fi_cure_chk2:
+  if has yak_hide 2 & has coins 10 -> fi_cure_2
+  goto fi_cure_chk1
+
+fi_cure_2:
+  take coins 10
+  take yak_hide 2
+  give yak_hide_cured 2
+  goto fi_cure_chk1
+
+fi_cure_chk1:
+  if has yak_hide 1 & has coins 5 -> fi_cure_1
+  npc "There you go."
+  end
+
+fi_cure_1:
+  take coins 5
+  take yak_hide 1
+  give yak_hide_cured 1
+  npc "There you go."
+  end
+
+fi_cure_poor:
+  npc "You don't have enough gold to pay me!"
+  end
+
+fi_fridleif:
+  if var progress >= 340 -> fi_fridleif_post
+  if var progress >= 260 -> fi_fridleif_cave
+  npc "For the honour of Neitiznot!"
+  end
+
+fi_fridleif_cave:
+  npc "Our honour guards await you inside the easternmost Ice Troll cave on the northernmost isle."
+  end
+
+fi_fridleif_post:
+  npc "Hail, Champion Raklak! You have saved Neitiznot from the trolls."
+  end
+
+# ---------- Woodcutting Stump: Split Logs & Neitiznot Shield ----------
+
+fi_stump:
+  if var progress >= 250 -> fi_stump_menu
+  goto fi_stump_split
+
+fi_stump_menu:
+  menu "What would you like to make?"
+    "Split arctic pine log" -> fi_stump_split
+    "Neitiznot shield" -> fi_stump_shield
+
+fi_stump_split:
+  if var progress < 100 -> fi_stump_early
+  ifnot stat woodcutting >= 56 -> fi_stump_wc
+  ifnot has arctic_pine_log -> fi_stump_need_log
+  ifnot carries fi_axes -> fi_stump_need_axe
+  take arctic_pine_log 1
+  give arctic_pine_split 1
+  xp woodcutting 5
+  mes "You split the arctic pine log on the stump."
+  end
+
+fi_stump_early:
+  player "I should probably leave this alone for now."
+  end
+
+fi_stump_shield:
+  ifnot stat woodcutting >= 56 -> fi_stump_wc
+  ifnot has arctic_pine_log 2 -> fi_stump_need_2logs
+  ifnot has nails_bronze 1 -> fi_stump_need_nail
+  ifnot has rope 1 -> fi_stump_need_rope
+  ifnot has hammer 1 -> fi_stump_need_hammer
+  take arctic_pine_log 2
+  take nails_bronze 1
+  take rope 1
+  give fremmenik_round_shield 1
+  xp crafting 34
+  mes "You craft a Neitiznot shield on the woodcutting stump."
+  end
+
+fi_stump_wc:
+  mes "You need a Woodcutting level of 56 to work arctic pine logs on the stump."
+  end
+
+fi_stump_need_log:
+  mes "You need an arctic pine log to split."
+  end
+
+fi_stump_need_axe:
+  mes "You need an axe to split arctic pine logs."
+  end
+
+fi_stump_need_2logs:
+  mes "You need two arctic pine logs to craft a Neitiznot shield."
+  end
+
+fi_stump_need_nail:
+  mes "You need a bronze nail to craft a Neitiznot shield."
+  end
+
+fi_stump_need_rope:
+  mes "You need a rope to craft a Neitiznot shield."
+  end
+
+fi_stump_need_hammer:
+  mes "You need a hammer to craft a Neitiznot shield."
+  end
+
+# ---------- Northern Rope Bridges 3, 4, 5 ----------
+
+fi_b3_north:
+  if var fris_m_b3 == 0 -> fi_bridge_broken
+  tele 2314 3848 0
+  end
+
+fi_b3_south:
+  if var fris_m_b3 == 0 -> fi_bridge_broken
+  tele 2314 3839 0
+  end
+
+fi_b3_repair:
+  if var fris_m_b3 >= 1 -> fi_bridge_already
+  if var progress < 110 -> fi_bridge_not_yet
+  ifnot stat construction >= 20 -> fi_bridge_con
+  ifnot has knife -> fi_bridge_knife
+  ifnot has arctic_pine_split 4 -> fi_bridge_logs
+  ifnot has rope 4 -> fi_bridge_ropes
+  take arctic_pine_split 4
+  take rope 4
+  set fris_m_b3 1
+  mes "You repair the western rope bridge."
+  end
+
+fi_b4_north:
+  if var fris_m_b4 == 0 -> fi_bridge_broken
+  tele 2355 3848 0
+  end
+
+fi_b4_south:
+  if var fris_m_b4 == 0 -> fi_bridge_broken
+  tele 2355 3839 0
+  end
+
+fi_b4_repair:
+  if var fris_m_b4 >= 1 -> fi_bridge_already
+  if var progress < 110 -> fi_bridge_not_yet
+  ifnot stat construction >= 20 -> fi_bridge_con
+  ifnot has knife -> fi_bridge_knife
+  ifnot has arctic_pine_split 4 -> fi_bridge_logs
+  ifnot has rope 4 -> fi_bridge_ropes
+  take arctic_pine_split 4
+  take rope 4
+  set fris_m_b4 1
+  mes "You repair the eastern rope bridge."
+  end
+
+fi_b5_north:
+  if var fris_m_b5 == 0 -> fi_b5_locked
+  tele 2378 3848 0
+  end
+
+fi_b5_south:
+  if var fris_m_b5 == 0 -> fi_b5_locked
+  tele 2378 3839 0
+  end
+
+fi_b5_locked:
+  mes "Thakkrad will repair this bridge after you have completed all of Burgher Mawnis Burowgar's tasks."
+  end
+
+fi_bridge_broken:
+  mes "This bridge is broken! It needs to be repaired before you can cross it."
+  end
+
+fi_bridge_already:
+  mes "This bridge has already been repaired."
+  end
+
+fi_bridge_not_yet:
+  mes "You don't know how to repair this bridge yet. Speak to Mawnis Burowgar and Thakkrad first."
+  end
+
+fi_bridge_con:
+  mes "You need a Construction level of 20 to repair the bridge."
+  end
+
+fi_bridge_knife:
+  mes "You will need a knife to repair the bridge."
+  end
+
+fi_bridge_logs:
+  mes "You need four split logs to repair the bridge."
+  end
+
+fi_bridge_ropes:
+  mes "You need four lengths of rope to repair the bridge."
+  end
+
+# ---------- Jatizso Taxes (Window Tax & Beard Tax) ----------
+
+fi_gjuki_start_window_tax:
+  ifnot slots >= 1 -> fi_gjuki_no_space
+  player "The bridges on Neitiznot have been repaired, your majesty."
+  npc "Outrageous! We must raise funds for our army immediately! I proclaim a new Window Tax: 1,000 coins per window."
+  npc "Take this tax bag and collect 8,000 from the armourer and ore shop, 6,000 from Skuli's weapons shop, 5,000 from the fish and food shop, and 5,000 from Vanligga's hall."
+  set frisd_weaponmerchant_taxcollected 0
+  set frisd_oremerchant_taxcollected 0
+  set frisd_fishmonger_taxcollected 0
+  set frisd_armourmerchant_taxcollected 0
+  set frisd_pub_taxcollected 0
+  set frisd_cook_taxcollected 0
+  give frisd_taxbag_empty 1
+  set progress 150
+  end
+
+fi_gjuki_window_return:
+  if var frisd_armourmerchant_taxcollected == 1 & var frisd_weaponmerchant_taxcollected == 1 & var frisd_fishmonger_taxcollected == 1 & var frisd_pub_taxcollected == 1 -> fi_gjuki_window_done
+  if has frisd_taxbag_empty -> fi_gjuki_window_remind
+  if has frisd_taxbag_light -> fi_gjuki_window_remind
+  if has frisd_taxbag_normal -> fi_gjuki_window_remind
+  if has frisd_taxbag_hefty -> fi_gjuki_window_remind
+  if has frisd_taxbag_bulging -> fi_gjuki_window_remind
+  ifnot slots >= 1 -> fi_gjuki_no_space
+  npc "Lost your tax bag? Take another and finish collecting the Window Tax!"
+  give frisd_taxbag_empty 1
+  end
+
+fi_gjuki_window_remind:
+  npc "Collect the Window Tax from all four buildings: Hring or Raum, Skuli, Flosi or Keepa, and Vanligga."
+  end
+
+fi_gjuki_window_done:
+  player "I've collected the Window Taxes as instructed."
+  npc fris_r_chancellor "Err, still not quite enough, sire."
+  npc "Bah! Then I proclaim a new Beard Tax: 1,000 coins from every merchant with facial hair! Tax Raum, Hring, Skuli, Flosi, and Keepa!"
+  take frisd_taxbag_empty all
+  take frisd_taxbag_light all
+  take frisd_taxbag_normal all
+  take frisd_taxbag_hefty all
+  take frisd_taxbag_bulging all
+  set frisd_weaponmerchant_taxcollected 0
+  set frisd_oremerchant_taxcollected 0
+  set frisd_fishmonger_taxcollected 0
+  set frisd_armourmerchant_taxcollected 0
+  set frisd_pub_taxcollected 0
+  set frisd_cook_taxcollected 0
+  give frisd_taxbag_empty 1
+  set progress 170
+  end
+
+fi_gjuki_beard_return:
+  if var frisd_armourmerchant_taxcollected == 1 & var frisd_oremerchant_taxcollected == 1 & var frisd_weaponmerchant_taxcollected == 1 & var frisd_fishmonger_taxcollected == 1 & var frisd_cook_taxcollected == 1 -> fi_gjuki_beard_done
+  if has frisd_taxbag_empty -> fi_gjuki_beard_remind
+  if has frisd_taxbag_light -> fi_gjuki_beard_remind
+  if has frisd_taxbag_normal -> fi_gjuki_beard_remind
+  if has frisd_taxbag_hefty -> fi_gjuki_beard_remind
+  if has frisd_taxbag_bulging -> fi_gjuki_beard_remind
+  ifnot slots >= 1 -> fi_gjuki_no_space
+  npc "Lost your tax bag again? Take another and collect the Beard Tax!"
+  give frisd_taxbag_empty 1
+  end
+
+fi_gjuki_beard_remind:
+  npc "Collect the 1,000 coin Beard Tax from Raum, Hring, Skuli, Flosi, and Keepa."
+  end
+
+fi_gjuki_beard_done:
+  player "I have collected all the Beard Taxes, sire."
+  npc "Splendid! Now return to Slug Hemligssen on Neitiznot and find out when Mawnis plans to strike!"
+  take frisd_taxbag_empty all
+  take frisd_taxbag_light all
+  take frisd_taxbag_normal all
+  take frisd_taxbag_hefty all
+  take frisd_taxbag_bulging all
+  set frisd_weaponmerchant_taxcollected 0
+  set frisd_oremerchant_taxcollected 0
+  set frisd_fishmonger_taxcollected 0
+  set frisd_armourmerchant_taxcollected 0
+  set frisd_pub_taxcollected 0
+  set frisd_cook_taxcollected 0
+  set progress 190
+  end
+
+fi_gjuki_go_slug2:
+  npc "Return to Slug Hemligssen on Neitiznot for your second spying mission."
+  end
+
+fi_gjuki_give_decree:
+  ifnot slots >= 1 -> fi_gjuki_no_space
+  player "Mawnis is sailing his militia to fight the Ice Troll King, not Jatizso."
+  npc "Nonsense! He is plotting against me, and I will beat him to the Troll King! Deliver this Royal decree to Mawnis Burowgar at once!"
+  give frisd_reciept 1
+  objbox frisd_reciept "King Gjuki Sorvott IV hands you a Royal decree."
+  set progress 230
+  end
+
+fi_gjuki_decree_check:
+  if owns frisd_reciept -> fi_gjuki_decree_remind
+  ifnot slots >= 1 -> fi_gjuki_no_space
+  npc "Lost my Royal decree? Take another and deliver it to Mawnis Burowgar!"
+  give frisd_reciept 1
+  end
+
+fi_gjuki_decree_remind:
+  npc "Deliver my Royal decree to Mawnis Burowgar on Neitiznot."
+  end
+
+fi_gjuki_war:
+  npc "My guards will claim the Troll King's head before Neitiznot ever does!"
+  end
+
+fi_gjuki_done:
+  npc "Be gone with you, Raklak. I have heard enough of your insults for one day."
+  npc fris_r_chancellor "Thanks, Raklak, you are the first person to stand up to the King's bullying in many a year."
+  end
+
+fi_taxbag_upgrade:
+  if has frisd_taxbag_empty -> fi_bag_to_light
+  if has frisd_taxbag_light -> fi_bag_to_normal
+  if has frisd_taxbag_normal -> fi_bag_to_hefty
+  if has frisd_taxbag_hefty -> fi_bag_to_bulging
+  end
+
+fi_bag_to_light:
+  swap frisd_taxbag_empty frisd_taxbag_light
+  end
+
+fi_bag_to_normal:
+  swap frisd_taxbag_light frisd_taxbag_normal
+  end
+
+fi_bag_to_hefty:
+  swap frisd_taxbag_normal frisd_taxbag_hefty
+  end
+
+fi_bag_to_bulging:
+  swap frisd_taxbag_hefty frisd_taxbag_bulging
+  end
+
+fi_taxbag_check:
+  if has frisd_taxbag_bulging -> fi_taxbag_chk_full
+  if has frisd_taxbag_hefty -> fi_taxbag_chk_hefty
+  if has frisd_taxbag_normal -> fi_taxbag_chk_normal
+  if has frisd_taxbag_light -> fi_taxbag_chk_light
+  mes "The tax bag is empty."
+  end
+
+fi_taxbag_chk_light:
+  mes "The tax bag feels light."
+  end
+
+fi_taxbag_chk_normal:
+  mes "The tax bag has a fair amount of coins in it."
+  end
+
+fi_taxbag_chk_hefty:
+  mes "The tax bag feels quite heavy."
+  end
+
+fi_taxbag_chk_full:
+  mes "The tax bag is bulging with tax coins."
+  end
+
+fi_hring:
+  if var progress == 150 & var frisd_oremerchant_taxcollected == 0 -> fi_tax_window_armour
+  if var progress == 170 & var frisd_oremerchant_taxcollected == 0 -> fi_tax_beard_hring
+  npc "Welcome to my ore shop! Would you like to trade?"
+  menu "Select an Option"
+    "Yes, please." -> fi_shop3
+    "No, thanks." -> end
+
+fi_raum:
+  if var progress == 150 & var frisd_armourmerchant_taxcollected == 0 -> fi_tax_window_armour
+  if var progress == 170 & var frisd_armourmerchant_taxcollected == 0 -> fi_tax_beard_raum
+  npc "Welcome to my armour shop! Would you like to trade?"
+  menu "Select an Option"
+    "Yes, please." -> fi_shop3
+    "No, thanks." -> end
+
+fi_tax_window_armour:
+  player "It's time to pay the King's new Window Tax: 8,000 coins for your eight windows."
+  npc "Robbery! Fine, take the 8,000 coins."
+  set frisd_armourmerchant_taxcollected 1
+  set frisd_oremerchant_taxcollected 1
+  goto fi_taxbag_upgrade
+
+fi_tax_beard_hring:
+  player "King Sorvott has proclaimed a Beard Tax: 1,000 coins please."
+  npc "A beard tax?! Here, take your 1,000 coins."
+  set frisd_oremerchant_taxcollected 1
+  goto fi_taxbag_upgrade
+
+fi_tax_beard_raum:
+  player "King Sorvott has proclaimed a Beard Tax: 1,000 coins please."
+  npc "Grumble... fine, here is 1,000 coins."
+  set frisd_armourmerchant_taxcollected 1
+  goto fi_taxbag_upgrade
+
+fi_skuli:
+  if var progress == 150 & var frisd_weaponmerchant_taxcollected == 0 -> fi_tax_window_skuli
+  if var progress == 170 & var frisd_weaponmerchant_taxcollected == 0 -> fi_tax_beard_skuli
+  npc "Welcome to my weapon shop! Would you like to trade?"
+  menu "Select an Option"
+    "Yes, please." -> fi_shop3
+    "No, thanks." -> end
+
+fi_tax_window_skuli:
+  player "Window Tax: 6,000 coins for your six windows."
+  npc "Six thousand?! Fine, into the bag it goes."
+  set frisd_weaponmerchant_taxcollected 1
+  goto fi_taxbag_upgrade
+
+fi_tax_beard_skuli:
+  player "Beard Tax: 1,000 coins please."
+  npc "Take it and leave me in peace!"
+  set frisd_weaponmerchant_taxcollected 1
+  goto fi_taxbag_upgrade
+
+fi_flosi:
+  if var progress == 150 & var frisd_fishmonger_taxcollected == 0 -> fi_tax_window_fish
+  if var progress == 170 & var frisd_fishmonger_taxcollected == 0 -> fi_tax_beard_flosi
+  npc "Fresh fish! Would you like to trade?"
+  menu "Select an Option"
+    "Yes, please." -> fi_shop3
+    "No, thanks." -> end
+
+fi_keepa:
+  if var progress == 150 & var frisd_cook_taxcollected == 0 -> fi_tax_window_fish
+  if var progress == 170 & var frisd_cook_taxcollected == 0 -> fi_tax_beard_keepa
+  npc "Cooked fish and food! Would you like to trade?"
+  menu "Select an Option"
+    "Yes, please." -> fi_shop3
+    "No, thanks." -> end
+
+fi_tax_window_fish:
+  player "Window Tax: 5,000 coins for your five windows."
+  npc "Outrageous! Here is 5,000 coins."
+  set frisd_fishmonger_taxcollected 1
+  set frisd_cook_taxcollected 1
+  goto fi_taxbag_upgrade
+
+fi_tax_beard_flosi:
+  player "Beard Tax: 1,000 coins please."
+  npc "A tax on beards! Fine, take the 1,000 coins."
+  set frisd_fishmonger_taxcollected 1
+  goto fi_taxbag_upgrade
+
+fi_tax_beard_keepa:
+  player "Beard Tax: 1,000 coins please."
+  npc "Even my moustache?! Fine, here is 1,000 coins."
+  set frisd_cook_taxcollected 1
+  goto fi_taxbag_upgrade
+
+fi_vanligga:
+  if var progress == 150 & var frisd_pub_taxcollected == 0 -> fi_tax_window_pub
+  if var frisd_pub_favours >= 1 -> fi_vanligga_shop
+  npc "Welcome to the hall of Jatizso."
+  end
+
+fi_tax_window_pub:
+  player "It's tax time I'm afraid: 5,000 coins for your five windows."
+  npc "*sigh* It seems a lot of money for some windows."
+  menu "What do you want to say?"
+    "But rules are rules. Pay up!" -> fi_vanligga_force
+    "I suppose I could pay the tax for you." -> fi_vanligga_pay
+    "I'll think about it a bit." -> end
+
+fi_vanligga_force:
+  player "But rules are rules. Pay up!"
+  set frisd_pub_taxcollected 1
+  mes "Vanligga Gastfrihet puts 5,000gp into the tax bag."
+  goto fi_taxbag_upgrade
+
+fi_vanligga_pay:
+  ifnot has coins 5000 -> fi_vanligga_poor
+  take coins 5000
+  set frisd_pub_taxcollected 1
+  set frisd_pub_favours 1
+  player "I suppose I could pay the tax for you."
+  npc "Thank you, thank you! I owe you one. Come back anytime to trade my contraband yak goods!"
+  goto fi_taxbag_upgrade
+
+fi_vanligga_poor:
+  mesbox "You'll have to bring 5,000 coins if you want to pay the tax."
+  end
+
+fi_vanligga_shop:
+  npc "Hello again, friend! Would you like to buy some contraband yak produce?"
+  menu "Contraband yak produce"
+    "Yak-hide (50 gp)" -> fi_buy_yhide
+    "Cured yak-hide (100 gp)" -> fi_buy_ycured
+    "No, thanks." -> end
+
+fi_buy_yhide:
+  ifnot has coins 50 -> fi_vanligga_cant_afford
+  ifnot slots >= 1 -> fi_vanligga_full
+  take coins 50
+  give yak_hide 1
+  npc "Keep it quiet now."
+  end
+
+fi_buy_ycured:
+  ifnot has coins 100 -> fi_vanligga_cant_afford
+  ifnot slots >= 1 -> fi_vanligga_full
+  take coins 100
+  give yak_hide_cured 1
+  npc "Keep it quiet now."
+  end
+
+fi_vanligga_cant_afford:
+  npc "You don't have enough coins for that."
+  end
+
+fi_vanligga_full:
+  npc "Make space in your inventory first."
+  end
+
+fi_eric:
+  if var progress == 170 -> fi_eric_beard
+  npc "Spare a coin for poor Eric?"
+  end
+
+fi_eric_beard:
+  player "I'm taxing beards and I can't help noticing you have a beard."
+  npc "I've got no money! Have a cabbage instead!"
+  if slots >= 1 -> fi_eric_cabbage
+  end
+
+fi_eric_cabbage:
+  give cabbage 1
+  mes "Eric throws a cabbage at you."
+  end
+
+fi_magnus:
+  ifnot near 2 -> fi_magnus_ap
+  if var progress == 150 -> fi_magnus_tax
+  npc "Welcome to the Bank of Jatizso. Speak to me with the Bank option to access your account."
+  end
+
+fi_magnus_ap:
+  aprange 2
+  end
+
+fi_magnus_tax:
+  player "I'm here to collect the Window Tax."
+  npc "If you tax my bank, I will start charging you 10 coins per transaction plus back taxes."
+  player "On second thought, let's forget I mentioned it."
+  end
+
+fi_shop3:
+  openshop 3
+  end
+
+# ---------- Ice Troll Caves, Bork, 10 Trolls, Ice Troll King ----------
+
+fi_cave_blocked:
+  mes "Just inside the cave mouth lays the body of one of Jatizso's guards."
+  mes "Maybe I should enter the caves to the east, so I can find Neitiznot's militia."
+  end
+
+fi_cave_west:
+  if var progress < 340 -> fi_cave_blocked
+  tele 2420 10279 1
+  end
+
+fi_cave_east:
+  if var progress < 260 -> fi_cave_not_ready
+  if var progress == 260 -> fi_cave_first
+  tele 2394 10300 1
+  end
+
+fi_cave_not_ready:
+  mes "It looks far too dangerous to enter the Ice Troll caves without Neitiznot's militia."
+  end
+
+fi_cave_first:
+  tele 2394 10300 1
+  set progress 280
+  npc frisb_n_phy "Sir, Champion Raklak has arrived! Hold your ground men!"
+  npc frisb_n_phy "Once you have helped to slay 10 trolls then you can cross the southern bridge to assault the Ice Troll King. Speak to me if you need food, Strength potions, or Prayer potions!"
+  end
+
+fi_bork:
+  if var progress < 280 -> fi_bork_idle
+  if var progress >= 340 -> fi_bork_idle
+  npc "What do you need, brave Champion Raklak?"
+  menu "Select an Option"
+    "Give me food, Bork!" -> fi_bork_give_food
+    "I need Strength potions!" -> fi_bork_give_str
+    "I need Prayer potions!" -> fi_bork_give_pray
+    "I don't need anything." -> end
+
+fi_bork_idle:
+  npc "For Neitiznot!"
+  end
+
+fi_bork_give_food:
+  if var fi_bork_food >= 1 -> fi_bork_out
+  ifnot slots >= 8 -> fi_bork_space
+  set fi_bork_food 1
+  give tuna 8
+  npc "Here, take this tuna quickly!"
+  mes "Bork Sigmundson hands you some Tuna."
+  end
+
+fi_bork_give_str:
+  if var fi_bork_str >= 1 -> fi_bork_out
+  ifnot slots >= 2 -> fi_bork_space
+  set fi_bork_str 1
+  give strength4 2
+  npc "Strength be with you, Raklak!"
+  mes "Bork Sigmundson hands you some Strength potions."
+  end
+
+fi_bork_give_pray:
+  if var fi_bork_pray >= 1 -> fi_bork_out
+  ifnot slots >= 2 -> fi_bork_space
+  set fi_bork_pray 1
+  give 3doseprayerrestore 2
+  npc "May the gods be with you, Raklak!"
+  mes "Bork Sigmundson hands you some Prayer potions."
+  end
+
+fi_bork_out:
+  npc "I've already given you all of those supplies I had left!"
+  end
+
+fi_bork_space:
+  npc "Make a little more space in your inventory for these supplies."
+  end
+
+fi_troll_kill:
+  if var progress != 280 -> end
+  if var fi_trolls >= 10 -> end
+  add fi_trolls 1
+  if var fi_trolls == 10 -> fi_trolls_done
+  end
+
+fi_trolls_done:
+  set fi_trolls 0
+  set progress 300
+  mes "You have defeated enough trolls to attack the King."
+  end
+
+fi_b6_south:
+  if var progress < 300 -> fi_b6_blocked
+  tele 2385 10260 1
+  if var progress == 300 -> fi_spawn_king
+  if var progress == 320 -> fi_ensure_corpse
+  end
+
+fi_b6_blocked:
+  mes "You need to kill 10 frenzied ice trolls before you can attack the Troll King."
+  end
+
+fi_b6_north:
+  tele 2385 10264 1
+  end
+
+fi_spawn_king:
+  if npc_near fris_troll_king_true 20 -> end
+  spawn fris_troll_king_true 2385 10252 1
+  end
+
+fi_ensure_corpse:
+  if loc_near fris_troll_king_dead_head 20 -> end
+  locadd fris_troll_king_dead_head 2385 10252 1 0
+  end
+
+fi_king_killed:
+  if var progress != 300 -> end
+  set fi_bork_food 0
+  set fi_bork_str 0
+  set fi_bork_pray 0
+  set progress 320
+  locadd fris_troll_king_dead_head 2385 10252 1 0
+  mes "The Ice Troll King collapses! Decapitate his corpse to claim his head."
+  end
+
+fi_decapitate:
+  if var progress != 320 -> end
+  if has frisr_trollkinghead -> fi_decap_has
+  ifnot slots >= 1 -> fi_decap_full
+  give frisr_trollkinghead 1
+  locchange fris_troll_king_dead_head fris_troll_king_dead_nohead 6 100
+  mes "You decapitate the Ice Troll King and take his head."
+  end
+
+fi_decap_has:
+  mes "You already have the Ice Troll King's head."
+  end
+
+fi_decap_full:
+  mes "You need a free inventory space to take the Ice Troll King's head."
+  end

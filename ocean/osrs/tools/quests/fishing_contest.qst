@@ -1,0 +1,401 @@
+# Fishing Contest. Dialogue and flow: lostcity-content quest_fishingcompo (quest_fishingcompo.rs2, hemenster_fishing.rs2) and
+# areas/area_white_wolf_mountain/scripts/mountain_dwarf.rs2, areas/area_seers/scripts/hemenster/{bonzo,sinister_stranger}.rs2,
+# areas/area_seers/scripts/mcgrubors_wood.rs2, checked against wiki Fishing Contest. Stages (lostcity quest_fishingcompo.constant): 1 pass
+# given, 2 fishing by the willow, 3 fishing by the pipes (garlic stashed), 4 won, then the cache endstate when the trophy is handed in.
+# fc_stage is lostcity %hemenster_comp_stage: 1 fee paid, +1 per fish, 4 = three fish (Bonzo takes the catch at once). fc_pipe is
+# %hemenster_pipe_stashed. A cast is one Bait click: 4 ticks, then the fish (lostcity p_delay(4)); red vine worm at the pipes spot gives a
+# giant carp, at the willow a sardine; fishing bait gives a sardine at the pipes and shrimps at the willow. Requirement (cache row):
+# 10 Fishing. Morris checks the pass from the east of the gate.
+# Rewards: wiki Fishing Contest, Rewards: 1 QP, 2,437 Fishing XP (cache row), access to the White Wolf Mountain tunnel.
+# The garlic goes in the wall pipes by approach (wiki Wall Pipe: they sit on a house's south wall and are used from up to three
+# squares away; their tiles are walled in, so the op reach of a straight wall decoration, standing on it, is never met). The world's
+# default approach range (10, line of sight) stands in for the wiki's three squares.
+quest quest_fishingcontest
+var fc_stage 3
+var fc_pipe 1
+var fc_handed 2
+world coins fishing_rod garlic spade fishing_bait
+objset fc_bait red_vine_worm fishing_bait
+
+on talk tunnel_dwarf -> fc_dwarf
+on talk tunnel_dwarf1 -> fc_dwarf
+on talk bonzo -> fc_bonzo
+on oploc fishinggateclosedl "Open" -> fc_gate
+on oploc fishinggateclosedr "Open" -> fc_gate
+on useloc garlic garlicpipe ap -> fc_garlic
+on opnpc 0_41_53_compofishspot "Bait" -> fc_willow
+on opnpc 0_41_53_sinisterfishspot "Bait" -> fc_pipes
+on oploc red_worm_corner "Check" -> fc_vine
+on useloc spade red_worm_corner -> fc_vine
+
+fc_dwarf:
+  if status quest_fishingcontest done -> fc_dwarf_done
+  if status quest_fishingcontest started -> fc_dwarf_won
+  npc "Hmmph. What do you want?"
+  menu
+    "I was just wondering what was down those stairs?" -> fc_dwarf_stairs
+    "I was just stopping to say hello!" -> fc_dwarf_hello
+
+fc_dwarf_done:
+  npc "Welcome, oh great Fishing Champion! Feel free to pop by any time."
+  end
+
+fc_dwarf_hello:
+  player "I was just stopping to say hello!"
+  npc "Hello then."
+  end
+
+fc_dwarf_stairs:
+  player "I was just wondering what was down those stairs?"
+  npc "You can't go down there!"
+  menu
+    "I didn't want to anyway." -> fc_dwarf_didnt
+    "Why not?" -> fc_dwarf_why
+    "I'm bigger than you. Let me by." -> fc_dwarf_bigger
+
+fc_dwarf_didnt:
+  player "I didn't want to anyway."
+  npc "Good."
+  end
+
+fc_dwarf_bigger:
+  player "I'm bigger than you. Let me by!"
+  npc "Go away! You're not going to bully your way in here!"
+  end
+
+fc_dwarf_why:
+  player "Why not?"
+  npc "This is the home of the Mountain Dwarves. How would you like it if I wanted to take a shortcut through your home?"
+  menu
+    "Ooh... is this a shortcut to somewhere?" -> fc_dwarf_shortcut
+    "Oh, sorry, I hadn't realised it was private." -> fc_dwarf_private
+    "If you were my friend I wouldn't mind." -> fc_dwarf_friend
+
+fc_dwarf_shortcut:
+  player "Ooh... is this a shortcut to somewhere?"
+  npc "Well, it is a lot easier to go this way to get past White Wolf Mountain than through those wolf filled passes."
+  end
+
+fc_dwarf_private:
+  player "Oh, sorry, I hadn't realised it was private."
+  end
+
+fc_dwarf_friend:
+  player "If you were my friend I wouldn't mind."
+  npc "Yes, but I don't even know you."
+  menu
+    "Well, let's be friends!" -> fc_dwarf_friends
+    "You're a grumpy little man aren't you?" -> fc_dwarf_grumpy
+
+fc_dwarf_grumpy:
+  player "You're a grumpy little man aren't you?"
+  npc "Don't you know it."
+  end
+
+fc_dwarf_friends:
+  player "Well, let's be friends!"
+  npc "I don't make friends easily. People need to earn my trust first."
+  menu
+    "And how am I meant to do that?" -> fc_dwarf_how
+    "You're a grumpy little man aren't you?" -> fc_dwarf_grumpy
+
+fc_dwarf_how:
+  player "And how am I meant to do that?"
+  npc "My, we are the persistent one aren't we?"
+  npc "Well, there's a certain gold artefact we're after. We dwarves are big fans of gold! This artefact is the first prize at the Hemenster fishing competition."
+  npc "Fortunately we have acquired a pass to enter that competition..."
+  npc "Unfortunately Dwarves don't make good fishermen."
+  menu
+    "Fortunately I'm alright at fishing!" -> fc_dwarf_start
+    "I'm not much of a fisherman either." -> fc_dwarf_either
+
+fc_dwarf_either:
+  player "I'm not much of a fisherman either."
+  npc "What good are you?"
+  end
+
+fc_dwarf_start:
+  player "Fortunately I'm alright at fishing!"
+  npc "Okay, I entrust you with our competition pass. Go to Hemenster and do us proud!"
+  set progress 1
+  give fishing_competition_pass 1
+  end
+
+fc_dwarf_won:
+  npc "Have you won yet?"
+  if var progress == 4 -> fc_dwarf_yes
+  ifnot has fishing_competition_pass -> fc_dwarf_spare
+  player "No, not yet."
+  end
+
+fc_dwarf_spare:
+  menu
+    "I need another competition pass." -> fc_dwarf_pass
+    "No, it takes preparation to win fishing competitions." -> fc_dwarf_prep
+
+fc_dwarf_pass:
+  player "I need another competition pass."
+  npc "Hmmm. It's a good job they sent us spares."
+  give fishing_competition_pass 1
+  npc "There you go."
+  end
+
+fc_dwarf_prep:
+  player "No, it takes preparation to win fishing competitions."
+  npc "Maybe that's where we are going wrong when we try fishing?"
+  player "No, not yet."
+  end
+
+fc_dwarf_yes:
+  player "Yes I have!"
+  npc "Well done! So where is the trophy?"
+  ifnot has hemenster_fishing_trophy -> fc_dwarf_notrophy
+  player "I have it right here!"
+  mesbox "You give the trophy to the dwarf."
+  take hemenster_fishing_trophy 1
+  complete
+  npc "Okay, we will let you in now."
+  end
+
+fc_dwarf_notrophy:
+  player "I don't have it with me."
+  npc "You'd better go get it then hadn't you?"
+  end
+
+fc_bonzo:
+  if var progress == 1 -> fc_bonzo_entry
+  if var progress == 2 -> fc_bonzo_how
+  if var progress == 3 -> fc_bonzo_how
+  npc "Hello champ!"
+  npc "So any hints on how to fish?"
+  player "I think I'll keep them to myself."
+  end
+
+fc_bonzo_entry:
+  if var fc_stage == 1 -> fc_bonzo_paid
+  npc "Roll up, roll up!"
+  npc "Enter the great Hemenster fishing competition!"
+  npc "Only 5gp entrance fee!"
+  menu
+    "I'll enter the competition please." -> fc_bonzo_enter
+    "No thanks, I'll just watch the fun." -> fc_bonzo_watch
+
+fc_bonzo_watch:
+  player "No thanks, I'll just watch the fun."
+  end
+
+fc_bonzo_paid:
+  player "I'll enter the competition please."
+  goto fc_places
+
+fc_bonzo_enter:
+  player "I'll enter the competition please."
+  npc "Marvelous!"
+  ifnot has coins 5 -> fc_bonzo_broke
+  take coins 5
+  set fc_stage 1
+  objbox coins "You pay Bonzo 5 coins."
+  npc "Ok, we've got all the fishermen! It's time to roll!"
+  goto fc_places
+
+fc_bonzo_broke:
+  player "I don't have the 5gp though..."
+  npc "No pay, no play."
+  end
+
+fc_places:
+  npc bonzo "Ok, nearly everyone is in their place already. You fish in the spot by the willow tree, and the Sinister Stranger, you fish by the pipes."
+  if var fc_pipe == 1 -> fc_stranger_moves
+  set progress 2
+  mesbox "Your fishing competition spot is beside the willow tree."
+  end
+
+fc_stranger_moves:
+  npc sinister_stranger "Arrgh! WHAT is that GHASTLY smell??? I think I will move over here instead..."
+  set progress 3
+  npc bonzo "Hmm. You'd better go and take the area by the pipes then."
+  mesbox "Your fishing competition spot is now beside the pipes."
+  end
+
+fc_bonzo_how:
+  npc "So how are you doing so far?"
+  if var fc_stage == 1 -> fc_bonzo_bigger
+  player "I caught some fish! Here..."
+  goto fc_handover
+
+fc_bonzo_bigger:
+  player "I think I might still be able to find a bigger fish."
+  end
+
+fc_handover:
+  mesbox "You hand over your catch."
+  ifnot has raw_giant_carp -> fc_lost
+  deliver raw_sardine fc_handed 3
+  set fc_handed 0
+  deliver raw_giant_carp fc_handed 3
+  set fc_handed 0
+  goto fc_won
+
+fc_won:
+  set fc_stage 0
+  set progress 4
+  give hemenster_fishing_trophy 1
+  npc bonzo "We have a new winner! The heroic-looking person who was fishing by the pipes has caught the biggest carp I've seen since Grandpa Jack used to compete!"
+  objbox hemenster_fishing_trophy "You are given the Hemenster fishing trophy!"
+  end
+
+fc_lost:
+  deliver raw_sardine fc_handed 3
+  set fc_handed 0
+  set fc_stage 0
+  set progress 1
+  npc bonzo "And the winner is... The stranger in black!"
+  end
+
+fc_gate:
+  ifnot side east -> fc_gate_pass
+  npc morris "Competition pass please."
+  ifnot has fishing_competition_pass -> fc_gate_nopass
+  objbox fishing_competition_pass "You show Morris your pass."
+  npc morris "Move on through."
+  goto fc_gate_pass
+
+fc_gate_pass:
+  pass
+  end
+
+fc_gate_nopass:
+  menu
+    "I don't have one of them." -> fc_gate_none
+    "What do I need that for?" -> fc_gate_what
+
+fc_gate_none:
+  player "I don't have one of them."
+  end
+
+fc_gate_what:
+  player "What do I need that for?"
+  npc morris "This is the entrance to the Hemenster fishing competition. It's a high class competition. Invitation only."
+  end
+
+fc_garlic:
+  mes "You stash the garlic in the pipe."
+  delay 2
+  take garlic 1
+  set fc_pipe 1
+  ifnot var fc_stage == 1 -> end
+  goto fc_stranger_moves
+
+fc_willow:
+  if var progress >= 4 -> fc_already
+  if var fc_stage == 0 -> fc_unpaid
+  if var fc_stage == 4 -> fc_time_up
+  if var progress == 1 -> fc_places
+  if var progress == 3 -> fc_stranger_spot
+  goto fc_cast_willow
+
+fc_pipes:
+  if var progress >= 4 -> fc_already
+  if var fc_stage == 0 -> fc_unpaid
+  if var fc_stage == 4 -> fc_time_up
+  if var progress == 1 -> fc_places
+  if var progress == 2 -> fc_stranger_spot
+  goto fc_cast_pipes
+
+fc_already:
+  mesbox "You have already won the fishing competition! You don't need to catch any more fish here."
+  end
+
+fc_unpaid:
+  npc bonzo "Hey, you need to pay to enter the competition first! Only 5 gp entrance fee!"
+  mes "Talk to Bonzo to pay the entrance fee."
+  end
+
+fc_stranger_spot:
+  npc sinister_stranger "I think you will find that is my spot."
+  ifnot var progress == 2 -> end
+  player "Can't you go to another spot?"
+  npc sinister_stranger "I like this place. I like to savour the aroma coming from these pipes."
+  end
+
+fc_level:
+  mesbox "You need at least 10 Fishing to lure these fish."
+  end
+
+fc_norod:
+  mes "You need a fishing rod to catch these fish."
+  end
+
+fc_nobait:
+  mes "You need some bait to catch these fish."
+  end
+
+fc_full:
+  mesbox "You can't carry any more fish."
+  end
+
+fc_cast_willow:
+  ifnot stat fishing >= 10 -> fc_level
+  ifnot has fishing_rod -> fc_norod
+  ifnot carries fc_bait -> fc_nobait
+  ifnot slots >= 1 -> fc_full
+  delay 4
+  if has red_vine_worm -> fc_willow_worm
+  take fishing_bait 1
+  give raw_shrimp 1
+  mes "You catch some shrimps."
+  goto fc_caught
+
+fc_willow_worm:
+  take red_vine_worm 1
+  give raw_sardine 1
+  mes "You catch a sardine."
+  goto fc_caught
+
+fc_cast_pipes:
+  ifnot stat fishing >= 10 -> fc_level
+  ifnot has fishing_rod -> fc_norod
+  ifnot carries fc_bait -> fc_nobait
+  ifnot slots >= 1 -> fc_full
+  delay 4
+  if has red_vine_worm -> fc_pipes_worm
+  take fishing_bait 1
+  give raw_sardine 1
+  mes "You catch a sardine."
+  goto fc_caught
+
+fc_pipes_worm:
+  take red_vine_worm 1
+  give raw_giant_carp 1
+  mes "You catch a giant carp."
+  goto fc_caught
+
+fc_caught:
+  if var fc_stage == 3 -> fc_last
+  add fc_stage 1
+  end
+
+fc_last:
+  set fc_stage 4
+  goto fc_time_up
+
+fc_time_up:
+  npc bonzo "Okay folks, time's up! Let's see who caught the biggest fish!"
+  goto fc_handover
+
+fc_vine:
+  ifnot has spade -> fc_vine_spade
+  mes "You use your spade with the vine."
+  mes "You dig in amoungst the vines."
+  mes "You find a red vine worm."
+  ifnot slots >= 1 -> fc_vine_full
+  give red_vine_worm 1
+  end
+
+fc_vine_spade:
+  mes "You need a spade to dig up this vine."
+  end
+
+fc_vine_full:
+  mes "You do not have enough space to carry this."
+  end

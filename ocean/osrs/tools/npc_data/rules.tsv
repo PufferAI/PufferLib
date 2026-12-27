@@ -1,0 +1,25 @@
+# Wilderness, PvP and NPC behaviour constants. key	value	page	quote. gen_world_npcs.py asserts every quote is in the pinned page text (wiki_sources.jsonl). Times are game ticks of 0.6 s.
+key	value	page	quote
+WILDY_SKULL_TICKS	3000	Skull (status)	30 minutes after attacking a player
+WILDY_PJ_TICKS_PVP	20	PJ timer	start a longer PJ timer of 20 [[tick]]s, or 12 seconds
+PJ_TICKS_NPC	8	PJ timer	the player starts a PJ timer of 8 game [[tick]]s (4.8 seconds)
+WILDY_SINGLES_PLUS_NPC_LOCK_TICKS	20	PJ timer	The monster will immediately stop attacking and cannot be attacked by any players for 12 seconds.
+LOGOUT_AFTER_ATTACK_TICKS	16	PJ timer	players cannot [[log out]] for 16 [[Tick|ticks]] after being attacked
+WILDY_COMBAT_RANGE_PER_LEVEL	1	Wilderness	This range is calculated by taking the [[combat]] level and adding or subtracting the current Wilderness level.
+WILDY_DITCH_SAFE_TILES	2	Wilderness	The first two steps (squares/tiles) of the Wilderness are "safe" zones
+WILDY_KEPT_ITEMS	3	Wilderness	keep up to three (3) items]]
+WILDY_KEPT_ITEMS_SKULLED	0	Wilderness	they will '''lose all items''' on death
+WILDY_PROTECT_ITEM_EXTRA	1	Wilderness	meaning up to four (4) items are kept normally, but only one (1) is kept if skulled
+WILDY_PVP_LOOT_PRIVATE_TICKS	100	Wilderness	lasting for one minute before becoming visible to other players
+WILDY_PVP_LOOT_PUBLIC_TICKS	5900	Wilderness	all other players can see the dropped items for 59 minutes
+WILDY_TELEPORT_MAX_LEVEL	20	Wilderness	[[Teleportation|Teleports]] will not work above level 20 Wilderness
+WILDY_JEWELLERY_TELEPORT_MAX_LEVEL	30	Wilderness	may be used by [[members]] up to level 30 Wilderness
+WILDY_FOOD_PICKUP_COMBAT_TICKS	15	Wilderness	Players cannot pick up food or potions within 15 [[Game tick|ticks]] of combat
+WILDY_DROPPED_FOOD_DESPAWN_TICKS	25	Wilderness	manually dropped food and potions despawn in 15 seconds
+WILDY_PVP_GRAVE_MAX_LEVEL	20	Items Kept on Death	In [[PvP]] above 20 [[Wilderness]]
+NPC_TOLERANCE_TICKS	1000	Tolerance	After a player remains within a standard monster's tolerance region for 10 minutes
+NPC_TOLERANCE_REGION_RADIUS	10	Tolerance	a tolerance region extends 10 tiles in each direction from the player's tile
+NPC_MAX_RANGE_DEFAULT	7	Retreat	The max range is almost always seven tiles.
+NPC_RETREAT_INTERACTION_EXTRA	11	Retreat	which is the max range plus eleven additional [[Game square|game tiles]]
+NPC_AGGRESSION_LEVEL_MULTIPLIER	2	Aggressiveness	an aggressive monster will attack a player whose combat level is less than or equal to twice the monster's level
+NPC_AGGRESSION_ALWAYS_COMBAT	63	Aggressiveness	aggressive monsters level 63 or greater will always attack players

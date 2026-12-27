@@ -1,0 +1,653 @@
+# Mourning's End Part I. Cache dbrow quest_mourningsendpart1 (varp mourning_quest 0..9, endstate 9, 2 QP,
+# 40,000 Thieving XP, 25,000 Hitpoints XP, Teleport crystal (4), Lletya access).
+# Prereqs: Roving Elves, Big Chompy Bird Hunting, Sheep Herder; 60 Ranged, 50 Thieving.
+# Cache varbits (basevar mourning_quest_bits): mourning_sheep_red/green/blue/yellow, mourning_gun_ammo,
+# mourning_food_poison1..3, mourning_gnome, mourning_mourner_disguise.
+# Sources: OSRS Wiki Mourning's End Part I / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_mourningsendpart1
+reward mourning_teleport_crystal_4 1
+unlock lletya_access quest_mourningsendpart1
+
+world gasmask bucket_water fur silk reddye yellowdye bluedye greendye
+world empty_ogre_bellows swamp_toad regicide_barrel_empty regicide_barrel_naphtha
+
+objset mep1_outfit gasmask mourning_mourner_top mourning_mourner_legs mourning_mourner_boots mourning_mourner_gloves mourning_mourner_cloak
+
+area mep1_hq_basement 2015 4605 2060 4660 0
+
+# ---------- Triggers ----------
+
+on oploc elf_village_treegate "Pass" -> mep1_lletya_tree
+on talk mourning_arianwyn_vis -> mep1_arianwyn
+on kill mourning_overpass_mourner_vis -> mep1_mourner_killed
+on opheld mourning_mourner_message "Read" -> mep1_read_letter
+on useheld mourning_soap mourning_bloody_mourner_top -> mep1_wash_top
+on useheld bucket_water mourning_bloody_mourner_top -> mep1_wash_top
+on talk mourning_seamstress -> mep1_oronwen
+on oploc mourning_hideout_trap_door "Open" -> mep1_trapdoor_down
+on oploc mourner_hideout_ladder1 "Climb-up" -> mep1_ladder_up
+on oploc mourner_hideout_door2 "Open" -> mep1_hq_inner_door
+on oploc mourner_hideout_door3 "Open" -> mep1_hq_inner_door
+on talk mourner_hideout_head_mourner_vis -> mep1_essyllt
+on oploc mourning_gnome_rack_occupied "Talk-to" -> mep1_gnome
+on oploc mourning_gnome_rack_occupied "Release" -> mep1_gnome
+on talk mourner_hideout_gnome_head -> mep1_gnome
+
+on useheld reddye empty_ogre_bellows -> mep1_dye_bellows_red
+on useheld greendye empty_ogre_bellows -> mep1_dye_bellows_green
+on useheld bluedye empty_ogre_bellows -> mep1_dye_bellows_blue
+on useheld yellowdye empty_ogre_bellows -> mep1_dye_bellows_yellow
+on usenpc mourning_ogre_bellows_red toad -> mep1_toad_red
+on usenpc mourning_ogre_bellows_green toad -> mep1_toad_green
+on usenpc mourning_ogre_bellows_blue toad -> mep1_toad_blue
+on usenpc mourning_ogre_bellows_yellow toad -> mep1_toad_yellow
+on useheld mourning_ogre_bellows_red swamp_toad -> mep1_toad_red
+on useheld mourning_ogre_bellows_green swamp_toad -> mep1_toad_green
+on useheld mourning_ogre_bellows_blue swamp_toad -> mep1_toad_blue
+on useheld mourning_ogre_bellows_yellow swamp_toad -> mep1_toad_yellow
+
+on useheld mourning_bloated_toad_red mourning_paint_gun -> mep1_load_red
+on useheld mourning_bloated_toad_green mourning_paint_gun -> mep1_load_green
+on useheld mourning_bloated_toad_blue mourning_paint_gun -> mep1_load_blue
+on useheld mourning_bloated_toad_yellow mourning_paint_gun -> mep1_load_yellow
+
+on usenpc mourning_paint_gun herder_plaguesheep_1 -> mep1_shoot_red
+on usenpc mourning_paint_gun herder_plaguesheep_2 -> mep1_shoot_green
+on usenpc mourning_paint_gun herder_plaguesheep_3 -> mep1_shoot_blue
+on usenpc mourning_paint_gun herder_plaguesheep_4 -> mep1_shoot_yellow
+
+on oploc mourning_orchard_applepile "Take-from" -> mep1_take_apple
+on useheld rottenapples regicide_barrel_empty -> mep1_mash_apples
+on useheld regicide_barrel_naphtha mourning_applebarrel_mush -> mep1_mix_naphtha
+on useheld mourning_sieve mourning_applebarrel_naphtha_mush -> mep1_sieve_toxin
+on useloc mourning_apple_toxin mourning_sack_full -> mep1_poison_sacks
+
+on opheld mourning_teleport_crystal_4 "Lletya" -> mep1_tele_lletya_4
+on opheld mourning_teleport_crystal_3 "Lletya" -> mep1_tele_lletya_3
+on opheld mourning_teleport_crystal_2 "Lletya" -> mep1_tele_lletya_2
+on opheld mourning_teleport_crystal_1 "Lletya" -> mep1_tele_lletya_1
+on opheld mourning_teleport_crystal_4 "Prifddinas" -> mep1_tele_prif_4
+on opheld mourning_teleport_crystal_3 "Prifddinas" -> mep1_tele_prif_3
+on opheld mourning_teleport_crystal_2 "Prifddinas" -> mep1_tele_prif_2
+on opheld mourning_teleport_crystal_1 "Prifddinas" -> mep1_tele_prif_1
+
+# ---------- Start via Islwyn / Eluned (hooked from roving_elves.qst) ----------
+
+mep1_islwyn_offer:
+  player "Hello again."
+  npc "Hello there. Now that you've earned our trust, Arianwyn is waiting for you in our hidden village of Lletya."
+  menu "Select an Option"
+    "Take me to Arianwyn in Lletya." -> mep1_start_check
+    "I'd like to buy crystal equipment." -> re_islwyn_buy
+    "Not right now." -> end
+
+mep1_eluned_offer:
+  player "Hi there."
+  npc "Hello adventurer. Arianwyn has asked to speak with you in Lletya whenever you are ready."
+  menu "Select an Option"
+    "Take me to Arianwyn in Lletya." -> mep1_start_check
+    "Not right now." -> end
+
+mep1_start_check:
+  player "Take me to Arianwyn in Lletya."
+  ifnot status quest_rovingelves done -> mep1_noreq
+  ifnot status quest_bigchompybirdhunting done -> mep1_noreq
+  ifnot status quest_sheepherder done -> mep1_noreq
+  ifnot stat ranged >= 60 -> mep1_noreq
+  ifnot stat thieving >= 50 -> mep1_noreq
+  npc "Arianwyn leads the resistance against Lord Iorwerth and King Lathas from Lletya, hidden behind the thick trees east of Isafdar. Will you aid our cause?"
+  menu "Start Mourning's End Part I?"
+    "Yes." -> mep1_start_yes
+    "No." -> end
+
+mep1_noreq:
+  npc "You are not yet prepared for Arianwyn's mission. You need Roving Elves, Big Chompy Bird Hunting, Sheep Herder, 60 Ranged, and 50 Thieving."
+  end
+
+mep1_start_yes:
+  player "Yes, I will help Arianwyn."
+  set progress 2
+  npc "Look for the passable tree east of Isafdar to enter Lletya, then speak with Arianwyn in the town centre."
+  end
+
+mep1_lletya_tree:
+  ifnot var progress >= 2 -> mep1_tree_locked
+  if side west -> mep1_tree_east
+  tele 2304 3194 0
+  mes "You squeeze through the trees back into Isafdar."
+  end
+
+mep1_tree_east:
+  tele 2306 3194 0
+  mes "You pass through the disguised trees into Lletya."
+  end
+
+mep1_tree_locked:
+  mes "The trees are too dense to pass through."
+  end
+
+# ---------- Arianwyn in Lletya ----------
+
+mep1_arianwyn:
+  if var sote == 56 -> sote_arianwyn_lletya
+  if var sote == 66 -> sote_arianwyn_waterfall_talk
+  if status quest_mourningsendpart1 done -> mep2_arianwyn
+  if var progress == 2 -> mep1_arianwyn_2
+  if var progress == 3 -> mep1_arianwyn_3
+  if var progress == 4 -> mep1_arianwyn_4
+  if var progress == 5 -> mep1_arianwyn_5
+  if var progress == 6 -> mep1_arianwyn_6
+  if var progress == 7 -> mep1_arianwyn_finish
+  npc "Welcome to Lletya, traveller. Speak to Islwyn or Eluned in Isafdar before seeking me out."
+  end
+
+mep1_arianwyn_2:
+  player "Islwyn sent me. What is King Lathas really planning?"
+  npc "King Lathas and Lord Iorwerth are working together to summon the Dark Lord! The fake plague in West Ardougne is merely a cover for their operations beneath the Mourner Headquarters."
+  npc "We need a spy inside their ranks. Ambush a lone Mourner on the Arandar mountain pass, take their uniform and orders, repair the outfit, and infiltrate the Mourner HQ in West Ardougne!"
+  set progress 3
+  player "I'll get a Mourner outfit and report to their Head Mourner."
+  end
+
+mep1_arianwyn_3:
+  npc "Defeat a Mourner in Arandar for their outfit, wash the bloody top with Tegid's soap, have Oronwen here in Lletya sew the ripped trousers, then infiltrate Mourner HQ in West Ardougne wearing the full disguise and gas mask."
+  end
+
+mep1_arianwyn_4:
+  npc "Keep playing along with Head Mourner Essyllt until you learn what the Mourners are doing in West Ardougne."
+  end
+
+mep1_arianwyn_5:
+  player "Essyllt had me re-dye the Ardougne sheep to keep the plague hoax alive! Now they're stockpiling food inside the Mourner HQ."
+  npc "If we poison their food supply, we can force their hand and uncover what they hide beneath the HQ! Speak to Elena in East Ardougne — she knows alchemy and can help you synthesize a non-lethal apple toxin."
+  set progress 6
+  player "I'll speak to Elena right away."
+  end
+
+mep1_arianwyn_6:
+  npc "Speak to Elena in East Ardougne for a sieve, brew toxic powder from rotten apples and naphtha, and poison the Mourners' food sacks in West Ardougne."
+  end
+
+mep1_arianwyn_finish:
+  ifnot slots >= 1 -> mep1_inv_full
+  player "I poisoned the Mourners' food supply in West Ardougne! Their operation is thrown into chaos."
+  npc "Superb work, adventurer! You've struck a heavy blow against Iorwerth and Lathas's conspiracy. Take this teleport crystal as a token of Lletya's gratitude."
+  complete
+  end
+
+# ---------- Arandar Mourner, Tegid's Soap, Oronwen Repair ----------
+
+mep1_mourner_killed:
+  ifnot var progress == 3 -> end
+  if has mourning_bloody_mourner_top -> mep1_drop_legs_chk
+  if has mourning_mourner_top -> mep1_drop_legs_chk
+  if worn mourning_mourner_top -> mep1_drop_legs_chk
+  if slots >= 1 -> mep1_give_top
+  drop mourning_bloody_mourner_top 1
+  goto mep1_drop_legs_chk
+
+mep1_give_top:
+  give mourning_bloody_mourner_top 1
+  goto mep1_drop_legs_chk
+
+mep1_drop_legs_chk:
+  if has mourning_ripped_mourner_legs -> mep1_drop_rest
+  if has mourning_mourner_legs -> mep1_drop_rest
+  if worn mourning_mourner_legs -> mep1_drop_rest
+  if slots >= 1 -> mep1_give_legs
+  drop mourning_ripped_mourner_legs 1
+  goto mep1_drop_rest
+
+mep1_give_legs:
+  give mourning_ripped_mourner_legs 1
+  goto mep1_drop_rest
+
+mep1_drop_rest:
+  ifnot has mourning_mourner_boots -> mep1_give_boots
+  goto mep1_drop_gloves_chk
+
+mep1_give_boots:
+  give mourning_mourner_boots 1
+  goto mep1_drop_gloves_chk
+
+mep1_drop_gloves_chk:
+  ifnot has mourning_mourner_gloves -> mep1_give_gloves
+  goto mep1_drop_cloak_chk
+
+mep1_give_gloves:
+  give mourning_mourner_gloves 1
+  goto mep1_drop_cloak_chk
+
+mep1_drop_cloak_chk:
+  ifnot has mourning_mourner_cloak -> mep1_give_cloak
+  goto mep1_drop_msg_chk
+
+mep1_give_cloak:
+  give mourning_mourner_cloak 1
+  goto mep1_drop_msg_chk
+
+mep1_drop_msg_chk:
+  ifnot has mourning_mourner_message -> mep1_give_msg
+  mes "You recover the Mourner's uniform pieces."
+  end
+
+mep1_give_msg:
+  give mourning_mourner_message 1
+  mes "You recover the Mourner's bloody uniform and sealed letter."
+  end
+
+mep1_read_letter:
+  mesbox "Mourner Orders: Report to Head Mourner Essyllt in the West Ardougne Mourner HQ basement wearing full Mourner regalia."
+  end
+
+mep1_tegid:
+  player "Could I borrow some of your soap? I have a stubborn bloodstain to wash out."
+  if owns mourning_soap -> mep1_tegid_has
+  ifnot slots >= 1 -> mep1_inv_full
+  npc "Oh, very well! Take this bar of soap and leave me to my laundry."
+  give mourning_soap 1
+  objbox mourning_soap "Tegid hands you a bar of soap."
+  end
+
+mep1_tegid_has:
+  npc "I already gave you a bar of soap! Use it with a bucket of water on your dirty top."
+  end
+
+mep1_wash_top:
+  ifnot has mourning_bloody_mourner_top -> end
+  ifnot has mourning_soap & has bucket_water -> mep1_wash_need
+  take mourning_soap 1
+  take bucket_water 1
+  swap mourning_bloody_mourner_top mourning_mourner_top
+  mes "You scrub the bloodstains out of the Mourner top until it looks spotless."
+  end
+
+mep1_wash_need:
+  mes "You need both Tegid's soap and a bucket of water to wash the bloody mourner top."
+  end
+
+mep1_oronwen:
+  if has mourning_ripped_mourner_legs -> mep1_oronwen_fix
+  npc "Welcome to Lletya's seamstress! I can mend torn elven or mourner garments if you bring bear fur and silk."
+  end
+
+mep1_oronwen_fix:
+  player "Oronwen, could you repair these ripped mourner trousers?"
+  ifnot has fur 1 & has silk 2 -> mep1_oronwen_mats
+  take fur 1
+  take silk 2
+  swap mourning_ripped_mourner_legs mourning_mourner_legs
+  npc "There you go — good as new! Good luck infiltrating the Mourners."
+  objbox mourning_mourner_legs "Oronwen repairs your Mourner trousers."
+  end
+
+mep1_oronwen_mats:
+  npc "I can patch those trousers, but I need 1 bear fur and 2 pieces of silk."
+  end
+
+# ---------- Mourner HQ Infiltration & Essyllt ----------
+
+mep1_hq_door:
+  if worn_count mep1_outfit >= 6 -> bio_pass
+  if var progress >= 3 -> mep1_hq_need_outfit
+  goto bio_hq_stew
+
+mep1_hq_need_outfit:
+  npc mourner_armed_vis "Only Mourners in full uniform and gas mask may enter Headquarters!"
+  end
+
+mep1_trapdoor_down:
+  if status quest_songoftheelves done -> mep1_trap_go
+  ifnot worn_count mep1_outfit >= 6 -> mep1_hq_need_outfit
+  goto mep1_trap_go
+
+mep1_trap_go:
+  tele 2034 4636 0
+  mes "You climb down the trapdoor into the Mourner HQ basement."
+  end
+
+mep1_ladder_up:
+  tele 2542 3327 0
+  mes "You climb back up to the Mourner HQ."
+  end
+
+mep1_hq_inner_door:
+  pass
+  end
+
+mep1_essyllt:
+  if var mourning_quest_main == 10 -> mep2_essyllt
+  if status quest_mourningsendpart1 done -> mep1_essyllt_post
+  ifnot worn_count mep1_outfit >= 6 -> mep1_hq_need_outfit
+  if var progress == 3 -> mep1_essyllt_3
+  if var progress == 4 -> mep1_essyllt_4
+  npc "Get back to your post, recruit!"
+  end
+
+mep1_essyllt_3:
+  player "I'm the new Mourner recruit reporting for duty."
+  npc "About time! Some fool ruined our plague sheep outside East Ardougne, so we must re-dye all four herds — Red, Green, Blue, and Yellow — to maintain the quarantine."
+  ifnot slots >= 2 -> mep1_inv_full
+  give mourning_paint_gun_broken 1
+  give mourning_gnome_key 1
+  set progress 4
+  set mourning_mourner_disguise 1
+  objbox mourning_paint_gun_broken "Essyllt hands you a broken toad-launching device and a tarnished key."
+  npc "Our captive gnome down the hall knows how to fix this launcher. Get it repaired, load it with dyed bloated toads, and re-dye all four sheep herds around East Ardougne!"
+  end
+
+mep1_essyllt_4:
+  if var mourning_sheep_red == 1 & var mourning_sheep_green == 1 & var mourning_sheep_blue == 1 & var mourning_sheep_yellow == 1 -> mep1_essyllt_sheep_done
+  if owns mourning_paint_gun_broken -> mep1_essyllt_4_remind
+  if owns mourning_paint_gun -> mep1_essyllt_4_remind
+  goto mep1_essyllt_reissue
+
+mep1_essyllt_4_remind:
+  npc "Have you fixed the device with the gnome and re-dyed all four sheep herds (Red, Green, Blue, and Yellow) around East Ardougne yet?"
+  end
+
+mep1_essyllt_reissue:
+  ifnot slots >= 2 -> mep1_inv_full
+  give mourning_paint_gun_broken 1
+  give mourning_gnome_key 1
+  npc "Careless recruit! Take another broken device and key."
+  end
+
+mep1_essyllt_sheep_done:
+  player "All four sheep herds around East Ardougne have been re-dyed, sir!"
+  npc "Splendid work! Our cover holds, and our fresh food rations have just arrived upstairs in the HQ sacks. Keep quiet about what we're excavating behind the sealed door."
+  set progress 5
+  mes "You should report this to Arianwyn in Lletya!"
+  end
+
+mep1_essyllt_post:
+  npc "Someone poisoned our food rations! Watch yourself, recruit."
+  end
+
+# ---------- Captive Gnome & Toad Launcher ----------
+
+mep1_gnome:
+  ifnot var progress == 4 -> mep1_gnome_idle
+  if has mourning_paint_gun -> mep1_gnome_fixed
+  ifnot has mourning_paint_gun_broken -> mep1_gnome_need_gun
+  ifnot has mourning_gnome_key -> mep1_gnome_need_key
+  player "I'll ease your restraints if you repair this toad-launching device."
+  npc "Ugh... deal! There, I've fixed the firing valve. Mix Red, Green, Blue, or Yellow dye into empty ogre bellows, inflate swamp toads with the dyed bellows, load a toad into the fixed device, and shoot each matching sheep herd around East Ardougne!"
+  take mourning_gnome_key 1
+  swap mourning_paint_gun_broken mourning_paint_gun
+  set mourning_gnome 7
+  objbox mourning_paint_gun "The gnome repairs your broken device into a fixed toad-launcher."
+  end
+
+mep1_gnome_need_gun:
+  npc "Bring me the broken device from Head Mourner Essyllt if you want me to repair it."
+  end
+
+mep1_gnome_need_key:
+  npc "You need Essyllt's tarnished key to unlock my restraints first."
+  end
+
+mep1_gnome_fixed:
+  npc "Dye empty ogre bellows, inflate swamp toads, load the fixed device, and fire each colour at the four sheep herds around East Ardougne!"
+  end
+
+mep1_gnome_idle:
+  npc "Leave me alone, Mourner..."
+  end
+
+mep1_dye_bellows_red:
+  take reddye 1
+  swap empty_ogre_bellows mourning_ogre_bellows_red
+  mes "You fill the ogre bellows with red dye."
+  end
+
+mep1_dye_bellows_green:
+  take greendye 1
+  swap empty_ogre_bellows mourning_ogre_bellows_green
+  mes "You fill the ogre bellows with green dye."
+  end
+
+mep1_dye_bellows_blue:
+  take bluedye 1
+  swap empty_ogre_bellows mourning_ogre_bellows_blue
+  mes "You fill the ogre bellows with blue dye."
+  end
+
+mep1_dye_bellows_yellow:
+  take yellowdye 1
+  swap empty_ogre_bellows mourning_ogre_bellows_yellow
+  mes "You fill the ogre bellows with yellow dye."
+  end
+
+mep1_toad_red:
+  if has swamp_toad -> mep1_toad_red_inv
+  ifnot slots >= 1 -> mep1_inv_full
+  swap mourning_ogre_bellows_red empty_ogre_bellows
+  give mourning_bloated_toad_red 1
+  mes "You inflate the swamp toad with red dye."
+  end
+
+mep1_toad_red_inv:
+  take swamp_toad 1
+  swap mourning_ogre_bellows_red empty_ogre_bellows
+  give mourning_bloated_toad_red 1
+  mes "You inflate the swamp toad with red dye."
+  end
+
+mep1_toad_green:
+  if has swamp_toad -> mep1_toad_green_inv
+  ifnot slots >= 1 -> mep1_inv_full
+  swap mourning_ogre_bellows_green empty_ogre_bellows
+  give mourning_bloated_toad_green 1
+  mes "You inflate the swamp toad with green dye."
+  end
+
+mep1_toad_green_inv:
+  take swamp_toad 1
+  swap mourning_ogre_bellows_green empty_ogre_bellows
+  give mourning_bloated_toad_green 1
+  mes "You inflate the swamp toad with green dye."
+  end
+
+mep1_toad_blue:
+  if has swamp_toad -> mep1_toad_blue_inv
+  ifnot slots >= 1 -> mep1_inv_full
+  swap mourning_ogre_bellows_blue empty_ogre_bellows
+  give mourning_bloated_toad_blue 1
+  mes "You inflate the swamp toad with blue dye."
+  end
+
+mep1_toad_blue_inv:
+  take swamp_toad 1
+  swap mourning_ogre_bellows_blue empty_ogre_bellows
+  give mourning_bloated_toad_blue 1
+  mes "You inflate the swamp toad with blue dye."
+  end
+
+mep1_toad_yellow:
+  if has swamp_toad -> mep1_toad_yellow_inv
+  ifnot slots >= 1 -> mep1_inv_full
+  swap mourning_ogre_bellows_yellow empty_ogre_bellows
+  give mourning_bloated_toad_yellow 1
+  mes "You inflate the swamp toad with yellow dye."
+  end
+
+mep1_toad_yellow_inv:
+  take swamp_toad 1
+  swap mourning_ogre_bellows_yellow empty_ogre_bellows
+  give mourning_bloated_toad_yellow 1
+  mes "You inflate the swamp toad with yellow dye."
+  end
+
+mep1_load_red:
+  take mourning_bloated_toad_red 1
+  set mourning_gun_ammo 1
+  mes "You load the red-dyed toad into the fixed device."
+  end
+
+mep1_load_green:
+  take mourning_bloated_toad_green 1
+  set mourning_gun_ammo 2
+  mes "You load the green-dyed toad into the fixed device."
+  end
+
+mep1_load_blue:
+  take mourning_bloated_toad_blue 1
+  set mourning_gun_ammo 3
+  mes "You load the blue-dyed toad into the fixed device."
+  end
+
+mep1_load_yellow:
+  take mourning_bloated_toad_yellow 1
+  set mourning_gun_ammo 4
+  mes "You load the yellow-dyed toad into the fixed device."
+  end
+
+mep1_shoot_red:
+  ifnot var progress == 4 -> end
+  ifnot var mourning_gun_ammo == 1 -> mep1_wrong_ammo
+  set mourning_gun_ammo 0
+  set mourning_sheep_red 1
+  mes "SPLAT! You coat the Red Sheep herd in bright red dye!"
+  end
+
+mep1_shoot_green:
+  ifnot var progress == 4 -> end
+  ifnot var mourning_gun_ammo == 2 -> mep1_wrong_ammo
+  set mourning_gun_ammo 0
+  set mourning_sheep_green 1
+  mes "SPLAT! You coat the Green Sheep herd in bright green dye!"
+  end
+
+mep1_shoot_blue:
+  ifnot var progress == 4 -> end
+  ifnot var mourning_gun_ammo == 3 -> mep1_wrong_ammo
+  set mourning_gun_ammo 0
+  set mourning_sheep_blue 1
+  mes "SPLAT! You coat the Blue Sheep herd in bright blue dye!"
+  end
+
+mep1_shoot_yellow:
+  ifnot var progress == 4 -> end
+  ifnot var mourning_gun_ammo == 4 -> mep1_wrong_ammo
+  set mourning_gun_ammo 0
+  set mourning_sheep_yellow 1
+  mes "SPLAT! You coat the Yellow Sheep herd in bright yellow dye!"
+  end
+
+mep1_wrong_ammo:
+  mes "Load the matching dyed toad into your fixed device first."
+  end
+
+# ---------- Elena, Apple Toxin & Poisoning Mourner Food ----------
+
+mep1_elena:
+  player "Elena! Arianwyn sent me — we need to synthesize a non-lethal apple toxin to disrupt the Mourners' food supply."
+  if owns mourning_sieve -> mep1_elena_has_sieve
+  ifnot slots >= 1 -> mep1_inv_full
+  npc "I can help with that! Mash rotten apples into an empty barrel, mix in a barrel of naphtha, and strain the residue through this sieve to extract toxic powder. Then poison the Mourners' food sacks in West Ardougne!"
+  give mourning_sieve 1
+  objbox mourning_sieve "Elena hands you a fine sieve."
+  end
+
+mep1_elena_has_sieve:
+  npc "Mash rotten apples into an empty barrel, add a barrel of naphtha, sieve out the toxic powder, and use it on the Mourners' food sacks in West Ardougne!"
+  end
+
+mep1_take_apple:
+  ifnot slots >= 1 -> mep1_inv_full
+  give rottenapples 1
+  mes "You take a rotten apple from the pile."
+  end
+
+mep1_mash_apples:
+  take rottenapples 1
+  swap regicide_barrel_empty mourning_applebarrel_mush
+  mes "You mash the rotten apples into the empty barrel."
+  end
+
+mep1_mix_naphtha:
+  take regicide_barrel_naphtha 1
+  swap mourning_applebarrel_mush mourning_applebarrel_naphtha_mush
+  mes "You mix the naphtha into the rotten apple mush."
+  end
+
+mep1_sieve_toxin:
+  ifnot has mourning_sieve -> end
+  swap mourning_applebarrel_naphtha_mush mourning_apple_toxin
+  mes "You strain the naphtha apple mix through Elena's sieve, extracting potent toxic powder!"
+  end
+
+mep1_poison_sacks:
+  ifnot var progress == 6 -> end
+  ifnot worn_count mep1_outfit >= 6 -> mep1_hq_need_outfit
+  take mourning_apple_toxin 1
+  set mourning_food_poison1 1
+  set mourning_food_poison2 1
+  set mourning_food_poison3 1
+  set progress 7
+  mes "You lace the Mourners' food sacks with Elena's toxic powder! Report back to Arianwyn in Lletya."
+  end
+
+# ---------- Teleport Crystal (Lletya / Prifddinas) ----------
+
+mep1_tele_lletya_4:
+  swap mourning_teleport_crystal_4 mourning_teleport_crystal_3
+  tele 2330 3171 0
+  mes "Your teleport crystal whisks you to Lletya (3 charges remaining)."
+  end
+
+mep1_tele_lletya_3:
+  swap mourning_teleport_crystal_3 mourning_teleport_crystal_2
+  tele 2330 3171 0
+  mes "Your teleport crystal whisks you to Lletya (2 charges remaining)."
+  end
+
+mep1_tele_lletya_2:
+  swap mourning_teleport_crystal_2 mourning_teleport_crystal_1
+  tele 2330 3171 0
+  mes "Your teleport crystal whisks you to Lletya (1 charge remaining)."
+  end
+
+mep1_tele_lletya_1:
+  swap mourning_teleport_crystal_1 elf_crystal_tiny
+  tele 2330 3171 0
+  mes "Your teleport crystal whisks you to Lletya and reverts to a tiny elf crystal."
+  end
+
+mep1_tele_prif_4:
+  ifnot status quest_songoftheelves done -> mep1_prif_locked
+  swap mourning_teleport_crystal_4 mourning_teleport_crystal_3
+  tele 3264 6066 0
+  mes "Your teleport crystal whisks you to Prifddinas (3 charges remaining)."
+  end
+
+mep1_tele_prif_3:
+  ifnot status quest_songoftheelves done -> mep1_prif_locked
+  swap mourning_teleport_crystal_3 mourning_teleport_crystal_2
+  tele 3264 6066 0
+  mes "Your teleport crystal whisks you to Prifddinas (2 charges remaining)."
+  end
+
+mep1_tele_prif_2:
+  ifnot status quest_songoftheelves done -> mep1_prif_locked
+  swap mourning_teleport_crystal_2 mourning_teleport_crystal_1
+  tele 3264 6066 0
+  mes "Your teleport crystal whisks you to Prifddinas (1 charge remaining)."
+  end
+
+mep1_tele_prif_1:
+  ifnot status quest_songoftheelves done -> mep1_prif_locked
+  swap mourning_teleport_crystal_1 elf_crystal_tiny
+  tele 3264 6066 0
+  mes "Your teleport crystal whisks you to Prifddinas and reverts to a tiny elf crystal."
+  end
+
+mep1_prif_locked:
+  mes "You must complete Song of the Elves before teleporting to Prifddinas."
+  end
+
+mep1_inv_full:
+  mes "You don't have enough free inventory space."
+  end

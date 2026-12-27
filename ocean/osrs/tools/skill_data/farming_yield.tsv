@@ -1,0 +1,70 @@
+# plant page	model	a	b	source
+# model: LIVES harvest lives (a/b = chance-to-save low/high, denominator 256, wiki Farming Variable crop yield formula), FIXED a items,
+# LEVEL a + floor(rand(0..L-1)/b), REGROW up to a produce regrowing one per b minutes (optional lo hi: each pick is kept with the
+# chance-to-save lo/hi over 256), CHECK check-health only,
+# NONE no source for the yield (row disabled).
+# Herb CTS: Void produce.items.toml farming_chance (matches wiki Mod Kieren: guam ~53/255, irit ~63/255 at level 50, CTS high 80 for all herbs).
+Guam leaf (plant)	LIVES	25	80	Void produce.items.toml grimy_guam 25-80
+Marrentill (plant)	LIVES	28	80	Void produce.items.toml grimy_marrentill 28-80
+Tarromin (plant)	LIVES	31	80	Void produce.items.toml grimy_tarromin 31-80
+Harralander (plant)	LIVES	36	80	Void produce.items.toml grimy_harralander 36-80
+Goutweed (plant)	LIVES	39	80	Void produce.items.toml goutweed 39-80
+Ranarr weed (plant)	LIVES	39	80	Void produce.items.toml grimy_ranarr 39-80
+Toadflax (plant)	LIVES	43	80	Void produce.items.toml grimy_toadflax 43-80
+Irit leaf (plant)	LIVES	46	80	Void produce.items.toml grimy_irit 46-80
+Avantoe (plant)	LIVES	50	80	Void produce.items.toml grimy_avantoe 50-80
+Kwuarm (plant)	LIVES	54	80	Void produce.items.toml grimy_kwuarm 54-80
+Huasca (plant)	LIVES	55	80	no server row (Varlamore crop): wiki CTS high 80 for all herbs; low interpolated by level 58 between kwuarm 56 (54) and snapdragon 62 (57)
+Snapdragon (plant)	LIVES	57	80	Void produce.items.toml grimy_snapdragon 57-80
+Cadantine (plant)	LIVES	60	80	Void produce.items.toml grimy_cadantine 60-80
+Lantadyme (plant)	LIVES	64	80	Void produce.items.toml grimy_lantadyme 64-80
+Dwarf weed (plant)	LIVES	67	80	Void produce.items.toml grimy_dwarf_weed 67-80
+Torstol (plant)	LIVES	71	80	Void produce.items.toml grimy_torstol 71-80
+Potato plant	LIVES	101	180	Void produce.items.toml raw_potato 101-180
+Onion plant	LIVES	105	180	Void produce.items.toml onion 105-180
+Cabbages (plant)	LIVES	107	180	Void produce.items.toml cabbage 107-180
+Tomato plant	LIVES	112	180	Void produce.items.toml tomato 112-180
+Sweetcorn plant	LIVES	88	180	Void produce.items.toml sweetcorn 88-180
+Strawberry plant	LIVES	103	180	Void produce.items.toml strawberry 103-180
+Watermelons	LIVES	126	180	Void produce.items.toml watermelon 126-180
+Snape grass plant	LIVES	148	195	wiki Snape grass plant Farming yield calculator low=148 high=195
+Barley (plant)	LIVES	103	180	Void produce.items.toml barley_malt 103-180
+Hammerstone Hops (plant)	LIVES	104	180	Void produce.items.toml hammerstone_hops 104-180
+Asgarnian Hops (plant)	LIVES	108	180	Void produce.items.toml asgarnian_hops 108-180
+Jute (plant)	LIVES	113	180	Void produce.items.toml jute_fibre 113-180
+Yanillian Hops (plant)	LIVES	116	180	Void produce.items.toml yanillian_hops 116-180
+Krandorian Hops (plant)	LIVES	121	180	Void produce.items.toml krandorian_hops 121-180
+Wildblood Hops (plant)	LIVES	128	180	Void produce.items.toml wildblood_hops 128-180
+Flax (Farming)	LIVES	140	194	wiki Flax (Farming) Farming yield calculator low=140 high=194
+Hemp (Farming)	LIVES	120	178	wiki Hemp (Farming) Farming yield calculator low=120 high=178
+Cotton (Farming)	LIVES	82	142	wiki Cotton (Farming) Farming yield calculator low=82 high=142
+Marigold	FIXED	1	0	wiki Marigold Farming info yield 1
+Rosemary (plant)	FIXED	1	0	wiki Rosemary (plant) Farming info yield 1
+Nasturtium	FIXED	1	0	wiki Nasturtium Farming info yield 1
+White lily (plant)	FIXED	1	0	wiki White lily (plant) Farming info yield 1
+Woad plant	FIXED	3	0	wiki Woad plant Farming info yield 3
+Limpwurt plant	LEVEL	3	10	wiki Farming Average yield (Mod Ash 13 Oct 2020: 3 + random 0..stat-1, tens digit)
+Redberry bush	REGROW	4	20	wiki Bushes (minimum 4 berries, regrow); Void Farming.kt one berry per bush growth cycle (20 min)
+Cadavaberry bush	REGROW	4	20	wiki Bushes; Void Farming.kt one berry per bush growth cycle
+Dwellberry bush	REGROW	4	20	wiki Bushes; Void Farming.kt one berry per bush growth cycle
+Jangerberry bush	REGROW	4	20	wiki Bushes; Void Farming.kt one berry per bush growth cycle
+Whiteberry bush	REGROW	4	20	wiki Bushes; Void Farming.kt one berry per bush growth cycle
+Poison Ivy bush	REGROW	4	20	wiki Bushes; Void Farming.kt one berry per bush growth cycle
+Apple tree	REGROW	6	40	wiki Farming Fruit trees: 6 fruit, one more every 40 minutes
+Banana tree (Farming)	REGROW	6	40	wiki Farming Fruit trees
+Orange tree	REGROW	6	40	wiki Farming Fruit trees
+Curry tree	REGROW	6	40	wiki Farming Fruit trees
+Pineapple plant	REGROW	6	40	wiki Farming Fruit trees
+Papaya tree	REGROW	6	40	wiki Farming Fruit trees
+Palm tree	REGROW	6	40	wiki Farming Fruit trees
+Dragonfruit tree	REGROW	6	40	wiki Farming Fruit trees
+Calquat tree	REGROW	6	40	wiki Calquat tree Farming info yield 6, regrow yes; regrow cadence of the fruit trees
+Cactus (Farming)	REGROW	3	80	-78	178	wiki Cactus (Farming) 3 spines, regrow; one spine per cactus growth cycle (Void Farming.kt life step on the 80-min clock); save chance back-solved from news Game Integrity 12 Jul 2018 (75% to use a life at 55, 30% at 99); magic secateurs do not apply (Mod Ash 14 Aug 2023)
+Potato cactus (plant)	LIVES	153	153	no server row: flat CTS from wiki Farming average 15-20 at 99 with ultracompost and magic secateurs (6/(1-p) = 17.5, /1.1)
+Belladonna	LEVEL	6	8	limpwurt form (wiki Belladonna Average yield; Mod Ash 13 Oct 2020 "Belladonna has something similar"), divisor 8 fitted to wiki Belladonna minimum 6 and 18 at 99; unsourced, mean 11.7 at 99 vs the wiki Farming page average 8
+Celastrus tree	LIVES	77	77	no server row: flat CTS from wiki Farming average 8-10 at 99 with ultracompost and magic secateurs (6/(1-p) = 9, /1.1)
+Oak tree (Farming)	CHECK	0	0	wiki Farming Trees: check-health, then chop as woodcutting
+Willow tree (Farming)	CHECK	0	0	wiki Farming Trees
+Maple tree (Farming)	CHECK	0	0	wiki Farming Trees
+Yew tree (Farming)	CHECK	0	0	wiki Farming Trees
+Magic tree (Farming)	CHECK	0	0	wiki Farming Trees

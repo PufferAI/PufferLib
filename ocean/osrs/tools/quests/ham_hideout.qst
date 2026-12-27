@@ -1,0 +1,476 @@
+# The H.A.M. Hideout trapdoor (wiki Trapdoor (H.A.M. Hideout)): Pick-Lock rolls Thieving 10/250, 60/254 with a lockpick held (Mod Ash,
+# 8 November 2025, no scaling with fails); success gives 3.8 xp and opens it (cache multiloc ham_multi_trapdoor on varbit ham_thief, 1
+# open), a failure numbs the fingers (Thieving drained by 1). Lines: lostcity locked_door.rs2 pick_locked_door. Climb-down lands at
+# shortest-path's 3149 9652 0; Close shuts it.
+# H.A.M. Storerooms (wiki H.A.M. Storerooms, Guard (H.A.M. Storerooms), Small chest): unlocked during Death to the Dorgeshuun. Cracks
+# require Agility 23; locked doors pick-lock for 3.8 Thieving xp; guards pickpocket at Thieving 20 for 22.2 xp and 1/10 each for the
+# four keys (Bronze/Iron/Silver/Steel); small chests consume the matching key and roll the 20-outcome /150 coins/jewellery/gem table.
+var ham_sr_roll 8
+
+on oploc osf_trapdoor_closed "Pick-Lock" -> ham_pick
+on oploc osf_trapdoor_open "Climb-down" -> ham_climb
+on oploc osf_trapdoor_open "Close" -> ham_close
+on oploc favour_prisondoor "Open" -> ham_jail_open
+on oploc favour_prisondoor "Pick-lock" -> ham_jail_pick
+on oploc dttd_ladder_up_out_of_ham_storerooms "Climb-up" -> ham_sr_ladder_up
+on oploc dttd_cave_walls_cracked "Squeeze-through" -> ham_sr_crack
+on oploc dttd_ham_door "Open" -> ham_sr_door_open
+on oploc dttd_ham_door "Pick-lock" -> ham_sr_door_pick
+on opnpc favour_male_ham_civilian "Pickpocket" -> ham_member_m_pp
+on opnpc favour_female_ham_civilian "Pickpocket" -> ham_member_f_pp
+on opnpc dttd_ham_guard_1_postquest "Pickpocket" -> ham_sr_pp
+on opnpc dttd_ham_guard_2_postquest "Pickpocket" -> ham_sr_pp
+on opnpc dttd_ham_guard_3_postquest "Pickpocket" -> ham_sr_pp
+on opnpc dttd_ham_guard_4_postquest "Pickpocket" -> ham_sr_pp
+on opnpc dttd_ham_guard_5_postquest "Pickpocket" -> ham_sr_pp
+on oploc dttd_ham_chest_1 "Open" -> ham_chest_steel
+on oploc dttd_ham_chest_2 "Open" -> ham_chest_bronze
+on oploc dttd_ham_chest_3 "Open" -> ham_chest_silver
+on oploc dttd_ham_chest_4 "Open" -> ham_chest_iron
+on useloc dttd_key_1 dttd_ham_chest_1 -> ham_chest_steel
+on useloc dttd_key_2 dttd_ham_chest_2 -> ham_chest_bronze
+on useloc dttd_key_3 dttd_ham_chest_3 -> ham_chest_silver
+on useloc dttd_key_4 dttd_ham_chest_4 -> ham_chest_iron
+
+ham_pick:
+  mes "You attempt to pick the lock."
+  if has lockpick -> ham_pick_tool
+  if chance thieving 10 250 -> ham_open
+  goto ham_numb
+
+ham_pick_tool:
+  if chance thieving 60 254 -> ham_open
+  goto ham_numb
+
+ham_open:
+  mes "You manage to pick the lock."
+  xp thieving 3.8
+  set ham_thief 1
+  end
+
+ham_numb:
+  mes "You fail to pick the lock."
+  drain thieving 1
+  end
+
+ham_climb:
+  delay 0
+  tele 3149 9652 0
+  end
+
+ham_close:
+  set ham_thief 0
+  end
+
+ham_jail_open:
+  mes "The door is locked."
+  end
+
+ham_jail_pick:
+  mes "You attempt to pick the lock."
+  delay 1
+  if has lockpick -> ham_jail_pick_tool
+  if chance thieving 100 250 -> ham_jail_pass
+  mes "You fail to pick the lock."
+  end
+
+ham_jail_pick_tool:
+  if chance thieving 150 254 -> ham_jail_pass
+  mes "You fail to pick the lock."
+  end
+
+ham_jail_pass:
+  mes "You pick the lock and open the door."
+  xp thieving 3.8
+  pass
+  end
+
+ham_sr_ladder_up:
+  delay 0
+  tele 3166 9623 0
+  end
+
+ham_sr_crack:
+  if boosted agility < 23 -> ham_sr_crack_low
+  delay 1
+  pass
+  mes "You squeeze through the crack in the wall."
+  end
+
+ham_sr_crack_low:
+  mesbox "You need an Agility level of 23 to squeeze through that crack."
+  end
+
+ham_sr_door_open:
+  mes "The door is locked."
+  end
+
+ham_sr_door_pick:
+  mes "You attempt to pick the lock."
+  delay 1
+  if has lockpick -> ham_sr_door_tool
+  if chance thieving 100 250 -> ham_sr_door_ok
+  mes "You fail to pick the lock."
+  end
+
+ham_sr_door_tool:
+  if chance thieving 150 254 -> ham_sr_door_ok
+  mes "You fail to pick the lock."
+  end
+
+ham_sr_door_ok:
+  mes "You pick the lock on the door."
+  xp thieving 3.8
+  pass
+  end
+
+ham_member_m_pp:
+  if boosted thieving < 20 -> ham_member_m_low
+  if slots < 1 -> ham_sr_no_space
+  delay 2
+  if chance thieving 135 239 -> ham_member_m_ok
+  mes "You fail to pick the H.A.M. member's pocket."
+  damage_roll 3
+  delay 5
+  end
+
+ham_member_m_low:
+  mes "You need a Thieving level of 20 to pickpocket this H.A.M. member."
+  end
+
+ham_member_m_ok:
+  xp thieving 22.2
+  goto ham_member_loot
+
+ham_member_f_pp:
+  if boosted thieving < 15 -> ham_member_f_low
+  if slots < 1 -> ham_sr_no_space
+  delay 2
+  if chance thieving 135 239 -> ham_member_f_ok
+  mes "You fail to pick the H.A.M. member's pocket."
+  damage_roll 3
+  delay 5
+  end
+
+ham_member_f_low:
+  mes "You need a Thieving level of 15 to pickpocket this H.A.M. member."
+  end
+
+ham_member_f_ok:
+  xp thieving 18.5
+  goto ham_member_loot
+
+ham_member_loot:
+  roll ham_sr_roll 100
+  if var ham_sr_roll <= 2 -> ham_pp_boots
+  if var ham_sr_roll <= 4 -> ham_pp_gloves
+  if var ham_sr_roll <= 6 -> ham_pp_cloak
+  if var ham_sr_roll <= 8 -> ham_pp_hood
+  if var ham_sr_roll <= 10 -> ham_pp_badge
+  if var ham_sr_roll <= 12 -> ham_pp_shirt
+  if var ham_sr_roll <= 14 -> ham_pp_robe
+  if var ham_sr_roll <= 50 -> ham_pp_coins
+  if var ham_sr_roll <= 60 -> ham_pp_opal
+  if var ham_sr_roll <= 70 -> ham_pp_jade
+  if var ham_sr_roll <= 80 -> ham_pp_buttons
+  if var ham_sr_roll <= 90 -> ham_pp_sword
+  goto ham_pp_armour
+
+ham_pp_robe:
+  give ham_robe 1
+  mes "You pick the pocket."
+  end
+
+ham_sr_pp:
+  if var dttd_main < 5 -> ham_sr_pp_quest
+  if boosted thieving < 20 -> ham_sr_pp_low
+  if slots < 1 -> ham_sr_no_space
+  delay 2
+  if chance thieving 135 239 -> ham_sr_pp_ok
+  mes "You fail to pick the guard's pocket."
+  damage_roll 3
+  end
+
+ham_sr_pp_quest:
+  mes "You shouldn't risk pickpocketing the guards right now."
+  end
+
+ham_sr_pp_low:
+  mes "You need a Thieving level of 20 to pickpocket this guard."
+  end
+
+ham_sr_no_space:
+  mes "You don't have enough inventory space."
+  end
+
+ham_sr_pp_ok:
+  xp thieving 22.2
+  roll ham_sr_roll 100
+  if var ham_sr_roll <= 10 -> ham_pp_bronze
+  if var ham_sr_roll <= 20 -> ham_pp_iron
+  if var ham_sr_roll <= 30 -> ham_pp_silver
+  if var ham_sr_roll <= 40 -> ham_pp_steel
+  if var ham_sr_roll <= 55 -> ham_pp_coins
+  if var ham_sr_roll <= 62 -> ham_pp_opal
+  if var ham_sr_roll <= 69 -> ham_pp_jade
+  if var ham_sr_roll <= 74 -> ham_pp_buttons
+  if var ham_sr_roll <= 79 -> ham_pp_sword
+  if var ham_sr_roll <= 84 -> ham_pp_armour
+  if var ham_sr_roll <= 87 -> ham_pp_boots
+  if var ham_sr_roll <= 90 -> ham_pp_gloves
+  if var ham_sr_roll <= 92 -> ham_pp_cloak
+  if var ham_sr_roll <= 94 -> ham_pp_hood
+  if var ham_sr_roll <= 96 -> ham_pp_badge
+  if var ham_sr_roll <= 98 -> ham_pp_shirt
+  give ham_robe 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_bronze:
+  give dttd_key_2 1
+  mes "You steal a bronze key from the guard."
+  end
+
+ham_pp_iron:
+  give dttd_key_4 1
+  mes "You steal an iron key from the guard."
+  end
+
+ham_pp_silver:
+  give dttd_key_3 1
+  mes "You steal a silver key from the guard."
+  end
+
+ham_pp_steel:
+  give dttd_key_1 1
+  mes "You steal a steel key from the guard."
+  end
+
+ham_pp_coins:
+  give coins 20
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_opal:
+  give uncut_opal 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_jade:
+  give uncut_jade 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_buttons:
+  give digsitebuttons 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_sword:
+  give digsitesword 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_armour:
+  give digsitearmour1 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_boots:
+  give ham_boots 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_gloves:
+  give ham_gloves 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_cloak:
+  give ham_cloak 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_hood:
+  give ham_hood 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_badge:
+  give ham_badge 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_pp_shirt:
+  give ham_shirt 1
+  mes "You pick the guard's pocket."
+  end
+
+ham_chest_steel:
+  ifnot has dttd_key_1 -> ham_chest_need_steel
+  if slots < 4 -> ham_sr_no_space
+  take dttd_key_1 1
+  locchange dttd_ham_chest_1 dttd_ham_chest_open 3 20
+  goto ham_chest_loot
+
+ham_chest_need_steel:
+  mes "You need a steel key to open this chest."
+  end
+
+ham_chest_bronze:
+  ifnot has dttd_key_2 -> ham_chest_need_bronze
+  if slots < 4 -> ham_sr_no_space
+  take dttd_key_2 1
+  locchange dttd_ham_chest_2 dttd_ham_chest_open 3 20
+  goto ham_chest_loot
+
+ham_chest_need_bronze:
+  mes "You need a bronze key to open this chest."
+  end
+
+ham_chest_silver:
+  ifnot has dttd_key_3 -> ham_chest_need_silver
+  if slots < 4 -> ham_sr_no_space
+  take dttd_key_3 1
+  locchange dttd_ham_chest_3 dttd_ham_chest_open 3 20
+  goto ham_chest_loot
+
+ham_chest_need_silver:
+  mes "You need a silver key to open this chest."
+  end
+
+ham_chest_iron:
+  ifnot has dttd_key_4 -> ham_chest_need_iron
+  if slots < 4 -> ham_sr_no_space
+  take dttd_key_4 1
+  locchange dttd_ham_chest_4 dttd_ham_chest_open 3 20
+  goto ham_chest_loot
+
+ham_chest_need_iron:
+  mes "You need an iron key to open this chest."
+  end
+
+ham_chest_loot:
+  mes "You unlock the chest and take the loot inside."
+  roll ham_sr_roll 150
+  if var ham_sr_roll <= 75 -> ham_loot_1
+  if var ham_sr_roll <= 81 -> ham_loot_2
+  if var ham_sr_roll <= 83 -> ham_loot_3
+  if var ham_sr_roll <= 86 -> ham_loot_4
+  if var ham_sr_roll <= 91 -> ham_loot_5
+  if var ham_sr_roll <= 97 -> ham_loot_6
+  if var ham_sr_roll <= 101 -> ham_loot_7
+  if var ham_sr_roll <= 107 -> ham_loot_8
+  if var ham_sr_roll <= 109 -> ham_loot_9
+  if var ham_sr_roll <= 114 -> ham_loot_10
+  if var ham_sr_roll <= 116 -> ham_loot_11
+  if var ham_sr_roll <= 121 -> ham_loot_12
+  if var ham_sr_roll <= 125 -> ham_loot_13
+  if var ham_sr_roll <= 129 -> ham_loot_14
+  if var ham_sr_roll <= 135 -> ham_loot_15
+  if var ham_sr_roll <= 137 -> ham_loot_16
+  if var ham_sr_roll <= 140 -> ham_loot_17
+  if var ham_sr_roll <= 143 -> ham_loot_18
+  if var ham_sr_roll <= 146 -> ham_loot_19
+  give emerald 1
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  give sapphire_ring 1
+  end
+
+ham_loot_1:
+  give coins 50
+  end
+
+ham_loot_2:
+  give sapphire_necklace 1
+  end
+
+ham_loot_3:
+  give diamond 1
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  give sapphire_ring 1
+  end
+
+ham_loot_4:
+  give ruby_necklace 1
+  end
+
+ham_loot_5:
+  give gold_ring 1
+  end
+
+ham_loot_6:
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  give sapphire_ring 1
+  end
+
+ham_loot_7:
+  give emerald_ring 1
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  end
+
+ham_loot_8:
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  end
+
+ham_loot_9:
+  give diamond_necklace 1
+  end
+
+ham_loot_10:
+  give strung_gold_amulet 1
+  end
+
+ham_loot_11:
+  give diamond_ring 1
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  end
+
+ham_loot_12:
+  give sapphire 1
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  give sapphire_ring 1
+  end
+
+ham_loot_13:
+  give emerald_necklace 1
+  end
+
+ham_loot_14:
+  give strung_emerald_amulet 1
+  give sapphire_necklace 1
+  end
+
+ham_loot_15:
+  give gold_necklace 1
+  end
+
+ham_loot_16:
+  give strung_diamond_amulet 1
+  give sapphire_necklace 1
+  end
+
+ham_loot_17:
+  give ruby 1
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  give sapphire_ring 1
+  end
+
+ham_loot_18:
+  give ruby_ring 1
+  give strung_sapphire_amulet 1
+  give sapphire_necklace 1
+  end
+
+ham_loot_19:
+  give strung_ruby_amulet 1
+  give sapphire_necklace 1
+  end

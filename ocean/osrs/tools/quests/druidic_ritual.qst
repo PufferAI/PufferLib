@@ -1,0 +1,221 @@
+# Druidic Ritual. Dialogue: wiki Transcript:Druidic Ritual (truth). Stages from lostcity-content quest_druid quest_druid.constant:
+# 1 started, 2 spoke to Sanfew, 3 gave the enchanted meats, 4 done (cache endstate 4). Cauldron dips: lostcity quest_druid.rs2
+# [oplocu,cauldron_of_thunder] (only at stage 2), messages from the transcript. The combat warning threshold 10 is the transcript tbox.
+# Rewards: wiki Druidic Ritual, Rewards: the Herblore skill (250 Herblore XP and 4 QP come from the cache row).
+quest quest_druidicritual
+world raw_rat_meat raw_beef raw_bear_meat raw_chicken
+unlock herblore quest_druidicritual
+
+on talk kaqemeex -> kaq
+on talk sanfew -> san
+on useloc raw_rat_meat cauldron_of_thunder -> dip_rat
+on useloc raw_beef cauldron_of_thunder -> dip_beef
+on useloc raw_bear_meat cauldron_of_thunder -> dip_bear
+on useloc raw_chicken cauldron_of_thunder -> dip_chicken
+
+kaq:
+  player "Hello there."
+  if var progress == 3 -> kaq_finish
+  if status quest_druidicritual started & var progress < 3 -> kaq_again
+  npc "What brings you to our holy monument?"
+  if status quest_druidicritual done -> kaq_menu_after
+  menu "Select an Option"
+    "Who are you?" -> kaq_who
+    "I'm in search of a quest." -> kaq_quest
+    "Did you build this?" -> kaq_build
+
+kaq_menu_after:
+  menu "Select an Option"
+    "Who are you?" -> kaq_who
+    "Did you build this?" -> kaq_build
+
+kaq_who:
+  player "Who are you?"
+  npc "We are the druids of Guthix. We worship our god at our famous stone circles. You will find them located throughout these lands."
+  menu "Select an Option"
+    "What about the stone circle full of dark wizards?" -> kaq_circle
+    "So what's so good about Guthix?" -> kaq_guthix
+    "Well, I'll be on my way now." -> kaq_bye
+
+kaq_circle:
+  player "What about the stone circle full of dark wizards?"
+  if status quest_druidicritual done -> kaq_circle_after
+  goto kaq_offer
+
+kaq_circle_after:
+  npc "That used to be OUR stone circle. Unfortunately, many many years ago, dark wizards cast a wicked spell upon it so that they could corrupt its power for their own evil ends."
+  end
+
+kaq_guthix:
+  player "So what's so good about Guthix?"
+  npc "Guthix is the oldest and most powerful god in Gielinor. His existence is vital to this world. He is the god of balance, and nature; he is also a very part of this world."
+  npc "He exists in the trees, and the flowers, the water and the rocks. He is everywhere. His purpose is to ensure balance in everything in this world, and as such we worship him."
+  player "He sounds kind of boring..."
+  npc "Some day when your mind achieves enlightenment you will see the true beauty of his power."
+  end
+
+kaq_bye:
+  player "Well, I'll be on my way now."
+  npc "Goodbye adventurer. I feel we shall meet again."
+  end
+
+kaq_build:
+  player "Did you build this?"
+  npc "What, personally? No, of course I didn't. However, our forefathers did. The first Druids of Guthix built many stone circles across these lands over eight hundred years ago."
+  npc "Unfortunately we only know of two remaining, and of those only one is usable by us anymore."
+  if status quest_druidicritual done -> end
+  menu "Select an Option"
+    "What about the stone circle full of dark wizards?" -> kaq_circle
+    "I'm in search of a quest" -> kaq_quest
+    "Well, I'll be on my way now." -> kaq_bye
+
+kaq_quest:
+  player "I'm in search of a quest."
+  npc "Hmm. I think I may have a worthwhile quest for you actually. I don't know if you are familiar with the stone circle south of Varrock or not, but..."
+  goto kaq_offer
+
+kaq_offer:
+  npc "That used to be OUR stone circle. Unfortunately, many many years ago, dark wizards cast a wicked spell upon it so that they could corrupt its power for their own evil ends."
+  npc "When they cursed the rocks for their rituals they made them useless to us and our magics. We require a brave adventurer to go on a quest for us to help purify the circle of Varrock."
+  if combat >= 10 -> kaq_start
+  mesbox "Before starting this quest, be aware that your combat level is lower than the recommended level of 10."
+  goto kaq_start
+
+kaq_start:
+  menu "Start the Druidic Ritual quest?"
+    "Yes." -> kaq_yes
+    "No." -> kaq_no
+
+kaq_yes:
+  player "Okay, I will try and help."
+  set progress 1
+  npc "Excellent. Go to the village south of this place and speak to my fellow druid, Sanfew, who is working on the purification ritual. He knows what is required to complete it."
+  player "Will do."
+  end
+
+kaq_no:
+  player "No, that doesn't sound very interesting."
+  npc "I will not try and change your mind adventurer. Some day when you have matured you may reconsider your position. We will wait until then."
+  end
+
+kaq_again:
+  npc "Hello again, adventurer. You will need to speak to my fellow druid Sanfew in the village south of here to continue in your quest."
+  player "Okay, thanks."
+  end
+
+kaq_finish:
+  npc "I have word from Sanfew that you have been very helpful in assisting him with his preparations for the purification ritual. As promised I will now teach you the ancient arts of Herblore."
+  complete
+  npc "Herblore is the skill of working with herbs and other ingredients, to make useful potions and poison."
+  npc "First you will need a vial, which can be found or made with the crafting skill."
+  npc "Then you must gather the herbs needed to make the potion you want."
+  npc "You must fill your vial with water and add the ingredients you need. There are normally 2 ingredients to each type of potion."
+  npc "Bear in mind, you must first clean each herb before you can use it."
+  npc "You may also have to grind some ingredients before you can use them. You will need a pestle and mortar in order to do this."
+  npc "Herbs can be found on the ground, and are also dropped by some monsters when you kill them."
+  npc "Let's try an example Attack potion: The first ingredient is Guam leaf; the next is Eye of Newt."
+  npc "Mix these in your water-filled vial, and you will produce an Attack potion. Drink this potion to increase your Attack level."
+  npc "Different potions also require different Herblore levels before you can make them."
+  end
+
+san:
+  if var progress == 1 -> san_start
+  if var progress == 2 -> san_gather
+  npc "What can I do for you young 'un?"
+  goto er_sanfew
+
+san_start:
+  npc "What can I do for you young 'un?"
+  menu "Select an Option"
+    "I've been sent to help purify the Varrock stone circle." -> san_help
+    "Actually, I don't need to speak to you." -> san_nevermind
+
+san_nevermind:
+  player "Actually I don't need to speak to you."
+  npc "Well, we all make mistakes sometimes."
+  end
+
+san_help:
+  player "I've been sent to assist you with the ritual to purify the Varrockian stone circle."
+  npc "Well, what I'm struggling with right now is the meats needed for the potion to honour Guthix. I need the raw meat of four different animals for it, but not just any old meats will do."
+  set progress 2
+  npc "Each meat has to be dipped individually into the Cauldron of Thunder for it to work correctly."
+  goto san_where_menu
+
+san_where_menu:
+  menu "Select an Option"
+    "Where can I find this cauldron?" -> san_where
+    "Ok, I'll go do that then." -> san_ok
+
+san_where:
+  player "Where can I find this cauldron?"
+  npc "It is located somewhere in the mysterious underground halls which are located somewhere in the woods just South of here. They are too dangerous for me to go myself however."
+  end
+
+san_ok:
+  player "Ok, I'll do that then."
+  npc "Well thank you very much!"
+  end
+
+san_gather:
+  npc "Did you bring me the required ingredients for the potion?"
+  if has enchanted_rat_meat & has enchanted_beef & has enchanted_bear_meat & has enchanted_chicken -> san_handin
+  player "No, not yet..."
+  npc "Well, let me know when you do young 'un."
+  menu "Select an Option"
+    "What was I meant to be doing again?" -> san_remind
+    "I'll get on with it." -> san_get_on
+
+san_remind:
+  player "What was I meant to be doing again?"
+  npc "Trouble with your memory eh young 'un? I need the raw meats of four different animals that have been dipped into the Cauldron of Thunder so I can make my potion to honour Guthix."
+  player "Ooooh yeah, I remember."
+  goto san_where_menu
+
+san_get_on:
+  player "I'll get on with it."
+  npc "Good, good."
+  end
+
+san_handin:
+  player "Yes, I have all four now!"
+  take enchanted_rat_meat 1
+  take enchanted_beef 1
+  take enchanted_bear_meat 1
+  take enchanted_chicken 1
+  set progress 3
+  npc "Thank you so much adventurer! These meats will allow our potion to honour Guthix to be completed, and bring one step closer to reclaiming our stone circle!"
+  npc "Now go and talk to Kaqemeex and he will introduce you to the wonderful world of herblore and potion making!"
+  end
+
+dip_rat:
+  ifnot var progress == 2 -> dip_nothing
+  take raw_rat_meat 1
+  give enchanted_rat_meat 1
+  mes "You dip the raw rat meat in the cauldron."
+  end
+
+dip_beef:
+  ifnot var progress == 2 -> dip_nothing
+  take raw_beef 1
+  give enchanted_beef 1
+  mes "You dip the raw beef in the cauldron."
+  end
+
+dip_bear:
+  ifnot var progress == 2 -> dip_nothing
+  take raw_bear_meat 1
+  give enchanted_bear_meat 1
+  mes "You dip the raw bear meat in the cauldron."
+  end
+
+dip_chicken:
+  ifnot var progress == 2 -> dip_nothing
+  take raw_chicken 1
+  give enchanted_chicken 1
+  mes "You dip the raw chicken in the cauldron."
+  end
+
+dip_nothing:
+  mes "Nothing interesting happens."
+  end

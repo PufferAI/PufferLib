@@ -1,0 +1,906 @@
+# Dragon Slayer I. Dialogue: wiki Transcript:Dragon Slayer I (truth); mechanics: wiki Dragon Slayer I walkthrough (3 planks, 90 steel
+# nails as 30 per plank, hammer, 2,000 coins for the Lady Lumbridge, 10,000 coins or a kill for Wormbrain's piece, Elvarg's head optional,
+# Oziach completes). Key drops and door/chest flow: lostcity-content quest_dragon (melzars_maze.rs2, magic_door.rs2, wormbrain.rs2,
+# crandor_map.rs2, dragonslayer_ned.rs2: the 11-tick sail and the Crandor landing tile 0_44_50_35_35 = 2851,3235,0).
+# Progress values: 1 guildmaster, 2 Oziach (lostcity quest_dragon.constant), 3 ship bought (lostcity), 7 Ned holds the map, 8 sailed,
+# 9 Elvarg slain, 10 done. 7..9 follow the cache multinpc tables: dragonslayer_ned_on_ship shows ned_1op from 7, dragonslayer_ned_on_crandor
+# from 8, elvarg shows elvarg_alive only for 1..8. Values 4..6 are unused here (the live ones are unverified). Sub-state uses the cache
+# varbits dragonslayer_instructions_*, dragonslayer_used_*, dragonslayer_ship_*, dragonslayer_asked_ned.
+# Shipped as a seeded-state test (ARCHITECTURE): reaching 32 QP organically needs more quests than exist.
+# Rewards: wiki Dragon Slayer I, Rewards: 18,650 Strength and Defence XP and 2 QP (cache row), rune platebody and green d'hide body.
+# The anti-dragon shield branch lives on Duke Horacio in rune_mysteries.qst (one handler per NPC).
+quest quest_dragonslayer1
+var ds1_heard_story 1
+var ds1_oracle 1
+world coins woodplank nails hammer silk lobster_pot bowl_unfired wizards_mind_bomb
+unlock champions_guild var qp >= 32
+# Champions' Guild door (loc championdoor at 3191,3363, its south wall: the guild is south of it): wiki Champions' Guild, 32 quest points to
+# enter; leaving (from 3191,3362 inside) is free.
+# The refusal line is unsourced and has no simulated effect (mes).
+area champions_guild_door 3191 3362 3191 3362 0
+area ds1_secret_crandor 2836 9600 2836 9600 0
+unlock lady_lumbridge_boarding var dragonquest >= 3
+unlock rune_platebody quest_dragonslayer1
+unlock green_dhide_body quest_dragonslayer1
+wear rune_platebody rune_platebody rune_platebody_gold rune_platebody_trim rune_platebody_goldplate rune_platebody_zamorak rune_platebody_saradomin rune_platebody_guthix rune_platebody_bandos rune_platebody_armadyl rune_platebody_ancient rune_platebody_h1 rune_platebody_h2 rune_platebody_h3 rune_platebody_h4 rune_platebody_h5
+wear green_dhide_body dragonhide_body dragonhide_body_trim_gold dragonhide_body_trim
+
+on talk guildmaster -> gm
+on talk oziach -> oz
+on talk oracle -> oracle
+# Wormbrain sits in a cell: lostcity wormbrain.rs2 [apnpc1,wormbrain] talks from line of sight.
+on talk wormbrain ap -> worm
+on kill wormbrain -> worm_kill
+on talk klarense -> kla
+on talk ned -> ned
+on talk ned_1op -> ned_ship
+on kill elvarg_alive -> elvarg_slain
+on oploc championdoor "Open" -> champ_door
+on oploc melzardoor "Open" -> maze_front
+on oploc reddoor "Open" -> maze_locked
+on oploc orangedoor "Open" -> maze_locked
+on oploc yellowdoor "Open" -> maze_locked
+on oploc bluedoor "Open" -> maze_locked
+on oploc magentadoor "Open" -> maze_locked
+on oploc greendoor "Open" -> maze_locked
+on useloc redkey reddoor -> door_red
+on useloc orangekey orangedoor -> door_orange
+on useloc yellowkey yellowdoor -> door_yellow
+on useloc bluekey bluedoor -> door_blue
+on useloc magentakey magentadoor -> door_magenta
+on useloc greenkey greendoor -> door_green
+on kill dragonslayer_giantrat_1_key -> key_rat
+on kill dragonslayer_ghost_1_key -> key_ghost
+on kill dragonslayer_skeleton_1_key -> key_skeleton
+on kill dragonslayer_zombie_1_key -> key_zombie
+on kill melzar_the_mad -> key_melzar
+on kill dragonslayer_demon -> key_demon
+on oploc funchestshut "Open" -> maze_chest
+on oploc funchestopen "Search" -> maze_chest
+on useloc silk dragon_slayer_qip_magic_door -> mdoor_silk
+on useloc lobster_pot dragon_slayer_qip_magic_door -> mdoor_pot
+on useloc bowl_unfired dragon_slayer_qip_magic_door -> mdoor_bowl
+on useloc wizards_mind_bomb dragon_slayer_qip_magic_door -> mdoor_bomb
+on oploc dragon_slayer_qip_magic_door "Open" -> mdoor_open
+on oploc oraclechestshut "Open" -> oracle_chest
+on oploc oraclechestopen "Search" -> oracle_chest
+on useheld mappart1 mappart2 -> map_join
+on useheld mappart1 mappart3 -> map_join
+on useheld mappart2 mappart3 -> map_join
+on oploc shiphole "Repair" -> hole
+on oploc dragonshipgangplank_on "Cross" -> ll_board
+on oploc dragonshipgangplank_off "Cross" -> ll_leave
+on oploc dragon_slayer_qip_stalagtite_jump "Climb-over" -> elvarg_wall
+on oploc dragonsecretdoor "Open" -> ds1_secret
+on useloc woodplank shiphole -> hole
+
+gm:
+  npc "Greetings!"
+  if status quest_dragonslayer1 done -> gm_place
+  if var progress == 9 -> gm_killed
+  if var progress >= 2 -> gm_after_oziach
+  if var progress == 1 -> gm_menu_started
+  menu "Select an Option"
+    "What is this place?" -> gm_place
+    "Can I have a quest?" -> gm_quest
+
+gm_place:
+  player "What is this place?"
+  npc "This is the Champions' Guild. Only adventurers who have proved themselves worthy by gaining influence from quests are allowed in here."
+  end
+
+gm_quest:
+  player "Can I have a quest?"
+  npc "Aha!"
+  npc "Yes! A mighty and perilous quest fit only for the most powerful champions! And, at the end of it, you will earn the right to wear the legendary rune platebody!"
+  if combat >= 45 & stat magic >= 33 -> gm_start
+  mesbox "Before starting this quest, be aware that your combat level is lower than the recommended level of 45. One or more of your skill levels are also lower than recommended."
+  goto gm_start
+
+gm_start:
+  menu "Start the Dragon Slayer I quest?"
+    "Yes." -> gm_yes
+    "No." -> gm_no
+
+gm_no:
+  player "Actually, I'll give it a miss."
+  end
+
+gm_yes:
+  player "So, what is this quest?"
+  set progress 1
+  npc "You'll have to speak to Oziach, the maker of rune armour. He sets the quests that champions must complete in order to wear it."
+  npc "Oziach lives in a hut, by the cliffs to the west of Edgeville. He can be a little...odd...sometimes, though."
+  end
+
+gm_menu_started:
+  menu "Select an Option"
+    "What is this place?" -> gm_place
+    "Can I have a quest?" -> gm_reminder
+
+gm_reminder:
+  player "Can I have a quest?"
+  npc "You're already on a quest for me, if I recall correctly. Have you talked to Oziach yet?"
+  player "No, not yet."
+  npc "Well, he's the only one who can grant you the right to wear rune platemail. He lives in a hut, by the cliffs west of Edgeville."
+  player "Okay, I'll go and talk to him."
+  end
+
+gm_after_oziach:
+  if var ds1_heard_story == 1 -> gm_menu_again
+  menu "Select an Option"
+    "What is this place?" -> gm_place
+    "I talked to Oziach..." -> gm_story
+
+gm_story:
+  player "I talked to Oziach and he gave me a quest."
+  npc "Oh? What did he tell you to do?"
+  player "Defeat the dragon of Crandor."
+  npc "The dragon of Crandor?"
+  player "Um, yes..."
+  npc "Goodness, he hasn't given you an easy job, has he?"
+  player "What's so special about this dragon?"
+  set ds1_heard_story 1
+  goto gm_dragon_story
+
+gm_dragon_story:
+  npc "Thirty years ago, Crandor was a thriving community with a great tradition of mages and adventurers. Many Crandorians even earned the right to be part of the Champions' Guild!"
+  npc "One of their adventurers went too far, however. He descended into the volcano in the centre of Crandor and woke the dragon Elvarg."
+  npc "He must have fought valiantly against the dragon because they say that, to this day, she has a scar down her side,"
+  npc "but the dragon still won the fight. She emerged and laid waste to the whole of Crandor with her fire breath!"
+  npc "Some refugees managed to escape in fishing boats. They landed on the coast, north of Rimmington, and set up camp but the dragon followed them and burned the camp to the ground."
+  npc "Out of all the people of Crandor there were only three survivors: a trio of wizards who used magic to escape. Their names were Thalzar, Lozar and Melzar."
+  goto gm_about
+
+gm_menu_again:
+  menu "Select an option"
+    "What is this place?" -> gm_place
+    "About my quest to kill the dragon..." -> gm_about_ask
+
+gm_about_ask:
+  player "About my quest to kill the dragon..."
+  goto gm_about
+
+gm_about:
+  npc "If you're serious about taking on Elvarg, first you'll need to get to Crandor, and to my knowledge, the only way to do that is by sea."
+  player "So I just sail over there? Seems easy enough."
+  npc "If only that were true. The island is surrounded by dangerous underwater reefs. You'll need a map to guide you through them and a ship capable of doing so."
+  npc "And then of course there's the dragon herself. Once you reach Crandor, you'll need some kind of protection against her breath."
+  goto gm_quest_menu
+
+gm_quest_menu:
+  menu "Select an Option"
+    "Where can I find a map to Crandor?" -> gm_map
+    "What kind of ship do I need?" -> gm_ship
+    "How can I protect myself from the dragon's breath?" -> gm_shield
+    "What's so special about this dragon?" -> gm_dragon_story
+    "Okay, I'll get going!" -> gm_going
+
+gm_going:
+  player "Okay, I'll get going!"
+  end
+
+gm_map:
+  player "Where can I find a map to Crandor?"
+  npc "After what happened, people were afraid of enraging the dragon. Most maps to the island were destroyed, but I have heard that one survived. It was held by Melzar, Thalzar and Lozar."
+  npc "However, the three apparently split the map into three pieces, which each of them taking one piece."
+  goto gm_pieces
+
+gm_pieces:
+  menu "Select an Option"
+    "Where is Melzar's map piece?" -> gm_melzar
+    "Where is Thalzar's map piece?" -> gm_thalzar
+    "Where is Lozar's map piece?" -> gm_lozar
+
+gm_melzar:
+  player "Where is Melzar's map piece?"
+  npc "Melzar built a castle on the site of the Crandorian refugee camp, north of Rimmington. He's locked himself in there and no one's seen him for years."
+  npc "The inside of his castle is like a maze, and is populated by undead monsters. Maybe, if you could get all the way through the maze, you could find his piece of the map."
+  npc "Adventurers sometimes go in there to prove themselves, so I can give you this key to Melzar's Maze."
+  set dragonslayer_instructions_melzar 1
+  give melzarkey 1
+  objbox melzarkey "The Guildmaster hands you a key."
+  goto gm_quest_menu
+
+gm_thalzar:
+  player "Where is Thalzar's map piece?"
+  npc "Thalzar was the most paranoid of the three wizards. He hid his map piece and took the secret of its location to his grave."
+  npc "I don't think you'd be able to find out where it is by ordinary means. You'll need to talk to the Oracle on Ice Mountain."
+  set dragonslayer_instructions_oracle 1
+  goto gm_quest_menu
+
+gm_lozar:
+  player "Where is Lozar's map piece?"
+  npc "A few weeks ago, I'd have told you to speak to Lozar herself, in her house across the river from Lumbridge."
+  npc "Unfortunately, goblin raiders killed her and stole everything. One of the goblins from the Goblin Village probably has the map piece now."
+  set dragonslayer_instructions_wormbrain 1
+  goto gm_quest_menu
+
+gm_ship:
+  player "What kind of ship do I need?"
+  npc "Quite a specific one I'm afraid. Even with a map, very few ships will be able to navigate the reefs around the island. You're going to need one of Crandorian design."
+  npc "If there's still one in existence, it's probably in Port Sarim. However, a ship will also need a captain, and I'm not sure where you'd find one willing to sail to Crandor!"
+  set dragonslayer_instructions_ship 1
+  goto gm_quest_menu
+
+gm_shield:
+  player "How can I protect myself from the dragon's breath?"
+  npc "That part shouldn't be too difficult, actually. I believe the Duke of Lumbridge has a special shield in his armoury that is enchanted against dragon's breath."
+  set dragonslayer_instructions_shield 1
+  goto gm_quest_menu
+
+gm_killed:
+  menu "Select an Option"
+    "What is this place?" -> gm_place
+    "I killed the dragon!" -> gm_killed_say
+
+gm_killed_say:
+  player "I killed the dragon!"
+  npc "Really? That's amazing!"
+  npc "You are a true hero. There's no way that Oziach can refuse to sell you rune platemail now. You should tell him at once!"
+  end
+
+oz:
+  if var progress == 9 -> oz_slain
+  if var progress >= 2 & var progress < 9 -> oz_not_yet
+  if status quest_dragonslayer1 done -> end
+  npc "Aye, 'tis a fair day my friend."
+  ifnot var progress == 1 -> end
+  menu "Select an Option"
+    "Can you sell me a rune platebody?" -> oz_sell
+    "I'm not your friend." -> end
+    "Yes, it's a very nice day." -> end
+
+oz_sell:
+  player "Can you sell me a rune platebody?"
+  npc "So, how does thee know I 'ave some?"
+  menu "Select an Option"
+    "The Guildmaster of the Champions' Guild told me." -> oz_guildmaster
+    "I am a master detective." -> oz_detective
+
+oz_guildmaster:
+  player "The Guildmaster of the Champions' Guild told me."
+  npc "Yes, I suppose he would, wouldn't he? He's always sending you fancy-pants 'heroes' up to bother me. Telling me I'll give them a quest or sommat like that."
+  npc "Well, I'm not going to let just anyone wear my rune platemail. It's only for heroes. So, leave me alone."
+  goto oz_hero_menu
+
+oz_detective:
+  player "I am a master detective."
+  if status quest_murdermystery done -> oz_sinclair
+  goto oz_detective_rest
+
+oz_sinclair:
+  player "I solved the Sinclair murder mystery by myself!"
+  npc "Never 'eard of yer."
+  goto oz_detective_rest
+
+oz_detective_rest:
+  npc "Well, however you found out about it, I'm not going to let just anyone wear my rune platemail. It's only for heroes. So leave me alone."
+  goto oz_hero_menu
+
+oz_hero_menu:
+  menu "Select an Option"
+    "I thought you were going to give me a quest." -> oz_quest
+    "That's a pity, I'm not a hero." -> oz_not_hero
+
+oz_not_hero:
+  player "That's a pity, I'm not a hero."
+  npc "Aye, I ken tell!"
+  end
+
+oz_quest:
+  player "I thought you were going to give me a quest."
+  npc "*Sigh*"
+  npc "All right, I'll give ye a quest. I'll let ye wear my rune platemail if ye..."
+  npc "Slay the dragon of Crandor!"
+  menu "Select an Option"
+    "A dragon, that sounds like fun." -> oz_fun
+    "I may be a champion, but I don't think I'm up to dragon-killing yet." -> oz_coward
+
+oz_fun:
+  player "A dragon, that sounds like fun!"
+  set progress 2
+  npc "Hah, yes, you are a typical reckless adventurer, aren't you? Now go kill the dragon and get out of my face."
+  player "But how can I defeat the dragon?"
+  npc "Go talk to the Guildmaster in the Champions' Guild. He'll help ye out if yer so keen on doing a quest. I'm not going to be handholding any adventurers."
+  end
+
+oz_coward:
+  player "I may be a champion, but I don't think I'm up to dragon-killing yet."
+  npc "Yes, I can understand that. Yer a coward."
+  end
+
+oz_not_yet:
+  npc "Have ye slayed that dragon yet?"
+  player "Um... no."
+  npc "Be off with ye then."
+  end
+
+oz_slain:
+  npc "Have ye slayed that dragon yet?"
+  player "Yes, I have!"
+  ifnot has dragon_slayer_qip_elvargs_head -> oz_finish
+  player "I have its head here."
+  goto oz_finish
+
+oz_finish:
+  npc "You actually did it?"
+  npc "I underestimated ye, adventurer. I apologise."
+  complete
+  npc "Yer a true hero, and I'd be happy to sell ye rune platebodies."
+  end
+
+oracle:
+  ifnot var dragonslayer_instructions_oracle == 1 & var progress >= 2 & var progress < 7 -> end
+  menu "Select an Option"
+    "I seek a piece of the map to the island of Crandor." -> oracle_map
+    "Can you impart your wise knowledge to me, O Oracle?" -> end
+
+oracle_map:
+  player "I seek a piece of the map to the island of Crandor."
+  set ds1_oracle 1
+  npc "The map's behind a door below, but entering is rather tough. This is what you need to know: You must use the following stuff."
+  npc "First, a drink used by a mage. Next, some worm string, changed to sheet. Then, a small crustacean cage. Last, a bowl that's not seen heat."
+  end
+
+mdoor_silk:
+  ifnot var ds1_oracle == 1 -> mdoor_nothing
+  if var dragonslayer_used_silk == 1 -> mdoor_nothing
+  take silk 1
+  set dragonslayer_used_silk 1
+  mes "You put the silk into the opening in the door."
+  goto mdoor_check
+
+mdoor_pot:
+  ifnot var ds1_oracle == 1 -> mdoor_nothing
+  if var dragonslayer_used_lobster_pot == 1 -> mdoor_nothing
+  take lobster_pot 1
+  set dragonslayer_used_lobster_pot 1
+  mes "You put the Lobster pot into the opening in the door."
+  goto mdoor_check
+
+mdoor_bowl:
+  ifnot var ds1_oracle == 1 -> mdoor_nothing
+  if var dragonslayer_used_bowl_unfired == 1 -> mdoor_nothing
+  take bowl_unfired 1
+  set dragonslayer_used_bowl_unfired 1
+  mes "You put the unfired bowl into the opening in the door."
+  goto mdoor_check
+
+mdoor_bomb:
+  ifnot var ds1_oracle == 1 -> mdoor_nothing
+  if var dragonslayer_used_wizards_mind_bomb == 1 -> mdoor_nothing
+  take wizards_mind_bomb 1
+  set dragonslayer_used_wizards_mind_bomb 1
+  mes "You pour the Wizard's Mind Bomb into the opening in the door."
+  goto mdoor_check
+
+mdoor_check:
+  ifnot var dragonslayer_used_silk == 1 & var dragonslayer_used_lobster_pot == 1 & var dragonslayer_used_bowl_unfired == 1 & var dragonslayer_used_wizards_mind_bomb == 1 -> end
+  mes "The door opens..."
+  pass
+  end
+
+mdoor_open:
+  ifnot var dragonslayer_used_silk == 1 & var dragonslayer_used_lobster_pot == 1 & var dragonslayer_used_bowl_unfired == 1 & var dragonslayer_used_wizards_mind_bomb == 1 -> mdoor_nothing
+  pass
+  end
+
+mdoor_nothing:
+  mes "Nothing interesting happens."
+  end
+
+oracle_chest:
+  if has mappart3 -> chest_empty
+  if has dragonmap -> chest_empty
+  ifnot var progress >= 2 & var progress < 7 -> chest_empty
+  mesbox "As you open the chest, you notice an inscription on the lid:"
+  mesbox "Here I rest the map to my beloved home. To whoever finds it, I beg of you, let it be. I was honour-bound not to destroy the map piece, but I have used all my magical skill to keep it from being recovered."
+  mesbox "This map leads to the lair of the beast that destroyed my home, devoured my family, and burned to a cinder all that I love. But revenge would not benefit me now, and to disturb this beast is to risk bringing its wrath down upon another land."
+  mesbox "I cannot stop you from taking this map piece now, but think on this: if you can slay the Dragon of Crandor, you are a greater hero than my land ever produced. There is no shame in backing out now."
+  give mappart3 1
+  objbox mappart3 "You find a map piece in the chest."
+  end
+
+chest_empty:
+  mes "You find nothing in the chest."
+  end
+
+champ_door:
+  if in champions_guild_door -> champ_pass
+  if qp >= 32 -> champ_pass
+  mes "You need 32 quest points to enter the Champions' Guild."
+  end
+
+champ_pass:
+  pass
+  end
+
+maze_front:
+  ifnot has melzarkey -> maze_locked
+  pass
+  end
+
+maze_locked:
+  mes "This door is securely locked."
+  end
+
+door_red:
+  take redkey 1
+  goto door_key
+
+door_orange:
+  take orangekey 1
+  goto door_key
+
+door_yellow:
+  take yellowkey 1
+  goto door_key
+
+door_blue:
+  take bluekey 1
+  goto door_key
+
+door_magenta:
+  take magentakey 1
+  goto door_key
+
+door_green:
+  take greenkey 1
+  goto door_key
+
+door_key:
+  mes "The key disintegrates as it unlocks the door."
+  pass
+  end
+
+key_rat:
+  ifnot var progress >= 2 & var progress < 7 -> end
+  drop redkey 1
+  end
+
+key_ghost:
+  ifnot var progress >= 2 & var progress < 7 -> end
+  drop orangekey 1
+  end
+
+key_skeleton:
+  ifnot var progress >= 2 & var progress < 7 -> end
+  drop yellowkey 1
+  end
+
+key_zombie:
+  ifnot var progress >= 2 & var progress < 7 -> end
+  drop bluekey 1
+  end
+
+key_melzar:
+  ifnot var progress >= 2 & var progress < 7 -> end
+  drop magentakey 1
+  end
+
+key_demon:
+  ifnot var progress >= 2 & var progress < 7 -> end
+  drop greenkey 1
+  end
+
+maze_chest:
+  if has mappart1 -> chest_empty
+  if has dragonmap -> chest_empty
+  ifnot var progress >= 2 & var progress < 7 -> chest_empty
+  give mappart1 1
+  objbox mappart1 "You find a map piece in the chest."
+  end
+
+worm:
+  npc "Whut you want?"
+  ifnot var dragonslayer_instructions_wormbrain == 1 & var progress >= 2 & var progress < 7 -> worm_menu_plain
+  if has mappart2 -> worm_menu_plain
+  if has dragonmap -> worm_menu_plain
+  menu "Select an Option"
+    "I believe you've got a piece of map that I need." -> worm_map
+    "What are you in for?" -> worm_in_for
+    "Sorry, thought this was a zoo." -> worm_zoo
+
+worm_menu_plain:
+  menu "Select an Option"
+    "What are you in for?" -> worm_in_for
+    "Sorry, thought this was a zoo." -> worm_zoo
+
+worm_in_for:
+  player "What are you in for?"
+  npc "Me not sure. Me pick some stuff up and take it away."
+  player "Well, did the stuff belong to you?"
+  npc "Umm...no."
+  player "Well, that would be why then."
+  npc "Oh, right."
+  end
+
+worm_zoo:
+  player "Sorry, thought this was a zoo."
+  end
+
+worm_map:
+  player "I believe you've got piece of a map that I need."
+  npc "So? Why should I be giving it to you? What you do for Wormbrain?"
+  goto worm_deal
+
+worm_deal:
+  menu "Select an Option"
+    "I'm not going to do anything for you. Forget it." -> worm_forget
+    "I'll let you live. I could just kill you." -> worm_threat
+    "I suppose I could pay you for the map piece..." -> worm_pay
+    "Where did you get the map piece from?" -> worm_story
+
+worm_forget:
+  player "I'm not going to do anything for you. Forget it."
+  npc "Be dat way then."
+  end
+
+worm_threat:
+  player "I'll let you live. I could just kill you."
+  npc "Ha! Me in here and you out dere. You not get map piece."
+  goto worm_deal
+
+worm_pay:
+  player "I suppose I could pay you for the map piece. Say, 500 coins?"
+  npc "Me not stoopid, it worth at least 10,000 coins!"
+  menu "Select an Option"
+    "You must be joking! Forget it." -> worm_joking
+    "Alright then, 10,000 it is." -> worm_buy
+
+worm_joking:
+  player "You must be joking! Forget it."
+  npc "Fine, you not get map piece."
+  end
+
+worm_buy:
+  player "Alright then, 10,000 coins it is."
+  ifnot has coins 10000 -> worm_poor
+  take coins 10000
+  give mappart2 1
+  objbox mappart2 "You buy the map piece from Wormbrain."
+  npc "Fank you very much! Now me can bribe da guards, hehehe."
+  end
+
+worm_poor:
+  player "Oops, I don't have enough on me."
+  npc "Comes back when you has enough."
+  end
+
+worm_story:
+  player "Where did you get the map piece from?"
+  npc "We rob house of stupid wizard. She very old, not put up much fight at all. Hahaha!"
+  player "Uh... Hahaha."
+  npc "Her house full of pictures of a city on island and old pictures of people. Me not recognise island."
+  npc "Me find map piece. Me not know what it is, but it in locked box so me figure it important."
+  npc "But, by the time me get box open, other goblins gone. Then me not run fast enough and guards catch me."
+  npc "But now you want map piece so must be special! What you do for me to get it?"
+  goto worm_deal
+
+worm_kill:
+  ifnot var dragonslayer_instructions_wormbrain == 1 & var progress >= 2 & var progress < 7 -> end
+  if has mappart2 -> end
+  mes "Wormbrain drops a map piece on the floor."
+  drop mappart2 1
+  end
+
+map_join:
+  ifnot has mappart1 & has mappart2 & has mappart3 -> map_need_more
+  take mappart1 1
+  take mappart2 1
+  take mappart3 1
+  give dragonmap 1
+  objbox dragonmap "You put the three pieces together and assemble a map that shows the route through the reefs to Crandor."
+  end
+
+map_need_more:
+  mes "You still need one more piece of map."
+  end
+
+kla:
+  if var progress >= 3 -> kla_owner
+  ifnot var progress == 2 -> end
+  npc "Hello there! Interested in buying this fine ship? I'm sure I can offer her to you for a much better price than any of those shipwrights ask for!"
+  player "A much better price? What's the catch?"
+  npc "Well, she's not quite seaworthy right now..."
+  player "Not seaworthy? Why would I want to buy her then?"
+  npc "Because this isn't just any ship! This is the Lady Lumbridge, one of the last Crandorian ships! Despite her size, she's one of the most agile ship around!"
+  player "Except she's not seaworthy..."
+  npc "No, but a bit of work will quickly sort that out!"
+  goto kla_menu
+
+kla_menu:
+  menu
+    "I'd like to buy her." -> kla_buy
+    "Why is she damaged?" -> kla_damaged
+    "I think I'll pass." -> kla_pass
+
+kla_pass:
+  player "I think I'll pass."
+  end
+
+kla_damaged:
+  player "Why is she damaged?"
+  npc "Oh, there was no particular accident, just years of wear and tear. It's been a long time since Crandor was destroyed and she's had several owners since then. Unfortunately, not all of them looked after her."
+  goto kla_menu
+
+kla_buy:
+  player "I'd like to buy her."
+  npc "Of course! I'm sure the work needed to do on it wouldn't be too expensive."
+  npc "How does 2,000 gold sound? I'll even throw in my cabin boy, Jenkins, for free! He'll swab the decks and splice the mainsails for you!"
+  menu "Select an Option"
+    "Yep, sounds good." -> kla_yes
+    "I'm not paying that much for a broken boat!" -> kla_no
+
+kla_no:
+  player "I'm not paying that much for a broken boat!"
+  npc "That's fair enough, I suppose."
+  end
+
+kla_yes:
+  player "Yep, sounds good."
+  ifnot has coins 2000 -> kla_poor
+  take coins 2000
+  set progress 3
+  npc "Okey-dokey! She's all yours!"
+  end
+
+kla_poor:
+  player "...except I don't have that kind of money on me..."
+  end
+
+kla_owner:
+  npc "Hello, captain! Here to inspect your new ship? Just a little work and she'll be seaworthy again."
+  goto kla_owner_menu
+
+kla_owner_menu:
+  menu "Select an Option"
+    "So, what needs fixing on the ship?" -> kla_fixing
+    "Would you sail this ship to Crandor for me?" -> kla_sail
+    "What are you going to do now you don't have a ship?" -> kla_lifeguard
+    "Can I board the ship now?" -> kla_board
+
+kla_fixing:
+  if var dragonslayer_ship_fullyfixed == 1 -> kla_fixed
+  player "So, what needs fixing on this ship?"
+  npc "Well, the big gaping hole in the hold is the problem. You'll need a few wooden planks hammered in with steel nails to fix it."
+  goto kla_owner_menu
+
+kla_fixed:
+  npc "I dunno. It looks fine to me."
+  player "But you said it needed fix-"
+  npc "Yes, but that was before you fixed it!"
+  goto kla_owner_menu
+
+kla_sail:
+  player "So would you like to sail this ship to Crandor for me?"
+  npc "Crandor? You're joking, right?"
+  menu "Select an Option"
+    "Yes. Ha ha ha!" -> kla_joke
+    "No. I want to go to Crandor." -> kla_crazy
+
+kla_joke:
+  player "Yes. Ha ha ha!"
+  npc "Crandor's not something we sailors joke about. You can't sail from here to Catherby, or Entrana, or Ardougne without going past that accursed island."
+  npc "You can't get close to it because of the reefs, but you can always see it."
+  npc "Sometimes you can see a dark shape in the sky, circling the island. That's when you have to sail on as quick as you can and pray it's not hungry. Every year, more ships are lost to that dragon."
+  goto kla_owner_menu
+
+kla_crazy:
+  player "No. I want to go to Crandor."
+  npc "Then you must be crazy."
+  npc "That island is surrounded by reefs that would rip this ship to shreds. Even if you found a map, you'd need an experienced captain to stand a chance of getting through"
+  npc "and, even if I could get to it, there's no way I'm going any closer to that dragon than I have to. They say it can destroy whole ships with one bite."
+  goto kla_owner_menu
+
+kla_lifeguard:
+  player "What are you going to do now you don't have a ship?"
+  npc "Oh, I'll be fine. I've got work as Port Sarim's first lifeguard!"
+  goto kla_owner_menu
+
+kla_board:
+  player "Can I board the ship now?"
+  npc "Sure thing, she's all yours."
+  end
+
+hole:
+  if var dragonslayer_ship_fullyfixed == 1 -> end
+  if var progress < 3 -> end
+  ifnot has woodplank -> hole_no_plank
+  ifnot has nails 30 -> hole_no_nails
+  ifnot has hammer -> hole_no_hammer
+  take woodplank 1
+  take nails 30
+  if var dragonslayer_ship_twothird_fixed == 1 -> hole_last
+  if var dragonslayer_ship_onethird_fixed == 1 -> hole_second
+  set dragonslayer_ship_onethird_fixed 1
+  mesbox "You nail a plank over the hole, but you still need more planks to close the hole completely."
+  end
+
+hole_second:
+  set dragonslayer_ship_twothird_fixed 1
+  mesbox "You nail a plank over the hole, but you still need one more plank to close the hole completely."
+  end
+
+hole_last:
+  set dragonslayer_ship_fullyfixed 1
+  mesbox "You nail a final plank over the hole. You have successfully patched the hole in the ship."
+  end
+
+hole_no_plank:
+  mesbox "You'll need to use wooden planks on this hole to patch it up."
+  end
+
+hole_no_nails:
+  mesbox "You need 30 steel nails to attach the plank with."
+  end
+
+hole_no_hammer:
+  mesbox "You need a hammer to force the nails in with."
+  end
+
+ned:
+  if var progress >= 2 & var progress < 7 & var dragonslayer_asked_ned == 1 -> ned_again
+  if var progress >= 2 & var progress < 7 -> ned_first
+  npc "Why, hello there, {lad}. Me friends call me Ned. I was a man of the sea, but it's past me now. Could I be making or selling you some rope?"
+  menu "Select an Option"
+    "Could you make other things apart from rope?" -> pa_ned_other
+    "Yes, I would like some rope." -> end
+    "No thanks, Ned. I don't need any." -> end
+
+ned_first:
+  npc "Why, hello there, {lad}. Me friends call me Ned. I was a man of the sea, but it's past me now. Could I be making or selling you some rope?"
+  menu "Select an Option"
+    "You're a sailor? Could you take me to Crandor?" -> ned_crandor
+    "Could you make other things apart from rope?" -> pa_ned_other
+    "Yes, I would like some rope." -> end
+    "No thanks, Ned. I don't need any." -> end
+
+ned_crandor:
+  player "You're a sailor? Could you take me to the island of Crandor?"
+  npc "Well, I was a sailor. I've not been able to get work at sea these days, though. They say I'm too old."
+  npc "Sorry, where was it you said you wanted to go?"
+  player "To the island of Crandor."
+  npc "Crandor?"
+  npc "But... It would be a chance to sail a ship once more. I'd sail anywhere if it was a chance to sail again."
+  npc "Then again, no captain in his right mind would sail to that island..."
+  npc "Ah, you only live once! I'll do it!"
+  set dragonslayer_asked_ned 1
+  goto ned_where_ship
+
+ned_again:
+  npc "Hello again, {lad}. Something I can help you with? Want to buy some rope perhaps?"
+  menu "Select an option"
+    "Will you take me to Crandor now, then?" -> ned_now
+    "Yes, I would like some rope." -> end
+    "No thanks, Ned. I don't need any." -> end
+
+ned_now:
+  player "Will you take me to Crandor now, then?"
+  npc "I said I would and old Ned is a man of his word!"
+  goto ned_where_ship
+
+ned_where_ship:
+  npc "So, where's your ship?"
+  if var progress >= 3 -> ned_has_ship
+  player "Well, I don't actually have a ship yet."
+  npc "Ah, well. Let me know when you do. The place to look would be Port Sarim."
+  end
+
+ned_has_ship:
+  player "It's the Lady Lumbridge, in Port Sarim."
+  npc "That old pile of junk? Last I heard, she wasn't seaworthy."
+  if var dragonslayer_ship_fullyfixed == 1 -> ned_fixed
+  player "Yes, good point. I'd better go and fix her up."
+  end
+
+ned_fixed:
+  player "I fixed her up!"
+  npc "You did? Excellent!"
+  npc "Just show me the map and we can get ready to go!"
+  if has dragonmap -> ned_map
+  if has mappart1 & has mappart2 & has mappart3 -> ned_parts
+  player "Uh...yeah...about that. I don't actually have a map on me."
+  npc "You'd better go find it, then. I'm not going to go sailing off without a map to show me where to head!"
+  end
+
+ned_map:
+  player "Here you go."
+  take dragonmap 1
+  set progress 7
+  objbox dragonmap "You hand the map to Ned."
+  npc "Excellent! I'll meet you at the ship, then."
+  end
+
+ned_parts:
+  player "Here you go."
+  take mappart1 1
+  take mappart2 1
+  take mappart3 1
+  set progress 7
+  objbox dragonmap "You hand the map parts to Ned."
+  npc "Excellent! I'll meet you at the ship, then."
+  end
+
+ned_ship:
+  if var progress >= 8 -> ned_crandor_shore
+  ifnot var progress == 7 -> end
+  npc "Ah! There you are! Ready to go?"
+  menu
+    "Yep lets go!" -> ned_sail
+    "No I'm not quite ready yet..." -> ned_wait
+
+ned_wait:
+  player "No I'm not quite ready yet..."
+  npc "Well, you go do whatever you need to do. I'll wait here for you until you're ready."
+  end
+
+ned_sail:
+  player "Yep lets go!"
+  mes "You feel the ship begin to move..."
+  mes "The ship is sailing across the ocean..."
+  tele 2851 3235 0
+  set progress 8
+  delay 11
+  mesbox "You hear a loud crack as the ship comes to a juddering halt."
+  npc "Um... I think we're there. I probably should have paid closer attention."
+  player "Gee.. you think?"
+  end
+
+ned_crandor_shore:
+  menu
+    "Is the ship ready to sail back?" -> ned_stranded
+    "So are you enjoying this exotic island vacation?" -> end
+
+ned_stranded:
+  player "Is the ship ready to sail back?"
+  npc "Well when we arrived, the ship took a nasty jar from those rocks. We may be stranded."
+  end
+
+elvarg_slain:
+  ifnot var progress == 8 -> end
+  set progress 9
+  ifnot slots >= 1 -> end
+  give dragon_slayer_qip_elvargs_head 1
+  mes "You cut off Elvarg's head as proof of your victory!"
+  end
+
+# lostcity lady_lumbridge.rs2: the gangplank boards the Lady Lumbridge once she is bought (until Dragon Slayer I is done), onto the deck two
+# tiles past it; leaving lands two tiles back on the quay. Klarense's "stay off my ship" line needs him within 5 tiles and is not modelled.
+ll_board:
+  if status quest_dragonslayer1 done -> end
+  ifnot var progress >= 3 -> end
+  mes "You board the ship."
+  tele 3047 3207 1
+  end
+
+ll_leave:
+  mes "You disembark the ship."
+  tele 3047 3204 0
+  end
+
+# Elvarg's lair: the wall is climbed over either way (wiki Dragon Slayer I: "climb over the wall to enter Elvarg's lair").
+elvarg_wall:
+  pass
+  end
+
+# lostcity crandor.rs2 dragonsecretdoor: from the Crandor side it is found (varbit dragonslayer_crandor_found_secret_door) and opens; from
+# Karamja only once found or after the quest (shortest-path transports.tsv: 2836 9599 -> 9600 needs varbit 3741=1).
+ds1_secret:
+  if in ds1_secret_crandor -> ds1_secret_found
+  if var dragonslayer_crandor_found_secret_door == 1 -> ds1_secret_pass
+  if status quest_dragonslayer1 done -> ds1_secret_pass
+  mes "Nothing interesting happens."
+  end
+
+ds1_secret_found:
+  if var dragonslayer_crandor_found_secret_door == 1 -> ds1_secret_pass
+  mes "You found a secret door!"
+  mes "You remember where the secret door is for future reference."
+  set dragonslayer_crandor_found_secret_door 1
+  goto ds1_secret_pass
+
+ds1_secret_pass:
+  pass
+  end

@@ -1,0 +1,480 @@
+# Tree Gnome Village. Dialogue and flow: lostcity-content quest_tree (quest_tree.rs2, khazard_warlord.rs2, tracker_gnome.rs2) and
+# areas/area_gnome/scripts/{king_bolren,commander_montai}.rs2, checked against wiki Tree Gnome Village. Stages (lostcity
+# quest_tree.constant): 1 started, 2 Montai asked for logs, 3 logs given, 4 finding trackers, 5 ballista fired, 6 orb taken, 7 first orb
+# returned, 8 warlord defeated, then the cache endstate. Elkoy's guided walks out of the maze land on 0_39_49_8_56 = 2504,3192,0.
+# The ballista takes height 4, x 3, y 5 (lostcity catabow; the trackers give the same three). Climbing the crumbled wall (2509,3253) ends at
+# 2509,3255 (lostcity agility_exactmove from its south tile plus the one-tile teleport). The warlord is a multinpc on khazard_warlord_fighting: talking sets it (the
+# chat view hides) and spawns the agent's own khazard_warlord_combat at the warlord's spawn (2457,3302,0); its kill gives the orbs (lostcity inv_add). The orb ceremony is its 10 ticks of chant delays (4 x 1 + 6).
+# The stronghold's front door (khazard_stronghold_door, lostcity [oploc1,khazard_stronghold_door]) opens only from inside (north of it):
+# the agent passes; from outside it is locked (the wiki Quick guide: "Exit the stronghold through the front door").
+# Rewards: wiki Tree Gnome Village, Rewards: 2 QP, 11,450 Attack XP (cache row), gnome amulet.
+quest quest_treegnomevillage
+world logs
+reward gnome_amulet 1
+
+on talk king_bolren -> tg_bolren
+on talk commander_montai -> tg_montai
+on talk tracker1 -> tg_tracker1
+on talk tracker2 ap -> tg_tracker2
+on talk tracker3 -> tg_tracker3
+on oploc catabow "Fire" -> tg_ballista
+on oploc khazzacklowwall "Climb-over" -> tg_wall
+on oploc khazard_stronghold_door "Open" -> tg_door
+on oploc chestclosed_khazard "Open" -> tg_chest
+on oploc chestopen_khazard "Search" -> tg_chest
+on talk khazard_warlord_chat -> tg_warlord
+on kill khazard_warlord_combat -> tg_warlord_dead
+
+tg_bolren:
+  if status quest_treegnomevillage done -> tg_bolren_done
+  if var progress == 1 -> tg_bolren_1
+  if var progress >= 2 & var progress <= 5 -> tg_bolren_battle
+  if var progress == 6 -> tg_bolren_orb
+  if var progress == 7 -> tg_bolren_doomed
+  if var progress == 8 -> tg_bolren_orbs
+  player "Hello."
+  npc "Well hello stranger. My name's Bolren, I'm the king of the tree gnomes."
+  npc "I'm surprised you made it in, maybe I made the maze too easy."
+  player "Maybe."
+  npc "I'm afraid I have more serious concerns at the moment. Very serious."
+  menu
+    "I'll leave you to it then." -> tg_bolren_leave
+    "Can I help at all?" -> tg_bolren_help
+
+tg_bolren_leave:
+  player "I'll leave you to it then."
+  npc "Ok, take care."
+  end
+
+tg_bolren_help:
+  player "Can I help at all?"
+  npc "I'm glad you asked."
+  npc "The truth is my people are in grave danger. We have always been protected by the Spirit Tree. No creature of dark can harm us while its three orbs are in place."
+  npc "We are not a violent race, but we fight when we must. Many gnomes have fallen battling the dark forces of Khazard to the North."
+  npc "We became desperate, so we took one orb of protection to the battlefield. It was a foolish move."
+  npc "Khazard troops seized the orb. Now we are completely defenceless."
+  player "How can I help?"
+  npc "You would be a huge benefit on the battlefield. If you would go there and try to retrieve the orb, my people and I will be forever grateful."
+  menu
+    "I would be glad to help." -> tg_bolren_yes
+    "I'm sorry but I won't be involved." -> tg_bolren_no
+
+tg_bolren_no:
+  player "I'm sorry but I won't be involved."
+  npc "Ok then, travel safe."
+  end
+
+tg_bolren_yes:
+  player "I would be glad to help."
+  set progress 1
+  npc "Thank you. The battlefield is to the north of the maze. Commander Montai will inform you of their current situation."
+  npc "That is if he's still alive."
+  npc "My assistant shall guide you out. Good luck friend, try your best to return the orb."
+  tele 2504 3192 0
+  end
+
+tg_bolren_1:
+  player "Hello Bolren."
+  npc "Hello traveller, we must retrieve the orb. It's being held by Khazard troops north of here."
+  player "Ok, I'll try my best."
+  end
+
+tg_bolren_battle:
+  player "Hello Bolren."
+  npc "The orb is being held at the battlefield north of the maze."
+  end
+
+tg_bolren_orb:
+  ifnot has orb_of_protection -> tg_bolren_noorb
+  player "I have the orb."
+  npc "Oh my... The misery, the horror!"
+  player "King Bolren, are you OK?"
+  npc "Thank you traveller, but it's too late. We're all doomed."
+  player "What happened?"
+  npc "They came in the night. I don't know how many, but enough."
+  player "Who?"
+  npc "Khazard troops. They slaughtered anyone who got in their way. Women, children, my wife."
+  player "I'm sorry."
+  npc "They took the other orbs, now we are defenceless."
+  player "Where did they take them?"
+  npc "They headed north of the stronghold. A warlord carries the orbs."
+  menu
+    "I will find the warlord and bring back the orbs." -> tg_bolren_warlord
+    "I'm sorry but I can't help." -> tg_bolren_cant
+
+tg_bolren_noorb:
+  player "Hello Bolren."
+  npc "Do you have the orb?"
+  player "No, I'm afraid not."
+  npc "Please, we must have the orb if we are to survive."
+  end
+
+tg_bolren_cant:
+  player "I'm sorry but I can't help."
+  npc "I understand, this isn't your battle."
+  end
+
+tg_bolren_warlord:
+  player "I will find the warlord and bring back the orbs."
+  npc "You are brave, but this task will be tough even for you. I wish you the best of luck. Once again you are our only hope."
+  set progress 7
+  take orb_of_protection 1
+  npc "I will safeguard this orb and pray for your safe return. My assistant will guide you out."
+  tele 2504 3192 0
+  end
+
+tg_bolren_doomed:
+  player "Hello Bolren."
+  npc "The orbs are gone, taken north of the battlefield by a Khazard warlord. We're all doomed."
+  end
+
+tg_bolren_orbs:
+  player "Bolren, I have returned."
+  npc "You made it back! Do you have the orbs?"
+  ifnot has orbs_of_protection -> tg_bolren_noorbs
+  player "I have them here."
+  npc "Hooray, you're amazing. I didn't think it was possible but you've saved us."
+  npc "Once the orbs are replaced we will be safe once more. We must begin the ceremony immediately."
+  player "What does the ceremony involve?"
+  npc "The spirit tree has looked over us for centuries. Now we must pay our respects."
+  take orbs_of_protection 1
+  complete
+  mesbox "The gnomes begin to chant. Meanwhile, King Bolren holds the orbs of protection out in front of him."
+  delay 10
+  mesbox "The orbs of protection come to rest gently in the branches of the ancient spirit tree."
+  npc king_bolren "Now at last my people are safe once more. We can live in peace again."
+  player "I'm pleased I could help."
+  npc king_bolren "You are modest brave traveller."
+  npc king_bolren "Please, for your efforts take this amulet. It's made from the same sacred stone as the orbs of protection. It will help keep you safe on your journeys."
+  player "Thank you King Bolren."
+  npc king_bolren "The tree has many other powers, some of which I cannot reveal. As a friend of the gnome people, I can now allow you to use the tree's magic to teleport to other trees grown from related seeds."
+  end
+
+tg_bolren_noorbs:
+  player "No, I'm afraid not."
+  npc "Please, we must have the orbs if we are to survive."
+  end
+
+tg_bolren_done:
+  player "Hello again, Bolren."
+  npc "Hello there. It's good to see you again."
+  end
+
+tg_montai:
+  if var progress == 1 -> tg_montai_1
+  if var progress == 2 -> tg_montai_logs
+  if var progress == 3 -> tg_montai_3
+  if var progress == 4 -> tg_montai_4
+  if var progress == 5 -> tg_montai_5
+  if var progress == 6 -> tg_montai_6
+  if var progress >= 7 -> tg_montai_after
+  player "Hello."
+  npc "I can't talk now. Can't you see we're trying to win a battle here? If we can't hold back Khazard's men we're all doomed."
+  end
+
+tg_montai_1:
+  player "Hello."
+  npc "Hello traveller, are you here to help or just to watch?"
+  player "I've been sent by King Bolren to retrieve the orb of protection."
+  npc "Excellent we need all the help we can get."
+  npc "I'm commander Montai. The orb is in the Khazard stronghold to the north, but until we weaken their defences we can't get close."
+  player "What can I do?"
+  npc "Firstly we need to strengthen our own defences. We desperately need wood to make more battlements, once the battlements are gone it's all over. Six loads of normal logs should do it."
+  menu
+    "Ok, I'll gather some wood." -> tg_montai_wood
+    "Sorry, I no longer want to be involved." -> tg_montai_no
+
+tg_montai_wood:
+  player "Ok, I'll gather some wood."
+  set progress 2
+  npc "Please be as quick as you can, I don't know how much longer we can hold out."
+  end
+
+tg_montai_no:
+  player "Sorry I no longer want to be involved."
+  npc "That's a shame, we could have done with your help."
+  end
+
+tg_montai_logs:
+  player "Hello."
+  ifnot has logs 6 -> tg_montai_nologs
+  npc "Hello again, we're still desperate for wood soldier."
+  take logs 6
+  set progress 3
+  player "I have some here. (You give six loads of logs to the commander.)"
+  npc "That's excellent, now we can make more defensive battlements. Give me a moment to organise the troops and then come speak to me. I'll inform you of our next phase of attack."
+  end
+
+tg_montai_nologs:
+  npc "Hello again, we're still desperate for wood soldier. We need six loads of normal logs."
+  player "I'll see what I can do."
+  npc "Thank you."
+  end
+
+tg_montai_3:
+  player "How are you doing Montai?"
+  npc "We're hanging in there soldier. For the next phase of our attack we need to breach their stronghold."
+  npc "The ballista can break through the stronghold wall, and then we can advance and seize back the orb."
+  player "So what's the problem?"
+  npc "From this distance we can't get an accurate enough shot. We need the correct coordinates of the stronghold for a direct hit. I've sent out three tracker gnomes to gather them."
+  player "Have they returned?"
+  npc "I'm afraid not, and we're running out of time. I need you to go into the heart of the battlefield, find the trackers, and bring back the coordinates."
+  npc "Do you think you can do it?"
+  menu
+    "No, I've had enough of your battle." -> tg_montai_enough
+    "I'll try my best." -> tg_montai_try
+
+tg_montai_enough:
+  player "No, I've had enough of your battle."
+  npc "I understand, this isn't your fight."
+  end
+
+tg_montai_try:
+  player "I'll try my best."
+  npc "Thank you, you're braver than most."
+  set progress 4
+  npc "I don't know how long I will be able to hold out. Once you have the coordinates come back and fire the ballista right into those monsters."
+  npc "If you can retrieve the orb and bring safety back to my people, none of the blood spilled on this field will be in vain."
+  end
+
+tg_montai_4:
+  player "Hello."
+  npc "Hello warrior. We need the coordinates for a direct hit from the ballista. Once you have a direct hit you will be able to enter the stronghold and retrieve the orb."
+  end
+
+tg_montai_5:
+  player "I've breached the stronghold."
+  npc "I saw, that was a beautiful sight. The Khazard troops didn't know what hit them."
+  npc "Now is the time to retrieve the orb. It's all in your hands. I'll be praying for you."
+  end
+
+tg_montai_6:
+  player "I have the orb of protection."
+  npc "Incredible, for a human you really are something."
+  player "Thanks... I think!"
+  npc "I'll stay here with my troops and try and hold Khazard's men back. You return the orb to the gnome village. Go as quick as you can, the village is still unprotected."
+  end
+
+tg_montai_after:
+  player "Hello Montai, how are you?"
+  npc "I'm ok, this battle is going to take longer to win than I expected. The Khazard troops won't give up even without the orb."
+  player "Hang in there."
+  end
+
+tg_tracker1:
+  ifnot var progress == 4 -> tg_tracker_busy
+  player "Do you know the coordinates of the Khazard stronghold?"
+  npc "I managed to get one, although it wasn't easy."
+  npc "The height coordinate is 4."
+  player "Well done."
+  npc "The other two tracker gnomes should have the other coordinates if they're still alive."
+  player "OK, take care."
+  end
+
+tg_tracker_busy:
+  player "Hello."
+  npc "I can't talk now. Can't you see we're trying to win a battle here?"
+  end
+
+tg_tracker2:
+  ifnot var progress == 4 -> tg_tracker2_busy
+  player "Are you OK?"
+  npc "They caught me spying on the stronghold. They beat and tortured me."
+  npc "But I didn't crack. I told them nothing. They can't break me!"
+  player "I'm sorry little man."
+  npc "Don't be. I have the position of the stronghold!"
+  npc "The y coordinate is 5."
+  player "Well done."
+  npc "Now leave before they find you and all is lost."
+  player "Hang in there."
+  npc "Go!"
+  end
+
+tg_tracker2_busy:
+  player "Hello."
+  npc "I can't talk now. If the guards catch me I'll be dead gnome meat."
+  end
+
+tg_tracker3:
+  ifnot var progress == 4 -> tg_tracker_busy
+  player "Are you OK?"
+  npc "OK? Who's OK? Not me! Hee hee!"
+  player "What's wrong?"
+  npc "You can't see me, no one can. Monsters, demons, they're all around me!"
+  player "What do you mean?"
+  npc "They're dancing, all of them, hee hee."
+  mesbox "He's clearly lost the plot."
+  player "Do you have the coordinate for the Khazard stronghold?"
+  npc "Who holds the stronghold?"
+  player "What?"
+  npc "More than me, less than our feet."
+  player "You're mad."
+  npc "More than we, and Khazard's men are beat."
+  mesbox "The toll of war has affected his mind."
+  player "I'll pray for you little man."
+  npc "All day we pray in the hay, hee hee."
+  end
+
+tg_ballista:
+  if var progress < 4 -> tg_ballista_damaged
+  if var progress > 4 -> tg_ballista_breached
+  mesbox "To fire the ballista you must first set the coordinates."
+  menu "Enter the height-coordinate of the stronghold"
+    "0001" -> tg_h_wrong
+    "0002" -> tg_h_wrong
+    "0003" -> tg_h_wrong
+    "0004" -> tg_h_right
+    "0005" -> tg_h_wrong
+
+tg_ballista_damaged:
+  mesbox "The ballista is damaged. It cannot be used until the gnomes have finished their repairs."
+  end
+
+tg_ballista_breached:
+  mesbox "The Khazard stronghold has already been breached."
+  end
+
+tg_h_wrong:
+  menu "Enter the x-coordinate of the stronghold"
+    "0001" -> tg_x_wrong
+    "0002" -> tg_x_wrong
+    "0003" -> tg_x_wrong
+    "0004" -> tg_x_wrong
+    "0005" -> tg_x_wrong
+
+tg_h_right:
+  menu "Enter the x-coordinate of the stronghold"
+    "0001" -> tg_x_wrong
+    "0002" -> tg_x_wrong
+    "0003" -> tg_x_right
+    "0004" -> tg_x_wrong
+    "0005" -> tg_x_wrong
+
+tg_x_wrong:
+  menu "Enter the y-coordinate of the stronghold"
+    "0001" -> tg_miss
+    "0002" -> tg_miss
+    "0003" -> tg_miss
+    "0004" -> tg_miss
+    "0005" -> tg_miss
+
+tg_x_right:
+  menu "Enter the y-coordinate of the stronghold"
+    "0001" -> tg_miss
+    "0002" -> tg_miss
+    "0003" -> tg_miss
+    "0004" -> tg_miss
+    "0005" -> tg_hit
+
+tg_miss:
+  mesbox "You fire the ballista. The huge spear flies through the air..."
+  delay 1
+  mesbox "...straight over the Khazard stronghold, into the valleys beyond. You've missed the target."
+  end
+
+tg_hit:
+  mesbox "You fire the ballista. The huge spear flies through the air..."
+  delay 1
+  mesbox "...and screams down directly into the Khazard stronghold. A deafening crash echoes over the battlefield as the front entrance is reduced to rubble."
+  set progress 5
+  end
+
+tg_wall:
+  ifnot side south -> tg_wall_far
+  if var progress < 5 -> tg_wall_damaged
+  mesbox "The wall has been reduced to rubble. It should be possible to climb over the remains."
+  delay 2
+  tele 2509 3255 0
+  end
+
+tg_door:
+  if side north -> tg_door_out
+  if var progress >= 4 -> tg_door_inside
+  mes "The door is locked from the inside."
+  end
+
+tg_door_inside:
+  mesbox "The door seems to be locked from the inside. I'll need to find another way to get in."
+  end
+
+tg_door_out:
+  pass
+  end
+
+tg_wall_far:
+  mes "You can't get over the wall from this side."
+  end
+
+tg_wall_damaged:
+  mes "The wall is damaged, but not enough to climb."
+  end
+
+tg_chest:
+  if var progress < 5 -> tg_chest_nothing
+  if var progress > 6 -> tg_chest_nothing
+  if has orb_of_protection -> tg_chest_nothing
+  ifnot var progress == 5 -> tg_chest_orb
+  set progress 6
+  goto tg_chest_orb
+
+tg_chest_orb:
+  give orb_of_protection 1
+  mesbox "You search the chest. Inside you find the gnomes' stolen orb of protection."
+  end
+
+tg_chest_nothing:
+  mes "You search the chest, but find nothing."
+  end
+
+tg_warlord:
+  if var progress == 6 -> tg_warlord_6
+  if var progress == 7 -> tg_warlord_7
+  if var progress >= 8 -> tg_warlord_8
+  player "Hello, how are you?"
+  npc "Don't speak to me you insignificant wretch! Die in the name of Khazard!"
+  goto tg_warlord_fight
+
+tg_warlord_6:
+  player "Hello there."
+  npc "You think you're so clever. You know nothing!"
+  player "What?"
+  npc "I'll crush you and those pesky little green men!"
+  goto tg_warlord_fight
+
+tg_warlord_7:
+  player "You there, stop!"
+  npc "Go back to your pesky little green friends."
+  player "I've come for the orbs."
+  npc "You're out of your depth traveller. These orbs are part of a much larger picture."
+  player "They're stolen goods, now give them here!"
+  npc "Ha, you really think you stand a chance? I'll crush you."
+  goto tg_warlord_fight
+
+tg_warlord_8:
+  player "I thought I killed you?"
+  npc "Fool, warriors blessed by Khazard don't die. You can't kill that which is already dead. However I can kill you!"
+  goto tg_warlord_fight
+
+tg_warlord_fight:
+  set khazard_warlord_fighting 1
+  spawn khazard_warlord_combat 2457 3302 0
+  end
+
+tg_warlord_dead:
+  set khazard_warlord_fighting 0
+  ifnot var progress == 7 -> tg_warlord_dead_again
+  set progress 8
+  give orbs_of_protection 1
+  mesbox "As the warlord falls to the ground, a ghostly vapour floats upwards from his battle worn armour. Out of sight you hear a shrill scream in the still air of the valley. You search his satchel and find the orbs of protection."
+  end
+
+tg_warlord_dead_again:
+  ifnot var progress == 8 -> end
+  if has orbs_of_protection -> tg_warlord_vapour
+  give orbs_of_protection 1
+  mesbox "As the warlord falls to the ground, a ghostly vapour floats upwards from his battle worn armour. Out of sight you hear a shrill scream in the still air of the valley. You search his satchel and find the orbs of protection."
+  end
+
+tg_warlord_vapour:
+  mesbox "As the warlord falls to the ground, a ghostly vapour floats upwards from his battle-worn armour. Out of sight you hear a shrill scream in the still air of the valley."
+  end

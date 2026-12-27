@@ -1,0 +1,18 @@
+# The Edgeville trapdoor into the Edgeville Dungeon (OpenRune EdgevilleLocs.kt: trapdoor Open changes it to trapdoor_open for 500 ticks,
+# trapdoor_open Climb-down at 3097,3468 telejumps to 3096,9867; lostcity general_use/trapdoors.rs2 the same lines). Opening and climbing
+# are one op, as the Priest in Peril and Desert Treasure I trapdoors here.
+on oploc trapdoor "Open" at 3097 3468 0 -> edgeville_trapdoor
+
+edgeville_trapdoor:
+  mes "You climb down through the trapdoor..."
+  tele 3096 9867 0
+  end
+
+# Manholes (lostcity general_use/manholes.rs2: manholeclosed Open changes it to manholeopen and adds the cover beside it for 400 ticks,
+# manholeopen Climb-down telejumps 6400 north of the player): the Varrock Sewers entrance. Opening and climbing are one op, as above.
+on oploc manholeclosed "Open" -> manhole
+
+manhole:
+  mes "You climb down through the manhole."
+  tele_rel 0 6400
+  end

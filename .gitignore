@@ -5,6 +5,14 @@ pufferlib/puffernet.c
 logs/
 logs_release/
 ocean/osrs/data/
+ocean/osrs/osrs_obj_names_generated.h
+ocean/osrs/osrs_obj_table_generated.h
+ocean/osrs/osrs_xp_table_generated.h
+ocean/osrs/world/gen/.tables-sha256
+ocean/osrs/world/gen/**/*_generated.h
+!ocean/osrs/world/gen/weapon_poses_generated.h
+ocean/osrs/world/gen/quests/quests.tsv
+ocean/osrs/world/gen/skill_rows.tsv
 
 # Build dir
 build/

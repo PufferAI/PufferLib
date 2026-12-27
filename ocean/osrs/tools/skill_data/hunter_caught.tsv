@@ -1,0 +1,9 @@
+# creature page	caught loc gameval	source
+Crimson swift	hunting_ojibway_trap_full_coloured	cache full-snare variants are named by habitat, not bird: assigned by habitat (crimson red = coloured)
+Golden warbler	hunting_ojibway_trap_full_desert	cache full-snare variant by habitat (Uzer desert)
+Copper longtail	hunting_ojibway_trap_full_woodland	cache full-snare variant by habitat (Piscatoris woodland)
+Cerulean twitch	hunting_ojibway_trap_full_polar	cache full-snare variant by habitat (Rellekka polar)
+Tropical wagtail	hunting_ojibway_trap_full_jungle	cache full-snare variant by habitat (Feldip jungle)
+Chinchompa (Hunter)	hunting_boxtrap_full_chinchompa	cache gameval
+Carnivorous chinchompa	hunting_boxtrap_full_chinchompa_big	cache gameval
+Black chinchompa (Hunter)	hunting_boxtrap_full_chinchompa_black	cache gameval

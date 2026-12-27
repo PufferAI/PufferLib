@@ -1,0 +1,329 @@
+# The God Wars Dungeon hole (wiki God Wars Dungeon, Transportation: a rope used on the hole the first time, then climb down): the rope is
+# spent and stays tied for good (cache multiloc godwars_entrance_multi on varbit godwars_entrance_rope, Tie-rope on the bare hole, Climb-down
+# once tied). Landing: shortest-path transports.tsv (2882 5311 2), climbing as the generic ladder (p_delay(0), then the jump). The chill and
+# the god-item aggression are not built.
+on useloc rope godwars_entrance_groundhole01 -> gwd_tie
+on oploc godwars_entrance_groundhole01 "Tie-rope" -> gwd_tie
+on oploc godwars_entrance_groundhole02 "Climb-down" -> gwd_climb
+
+gwd_tie:
+  ifnot has rope 1 -> end
+  take rope 1
+  set godwars_entrance_rope 1
+  end
+
+gwd_climb:
+  delay 0
+  tele 2882 5311 2
+  end
+
+# Bandos' Stronghold (wiki God Wars Dungeon, Bandos' Stronghold: 70 Strength and a hammer to hit the big door's gong, the player then enters;
+# leaving needs neither). The big door (godwars_icecave_bandos_door, a west wall at 2851,5333) parts the stronghold (west) from the main
+# hall; landings are the tiles either side of it. Not built: warhammers, the Elder maul and the Imcando hammer in place of a hammer, the gong.
+area gwd_bandos_hall 2851 5330 2858 5336 2
+
+on oploc godwars_icecave_bandos_door "Open" -> gwd_bandos_door
+
+gwd_bandos_door:
+  ifnot in gwd_bandos_hall -> gwd_bandos_out
+  ifnot stat strength >= 70 -> end
+  ifnot has hammer 1 -> end
+  tele 2850 5333 2
+  end
+
+gwd_bandos_out:
+  tele 2851 5333 2
+  end
+
+# Saradomin's Encampment (wiki God Wars Dungeon, Saradomin's Encampment: 70 Agility, not boostable; a rope tied to the rock by the
+# waterfall and another to the rock inside, both for good). The rocks are multilocs on godwars_saradomin_rope1 and _rope2 (osrs-dumps
+# dump.loc godwars_rock_rope_multi1/2 and their _bottom pair): unroped they offer Tie-rope, roped Climb-down above and Climb-up below.
+# Landings: shortest-path transports.tsv. Not built: the agility check on the climbs (the wiki names it for entry only).
+on useloc rope godwars_rock_no_rope1 -> gwd_sara_tie1
+on oploc godwars_rock_no_rope1 "Tie-rope" -> gwd_sara_tie1
+on useloc rope godwars_rock_no_rope2 -> gwd_sara_tie2
+on oploc godwars_rock_no_rope2 "Tie-rope" -> gwd_sara_tie2
+on oploc godwars_rock_rope1 "Climb-down" -> gwd_sara_down1
+on oploc godwars_rock_rope2 "Climb-down" -> gwd_sara_down2
+on oploc godwars_rock_rope_bottom1 "Climb-up" at 2914 5300 1 -> gwd_sara_up1
+on oploc godwars_rock_rope_bottom1 "Climb-up" at 2920 5274 0 -> gwd_sara_up2
+
+gwd_sara_tie1:
+  ifnot stat agility >= 70 -> end
+  ifnot has rope 1 -> end
+  take rope 1
+  set godwars_saradomin_rope1 1
+  end
+
+gwd_sara_tie2:
+  ifnot stat agility >= 70 -> end
+  ifnot has rope 1 -> end
+  take rope 1
+  set godwars_saradomin_rope2 1
+  end
+
+gwd_sara_down1:
+  tele 2914 5300 1
+  end
+
+gwd_sara_down2:
+  tele 2920 5274 0
+  end
+
+gwd_sara_up1:
+  tele 2912 5299 2
+  end
+
+gwd_sara_up2:
+  tele 2919 5276 1
+  end
+
+# Armadyl's Eyrie (wiki Pillar (God Wars Dungeon): 70 Ranged, not boostable, a crossbow and a mith grapple; wiki God Wars Dungeon,
+# Armadyl's Eyrie: the crate just inside gives a spare mith grapple and a bronze crossbow). The pillar (godwars_grapple_pillar, 2871,5270)
+# leans over the chasm from the Eyrie's side (the crate's, south): from the hall it is grappled across the chasm at approach range, from
+# the Eyrie it stands beside the agent. Landings: the open tiles below the pillar and across the chasm, not sourced. Not built: the
+# crossbows past the list below (the Armadyl and Zaryte crossbows among them), the grapple's rope and swing.
+area gwd_eyrie_side 2856 5255 2880 5272 2
+
+on oploc godwars_grapple_pillar "Grapple" ap -> gwd_grapple
+on oploc godwars_crate "Search" -> gwd_crate
+
+gwd_grapple:
+  ifnot stat ranged >= 70 -> end
+  ifnot worn xbows_grapple_tip_bolt_mithril_rope -> end
+  if worn crossbow -> gwd_grapple_go
+  if worn phoenix_crossbow -> gwd_grapple_go
+  if worn dttd_bone_crossbow -> gwd_grapple_go
+  if worn hunting_crossbow -> gwd_grapple_go
+  if worn hunting_crossbow_sunlight -> gwd_grapple_go
+  if worn xbows_crossbow_bronze -> gwd_grapple_go
+  if worn xbows_crossbow_blurite -> gwd_grapple_go
+  if worn xbows_crossbow_iron -> gwd_grapple_go
+  if worn xbows_crossbow_steel -> gwd_grapple_go
+  if worn xbows_crossbow_mithril -> gwd_grapple_go
+  if worn xbows_crossbow_adamantite -> gwd_grapple_go
+  if worn xbows_crossbow_runite -> gwd_grapple_go
+  if worn xbows_crossbow_dragon -> gwd_grapple_go
+  if worn br_xbows_crossbow_runite -> gwd_grapple_go
+  if worn br_xbows_crossbow_dragon -> gwd_grapple_go
+  end
+
+gwd_grapple_go:
+  if in gwd_eyrie_side -> gwd_grapple_back
+  tele 2871 5269 2
+  end
+
+gwd_grapple_back:
+  tele 2872 5279 2
+  end
+
+gwd_crate:
+  if has xbows_grapple_tip_bolt_mithril_rope 1 -> gwd_crate_bow
+  if worn xbows_grapple_tip_bolt_mithril_rope -> gwd_crate_bow
+  give xbows_grapple_tip_bolt_mithril_rope 1
+  goto gwd_crate_bow
+
+gwd_crate_bow:
+  if has crossbow 1 -> end
+  if worn crossbow -> end
+  if has phoenix_crossbow 1 -> end
+  if worn phoenix_crossbow -> end
+  if has dttd_bone_crossbow 1 -> end
+  if worn dttd_bone_crossbow -> end
+  if has hunting_crossbow 1 -> end
+  if worn hunting_crossbow -> end
+  if has hunting_crossbow_sunlight 1 -> end
+  if worn hunting_crossbow_sunlight -> end
+  if has xbows_crossbow_bronze 1 -> end
+  if worn xbows_crossbow_bronze -> end
+  if has xbows_crossbow_blurite 1 -> end
+  if worn xbows_crossbow_blurite -> end
+  if has xbows_crossbow_iron 1 -> end
+  if worn xbows_crossbow_iron -> end
+  if has xbows_crossbow_steel 1 -> end
+  if worn xbows_crossbow_steel -> end
+  if has xbows_crossbow_mithril 1 -> end
+  if worn xbows_crossbow_mithril -> end
+  if has xbows_crossbow_adamantite 1 -> end
+  if worn xbows_crossbow_adamantite -> end
+  if has xbows_crossbow_runite 1 -> end
+  if worn xbows_crossbow_runite -> end
+  if has xbows_crossbow_dragon 1 -> end
+  if worn xbows_crossbow_dragon -> end
+  if has br_xbows_crossbow_runite 1 -> end
+  if worn br_xbows_crossbow_runite -> end
+  if has br_xbows_crossbow_dragon 1 -> end
+  if worn br_xbows_crossbow_dragon -> end
+  give xbows_crossbow_bronze 1
+  end
+
+# The generals' chambers (wiki Kill count, Acquiring essence in God Wars Dungeon: 40 essence from the god's followers opens the general's
+# big door, the generals and their bodyguards count too, the counter stops at 4000, and leaving the dungeon removes it all; wiki God Wars
+# Dungeon, Changes: the boss room doors are entrances only and the altars' Teleport lets you out). Followers by the cache's names
+# (osrs-dumps dump.npc godwars_*), counters the cache's godwars_counter_<god> varbits. The big doors are the godwars_entrance multilocs'
+# normal view; a door spends 40 and lands inside, the altar lands outside its door (both tiles beside the door, the altar's not sourced).
+# Not built: the combat achievement discounts, the ecumenical key, the private (instanced) view, the reset on leaving by a teleport or a death
+# (only the rope out resets), and the counter's MAX line.
+on dienpc godwars_saradomin_avatar -> gwd_kc_saradomin
+on dienpc godwars_saradomin_unicorn -> gwd_kc_saradomin
+on dienpc godwars_saradomin_lion -> gwd_kc_saradomin
+on dienpc godwars_saradomin_centaur -> gwd_kc_saradomin
+on dienpc godwars_ancient_saradomin_wizard -> gwd_kc_saradomin
+on dienpc godwars_spiritual_saradomin_warrior -> gwd_kc_saradomin
+on dienpc godwars_spiritual_saradomin_ranger -> gwd_kc_saradomin
+on dienpc godwars_spiritual_saradomin_mage -> gwd_kc_saradomin
+on dienpc godwars_saradomin_knight_1 -> gwd_kc_saradomin
+on dienpc godwars_saradomin_knight_2 -> gwd_kc_saradomin
+on dienpc godwars_bandos_avatar -> gwd_kc_bandos
+on dienpc godwars_sergeant_goblin1 -> gwd_kc_bandos
+on dienpc godwars_sergeant_goblin2 -> gwd_kc_bandos
+on dienpc godwars_sergeant_goblin3 -> gwd_kc_bandos
+on dienpc godwars_ancient_ogre -> gwd_kc_bandos
+on dienpc godwars_ancient_jogre -> gwd_kc_bandos
+on dienpc godwars_ancient_cyclops -> gwd_kc_bandos
+on dienpc godwars_ancient_cyclops2 -> gwd_kc_bandos
+on dienpc godwars_ancient_ork1 -> gwd_kc_bandos
+on dienpc godwars_ancient_ork2 -> gwd_kc_bandos
+on dienpc godwars_ancient_ork3 -> gwd_kc_bandos
+on dienpc godwars_ancient_ork4 -> gwd_kc_bandos
+on dienpc godwars_ancient_hobgoblin -> gwd_kc_bandos
+on dienpc godwars_spiritual_bandos_ranger -> gwd_kc_bandos
+on dienpc godwars_spiritual_bandos_warrior -> gwd_kc_bandos
+on dienpc godwars_spiritual_bandos_mage -> gwd_kc_bandos
+on dienpc godwars_goblin1 -> gwd_kc_bandos
+on dienpc godwars_goblin2 -> gwd_kc_bandos
+on dienpc godwars_goblin3 -> gwd_kc_bandos
+on dienpc godwars_goblin4 -> gwd_kc_bandos
+on dienpc godwars_goblin5 -> gwd_kc_bandos
+on dienpc godwars_zamorak_avatar -> gwd_kc_zamorak
+on dienpc godwars_ancient_greater_demon -> gwd_kc_zamorak
+on dienpc godwars_ancient_lesser_demon -> gwd_kc_zamorak
+on dienpc godwars_ancient_black_demon -> gwd_kc_zamorak
+on dienpc godwars_ancient_hellhound -> gwd_kc_zamorak
+on dienpc godwars_ancient_imp -> gwd_kc_zamorak
+on dienpc godwars_ancient_werewolf1 -> gwd_kc_zamorak
+on dienpc godwars_ancient_werewolf2 -> gwd_kc_zamorak
+on dienpc godwars_ancient_vampire -> gwd_kc_zamorak
+on dienpc godwars_bloodveld -> gwd_kc_zamorak
+on dienpc godwars_pyrefiend_1 -> gwd_kc_zamorak
+on dienpc godwars_icefiend_1 -> gwd_kc_zamorak
+on dienpc godwars_gorak -> gwd_kc_zamorak
+on dienpc godwars_spiritual_zamorak_warrior -> gwd_kc_zamorak
+on dienpc godwars_spiritual_zamorak_ranger -> gwd_kc_zamorak
+on dienpc godwars_spiritual_zamorak_mage -> gwd_kc_zamorak
+on dienpc godwars_armadyl_avatar -> gwd_kc_armadyl
+on dienpc godwars_armadyl_bodyguard_skree -> gwd_kc_armadyl
+on dienpc godwars_armadyl_bodyguard_geerin -> gwd_kc_armadyl
+on dienpc godwars_armadyl_bodyguard_kilisa -> gwd_kc_armadyl
+on dienpc godwars_spiritual_armadyl_warrior -> gwd_kc_armadyl
+on dienpc godwars_spiritual_armadyl_ranger -> gwd_kc_armadyl
+on dienpc godwars_spiritual_armadyl_mage -> gwd_kc_armadyl
+on dienpc godwars_armadyl_male_armor01_blue -> gwd_kc_armadyl
+on dienpc godwars_armadyl_male_armor01_green -> gwd_kc_armadyl
+on dienpc godwars_armadyl_male_armor01_red -> gwd_kc_armadyl
+on dienpc godwars_armadyl_male_armor02_blue -> gwd_kc_armadyl
+on dienpc godwars_armadyl_male_armor02_green -> gwd_kc_armadyl
+on dienpc godwars_armadyl_male_armor02_red -> gwd_kc_armadyl
+on dienpc godwars_armadyl_male_armor03_green -> gwd_kc_armadyl
+on dienpc godwars_armadyl_male_armor03_red -> gwd_kc_armadyl
+on dienpc godwars_armadyl_female_armor01_blue -> gwd_kc_armadyl
+on dienpc godwars_armadyl_female_armor01_green -> gwd_kc_armadyl
+on dienpc godwars_armadyl_female_armor01_red -> gwd_kc_armadyl
+on dienpc godwars_armadyl_female_armor02_blue -> gwd_kc_armadyl
+on dienpc godwars_armadyl_female_armor02_green -> gwd_kc_armadyl
+on dienpc godwars_armadyl_female_armor02_red -> gwd_kc_armadyl
+on dienpc godwars_armadyl_female_armor03_blue -> gwd_kc_armadyl
+on oploc godwars_dungeon_door_normal "Open" at 2863 5354 2 -> gwd_door_bandos
+on oploc godwars_dungeon_bandos_altar01 "Teleport" -> gwd_altar_bandos
+on oploc godwars_dungeon_door_normal "Open" at 2839 5295 2 -> gwd_door_armadyl
+on oploc godwars_dungeon_armadyl_altar01 "Teleport" -> gwd_altar_armadyl
+on oploc godwars_dungeon_door_normal "Open" at 2908 5265 0 -> gwd_door_saradomin
+on oploc godwars_dungeon_saradomin_altar01 "Teleport" -> gwd_altar_saradomin
+on oploc godwars_dungeon_door_normal "Open" at 2925 5332 2 -> gwd_door_zamorak
+on oploc godwars_dungeon_zamorak_altar01 "Teleport" -> gwd_altar_zamorak
+on oploc godwars_entrance_rope_bottom "Climb" -> gwd_leave
+
+gwd_kc_bandos:
+  if var godwars_counter_bandos >= 4000 -> end
+  add godwars_counter_bandos 1
+  end
+
+gwd_door_bandos:
+  ifnot var godwars_counter_bandos >= 40 -> end
+  add godwars_counter_bandos -40
+  tele 2864 5354 2
+  end
+
+gwd_altar_bandos:
+  tele 2862 5354 2
+  end
+
+gwd_kc_armadyl:
+  if var godwars_counter_armadyl >= 4000 -> end
+  add godwars_counter_armadyl 1
+  end
+
+gwd_door_armadyl:
+  ifnot var godwars_counter_armadyl >= 40 -> end
+  add godwars_counter_armadyl -40
+  tele 2839 5296 2
+  end
+
+gwd_altar_armadyl:
+  tele 2839 5294 2
+  end
+
+gwd_kc_saradomin:
+  if var godwars_counter_saradomin >= 4000 -> end
+  add godwars_counter_saradomin 1
+  end
+
+gwd_door_saradomin:
+  ifnot var godwars_counter_saradomin >= 40 -> end
+  add godwars_counter_saradomin -40
+  tele 2907 5265 0
+  end
+
+gwd_altar_saradomin:
+  tele 2909 5265 0
+  end
+
+gwd_kc_zamorak:
+  if var godwars_counter_zamorak >= 4000 -> end
+  add godwars_counter_zamorak 1
+  end
+
+gwd_door_zamorak:
+  ifnot var godwars_counter_zamorak >= 40 -> end
+  add godwars_counter_zamorak -40
+  tele 2925 5331 2
+  end
+
+gwd_altar_zamorak:
+  tele 2925 5333 2
+  end
+
+gwd_leave:
+  set godwars_counter_saradomin 0
+  set godwars_counter_armadyl 0
+  set godwars_counter_bandos 0
+  set godwars_counter_zamorak 0
+  tele 2916 3745 0
+  end
+
+# Zamorak's Fortress (wiki God Wars Dungeon, Zamorak's Fortress: 70 Hitpoints, boostable, to cross the river; prayer drained to 0 on
+# crossing). The ice bridge's two click zones (godwars_bridge_clickzone) carry the crossing both ways (shortest-path transports.tsv);
+# the drain comes on crossing north, into the fortress (K'ril's side). Not built: the bridge's swim and the fortress' darkness.
+on oploc godwars_bridge_clickzone "Climb-off" at 2885 5333 2 -> gwd_bridge_in
+on oploc godwars_bridge_clickzone "Climb-off" at 2885 5344 2 -> gwd_bridge_out
+
+gwd_bridge_in:
+  ifnot boosted hitpoints >= 70 -> end
+  drain prayer
+  tele 2885 5344 2
+  end
+
+gwd_bridge_out:
+  ifnot boosted hitpoints >= 70 -> end
+  tele 2885 5333 2
+  end

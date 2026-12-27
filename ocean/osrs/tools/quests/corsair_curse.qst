@@ -1,0 +1,991 @@
+# The Corsair Curse. Dialogue: wiki Transcript:The Corsair Curse (truth). Mechanics: wiki The Corsair Curse and its quick guide. No server
+# script exists, so the stages are chosen inside the cache views: varbit corscurs_progress (progress) 10 agreed (Tock leaves the crossroads,
+# corsair_captain_crossroads 0..5, for his Rimmington ship, corsair_ferry_rimmington 10..14), 15 sailed (Tock's Travel op on both docks,
+# 15..59), 20 Ithoi heard, 25 the theories ruled out, 30 Gnocci says Ithoi cooked, 35 Arsen says Ithoi may be fired, 40 Ithoi confessed,
+# 45 challenged to get up, 50 the driftwood burned (corscurs_driftwood_multi dry 0..48, burning 49, damp 50 on), 52 Tock wants him dead
+# (the sick Ithoi, corscurs_navigator_sick 0..51, leaves his bed), 55 Ithoi killed, 60 done (cache endstate: Yusuf's bank, the cove views,
+# Colin's ferry). Crew varbits: corscurs_thief 1 story, 2 relic from Tock, 3 Tess saw it, 4 Arsen told; corscurs_cabinboy 1 story, 2 the
+# telescope, 3 Colin told; corscurs_cook 1 story, 2 the doll dug up (corscurs_sand_multi medium 0..1, corscurs_doll_multi 2), 3 Gnocci
+# told. The voyages land on Tock's deck or the Rimmington quay (corsair_cove.qst crosses his plank). Ithoi's hut ramp has no climb edge
+# up: it lands the agent on the upper floor, where Ithoi fights as the agent's own spawn from 52. Not built: the flashback cutscenes, Ithoi's overhead lines, the whip and feather lines,
+# Chief Tess's other topics. The agent has no name or gender: gendered nouns take their male form. The 3 November 2026 1,200 Firemaking XP
+# is after the pinned cache.
+# Rewards: wiki The Corsair Curse, Rewards: 2 QP (cache row), Yusuf's bank.
+quest quest_corsaircurse
+world spade tinderbox
+area cc_cove 2490 2820 2600 2880 0
+area cc_cove_deck 2490 2820 2600 2880 1
+area cc_doll_sand 2503 2838 2505 2840 0
+
+on talk corsair_captain_1op -> cc_tock_1op
+on talk corsair_captain_2ops -> cc_tock
+on opnpc corsair_captain_2ops "Travel" -> cc_travel
+on opnpc corscurs_cabinboy_2ops "Travel" -> cc_travel
+on talk corscurs_navigator -> cc_ithoi
+on talk corscurs_cabinboy -> cc_colin
+on talk corscurs_cook -> cc_gnocci
+on talk corscurs_thief -> cc_arsen
+on talk ogress_tess -> cc_tess
+on oploc corscurs_telescope "Observe" -> cc_telescope
+on useloc tinderbox corscurs_driftwood_dry -> cc_driftwood
+on useloc spade corscurs_sand_medium -> cc_sand
+on kill corscurs_navigator_combat -> cc_ithoi_dead
+on oploc ds2_corsair_cove_stairs_ramp "Climb" at 2531 2833 0 -> cc_ramp
+
+cc_tock_1op:
+  if var progress >= 10 -> cc_tock_ship
+  npc "Ahoy, young lad. Might ye be able to help me, perhaps? I be in a spot of bother."
+  goto cc_tock_start
+
+cc_tock_start:
+  menu
+    "Who are you?" -> cc_tock_who
+    "What kind of help do you need?" -> cc_tock_help
+    "No, I'm not available." -> cc_tock_no
+
+cc_tock_who:
+  player "Who are you?"
+  npc "I be the Corsair Captain! Captain of the Corsairs of Corsair Cove! My gallant band of corsairs are famed in song and story among all seafarers."
+  menu
+    "I've never heard of you." -> cc_tock_never
+    "That's very interesting; do tell me more." -> cc_tock_more
+
+cc_tock_never:
+  player "I've never heard of you."
+  npc "Arrr... well, ye can boast of yer ignorance if ye likes, but it don't make ye sound smarter."
+  player "..."
+  npc "Well, as I were saying, young lad, I be in a spot of bother, and I thought ye might be able to help."
+  goto cc_tock_start
+
+cc_tock_more:
+  player "That's very interesting; do tell me more."
+  npc "Well, as I were saying, young lad, I be in a spot of bother, and I thought ye might be able to help."
+  goto cc_tock_start
+
+cc_tock_help:
+  player "What kind of help do you need?"
+  npc "It be about my crew. They be a lazy bunch at times, but they be stout in the heart and strong in the arm, and they don't deserve what's happened to them..."
+  npc "It be a curse! A curse has been laid upon my crew! That's the only thing it can be."
+  npc "So I need a young lad such as yerself to find a way to lift the curse. Will ye help me?"
+  menu
+    "Sure, I'll try to help with your curse." -> cc_tock_yes
+    "No, I'm not available." -> cc_tock_no
+
+cc_tock_yes:
+  player "Sure, I'll try to help with your curse."
+  set progress 10
+  npc "Arrr! Thanks, young lad. And a worthy lad ye must surely be, brave in the heart and stiff in the spine."
+  npc "Now, I've a ship moored west of Rimmington. Come and meet me on board, and we'll set off to Corsair Cove."
+  player "West of Rimmington, you say? Okay, I'll meet you on board your ship there."
+  mesbox "Captain Tock swaggers off towards Rimmington."
+  end
+
+cc_tock_no:
+  player "No, I'm not available."
+  npc "Arrr. Some other time, perhaps..."
+  end
+
+cc_tock_ship:
+  npc "Arrr, ye've found my ship - good lad. I used to command a much larger vessel, sailing the seas with my crew of Corsairs, but now we be settled in Corsair Cove."
+  npc "My Corsairs be a good crew, but this curse has laid them low, all except me. Sickly, they be. Too weak to stand. Ye'll see fer yerself soon enough."
+  npc "There be four of 'em afflicted by the curse - Gnocci, Ithoi, Arsen and young Colin. All taken to their beds, a- mewlin' and a-pukin' like so many babbies."
+  npc "I've another crewman, Francois, but he be away on a mission. I hope he be spared!"
+  npc "Now be ye ready to voyage to Corsair Cove to help 'em? I can sail ye back here any time ye likes."
+  menu
+    "Okay, I'm ready go to Corsair Cove." -> cc_tock_sail
+    "Not just now, thanks." -> cc_tock_not_now
+
+cc_tock_sail:
+  player "Okay, I'm ready go to Corsair Cove."
+  set progress 15
+  mesbox "The ship sails to Corsair Cove..."
+  tele 2575 2837 1
+  end
+
+cc_tock_not_now:
+  player "Not just now, thanks."
+  npc "That's fair enough, young lad, but perhaps ye'll return to help me soon..."
+  end
+
+cc_travel:
+  if in cc_cove -> cc_to_rimmington
+  if in cc_cove_deck -> cc_to_rimmington
+  tele 2575 2837 1
+  end
+
+cc_to_rimmington:
+  tele 2910 3225 0
+  end
+
+cc_tock:
+  if var progress >= 55 -> cc_tock_killed
+  if var progress >= 50 -> cc_tock_seen
+  npc "Have ye any idea about how to lift the curse?"
+  if var progress >= 40 -> cc_tock_confessed
+  if var progress >= 35 -> cc_tock_firing
+  if var progress >= 25 -> cc_tock_eaten
+  if var progress == 20 & var corscurs_thief == 4 & var corscurs_cabinboy == 3 & var corscurs_cook == 3 -> cc_tock_ruled_out
+  if var progress == 20 & var corscurs_thief == 1 -> cc_tock_relic
+  if var progress == 20 & var corscurs_thief == 2 -> cc_tock_check_relic
+  if var progress == 20 -> cc_tock_theories
+  menu "Select an Option"
+    "I've spoken to some of your crew." -> cc_tock_some
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_some:
+  player "I've spoken to some of your crew."
+  npc "Arrr! Make sure ye speaks to 'em all. They'll be in their huts, over to the west. Four of them, there are - Gnocci, Ithoi, Arsen and young Colin."
+  end
+
+cc_tock_rimmington:
+  player "Please take me back to Rimmington."
+  goto cc_travel
+
+cc_tock_later:
+  player "I'll talk to you later."
+  end
+
+cc_tock_theories:
+  menu "Select an Option"
+    "They all have different theories about the curse." -> cc_tock_different
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_different:
+  player "They all have different theories about the curse."
+  npc "Arrr, that be likely enough. Ithoi tells me there be many things in this world that can bring a curse upon an unwary seafarer."
+  npc "Ye can maybe solve the problem fer each victim, an' see if it lifts the curse."
+  end
+
+cc_tock_check_relic:
+  if owns corscurs_relic -> cc_tock_theories
+  goto cc_tock_relic
+
+cc_tock_relic:
+  menu
+    "Arsen says he gave you a sacred ogre relic." -> cc_tock_give_relic
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_give_relic:
+  player "Arsen says he gave you a sacred ogre relic."
+  npc "Arrr, that he did. I'd sent him to explore the caves west of the cove, an' he brings me back a bone lump, saying he stole it from the ogre chief."
+  player "He thinks the ogres have cursed you all because he stole one of their sacred relics, and he wants me to take it back to them now."
+  npc "Arrr, I've no use fer the silly thing. If it'll get the curse lifted, ye can take it right to that ogre chief an' give it back."
+  ifnot slots >= 1 -> end
+  give corscurs_relic 1
+  set corscurs_thief 2
+  objbox corscurs_relic "Captain Tock gives you the loot that Arsen stole from the ogre chief."
+  end
+
+cc_tock_ruled_out:
+  menu
+    "I've ruled out all the Corsairs' theories..." -> cc_tock_all_out
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_all_out:
+  player "I've ruled out all the Corsairs' theories..."
+  player "Cabin-boy Colin thought he'd upset a mermaid, but there wasn't a mermaid, just a wet ogre."
+  player "Arsen the Thief thought he'd upset the ogre shamans by stealing a sacred ogre relic, but it was just a tooth-pick, and the ogres didn't care."
+  player "Ithoi the Navigator said there were lots of things that could bring a curse on a crew, and this could be any of them."
+  player "And Gnocci the Cook thought he'd awoken a demon in a possessed doll, but it wasn't possessed at all. It was clockwork."
+  npc "Arrr, any sufficiently advanced technology be indistinguishable from demonic possession, that it be."
+  menu
+    "So what do I do now?" -> cc_tock_what_now
+    "Can I give up and go home?" -> cc_tock_give_up
+
+cc_tock_what_now:
+  player "So what do I do now?"
+  set progress 25
+  npc "Arrr, I don't rightly know. It began when I'd gone away for a parlay with Ithoi; we came back ter find the crew all a-pukin' up their dinner. Then Ithoi felt ill too, though he'd not eaten with 'em, so it can't be the food."
+  goto cc_tock_meal
+
+cc_tock_meal:
+  player "I see. You're saying it began after they'd all eaten, but Ithoi felt ill even though he'd not had any of the food."
+  npc "Arrr, that be right."
+  player "That meal must have been interesting..."
+  end
+
+cc_tock_give_up:
+  player "Can I give up and go home?"
+  npc "If ye wants a ride back to Rimmington, I'll take ye there any time, but I do hope ye can help my poor crew."
+  end
+
+cc_tock_eaten:
+  menu "Select an Option"
+    "You said it began after they'd all eaten." -> cc_tock_began
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_began:
+  player "You said it began after they'd all eaten."
+  npc "Arrr. I'd gone away for a parlay with Ithoi; we came back ter find the crew all a-pukin' up their dinner. Then Ithoi felt ill too, though he'd not eaten with 'em, so it can't be the food."
+  goto cc_tock_meal
+
+cc_tock_firing:
+  menu "Select an Option"
+    "I hear you're thinking of firing Ithoi." -> cc_tock_fire
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_fire:
+  player "I hear you're thinking of firing Ithoi."
+  npc "Arrr, maybe I am, but I'm sure that be nothing to do wi' the curse. Ithoi's afflicted by it too."
+  end
+
+cc_tock_confessed:
+  menu
+    "Ithoi admits he poisoned the crew!" -> cc_tock_admits
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_admits:
+  player "Ithoi admits he poisoned the crew! He's faked this whole curse!"
+  npc "That can't be! Ithoi's sick, an' he may be babbling madness from his fevered brain. Ye'll have to prove he's not really sick."
+  end
+
+cc_tock_seen:
+  npc "So what's happening now?"
+  if var progress >= 52 -> cc_tock_hunting
+  menu
+    "I've seen Ithoi running around. He's not sick at all." -> cc_tock_kill
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_hunting:
+  menu
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_kill:
+  player "I've seen Ithoi running around. He's not sick at all."
+  npc "Arrr! So he was never sick at all! An' here's me been feeling sorry for him. A trickster he be indeed! Kill him fer me."
+  set progress 52
+  goto cc_tock_kill_menu
+
+cc_tock_kill_menu:
+  menu
+    "Why don't you kill him yourself?" -> cc_tock_yourself
+    "I don't believe in capital punishment." -> cc_tock_capital
+    "I'll be back." -> cc_tock_back
+
+cc_tock_yourself:
+  player "Why don't you kill him yourself?"
+  npc "A captain shouldn't leave his ship in a time of crisis. Rule of the sea, that is. Even if the crisis ain't exactly on the ship."
+  end
+
+cc_tock_capital:
+  player "I don't believe in capital punishment."
+  npc "I do."
+  goto cc_tock_kill_menu
+
+cc_tock_back:
+  player "I'll be back."
+  end
+
+cc_tock_killed:
+  npc "So what's happening now?"
+  menu
+    "I've killed Ithoi for poisoning your crew." -> cc_tock_done
+    "Please take me back to Rimmington." -> cc_tock_rimmington
+    "I'll talk to you later." -> cc_tock_later
+
+cc_tock_done:
+  player "I've killed Ithoi for poisoning your crew."
+  npc "Thank ye fer dealing with that serpent. I suppose the rest of my crew will feel better now ye've proven there be no curse on them."
+  npc "Most of them deleterious effects probably be psychosomatic anyway, arrr!"
+  npc "Anyways, ye've been a mighty help, young lad. Ye be brave in the heart, strong in the arm and full in the bowels, an' I be grateful to ye."
+  npc "Tell ye what, I'll have a word with Yusuf, in the bank. Ye've earned the right to use his services. An' thanks again, very much."
+  complete
+  end
+
+cc_ithoi:
+  if var progress >= 50 -> cc_ithoi_seen
+  if var progress >= 40 -> cc_ithoi_now
+  if var progress >= 35 -> cc_ithoi_everyone
+  if var progress >= 25 -> cc_ithoi_dinner
+  if var progress >= 20 -> cc_ithoi_back
+  npc "Arrr, we be cursed, we be CURSED! It be a curse upon us!"
+  menu
+    "I hear you've been cursed." -> cc_ithoi_cursed
+    "I think I'll leave you to get on with it." -> cc_ithoi_leave
+
+cc_ithoi_cursed:
+  player "I hear you've been cursed."
+  npc "Aye? D'ye think so? Really? Am I not a picture of health an' beauty?"
+  npc "YES - WE'VE BEEN CURSED!"
+  npc "I've sailed the seas all my life. I sailed the seas as a man, like I sailed 'em as a boy."
+  npc "I even sailed the seas during that tricky phase in between, when ye'r not quite a man yet, but ye'r not really a boy anymore. But I don't want to talk about that bit."
+  player "Um..."
+  npc "The point I'm makin' is that I know the seas like I know the palm of my hand. I've been to strange lands an' seen things that'll make yer juices turn in yer veins."
+  npc "I've seen dancing fish-women, monkey-kings, huge men in turbans from the far West selling treasure maps - you name it, an' I've seen it."
+  npc "There be more things in the world than ye dreams of in yer fancy book-learnin'! An' most of 'em be hostile. Could be any number of things brought this curse upon us. Demons, evil spirits, anything!"
+  player "Okay, it doesn't sound like you know what's behind the curse. Thanks."
+  set progress 20
+  npc "Arrr!"
+  end
+
+cc_ithoi_leave:
+  player "I think I'll leave you to get on with it."
+  npc "... arrr."
+  end
+
+cc_ithoi_back:
+  npc "Ye be back? Tell me, do those scurvy Corsairs take the curse seriously?"
+  player "I've been hearing about what might have caused it..."
+  if var corscurs_cabinboy >= 1 -> cc_ithoi_colin
+  goto cc_ithoi_back_gnocci
+
+cc_ithoi_colin:
+  player "Colin thought he upset a mermaid, and she might have cursed you all in revenge."
+  npc "Arrr! That'll teach him to meddle with such folk. Colin should stick to what he's good at."
+  goto cc_ithoi_back_gnocci
+
+cc_ithoi_back_gnocci:
+  if var corscurs_cook >= 1 -> cc_ithoi_gnocci
+  goto cc_ithoi_back_arsen
+
+cc_ithoi_gnocci:
+  player "Gnocci fished a doll out of the water, and he thought it might have been possessed by an evil spirit."
+  npc "Arrr chuckie chuckie chuckie! That'll teach him to play with dolls at his age. Dolls can be frightening."
+  goto cc_ithoi_back_arsen
+
+cc_ithoi_back_arsen:
+  if var corscurs_thief >= 1 -> cc_ithoi_arsen
+  goto cc_ithoi_back_end
+
+cc_ithoi_arsen:
+  player "Arsen stole what he thought was a sacred relic from the ogre cave, and he said their shamans might have cursed you in revenge."
+  npc "Arrr! Ogre women be powerful, an' Arsen be a fool."
+  goto cc_ithoi_back_end
+
+cc_ithoi_back_end:
+  player "I'll carry on trying to solve the curse."
+  npc "Arrr! Off ye goes..."
+  end
+
+cc_ithoi_dinner:
+  npc "Ye be back? Have ye been investigatin' the curse?"
+  menu
+    "I hear it happened straight after dinner." -> cc_ithoi_not_eaten
+    "I'm still looking into it." -> cc_still_looking
+
+cc_ithoi_not_eaten:
+  player "I hear it happened straight after dinner."
+  npc "Arrr! That be wrong! I were away for a parlay with Captain Tock, an' I didn't eat that dinner at all. The Captain can tell ye so himself."
+  npc "So it must be a curse. A CURSE!"
+  player "Okay, thanks."
+  end
+
+cc_still_looking:
+  player "I'm still looking into it."
+  end
+
+cc_ithoi_everyone:
+  npc "Ye be back? Have ye been investigatin' the curse?"
+  menu
+    "I hear you cooked the meal they ate before getting sick." -> cc_ithoi_cooked
+    "I'm still looking into it." -> cc_still_looking
+
+cc_ithoi_cooked:
+  player "I hear you cooked the meal they ate before getting sick."
+  npc "Arrr? And what if I did? Can't an old sailor help his crew without interfering young land-lubbers making accusations?"
+  menu
+    "Maybe because the Captain's thinking of firing you." -> cc_ithoi_confess
+    "Maybe you're just a nasty person." -> cc_ithoi_nasty
+    "I don't know your reason." -> cc_ithoi_no_reason
+
+cc_ithoi_confess:
+  player "Maybe because the Captain's thinking of firing you - Arsen heard it from his brother. The Corsairs don't need a navigator anymore."
+  set progress 40
+  npc "Arrr! Too clever ye be... I heard the Captain might kick me off the crew, so I poisoned the dinner, an' acted sick too. Now they think they're cursed, so they'll want me around, wi' my knowledge o' such things!"
+  npc "But they all think I'm sick, so they'll never believe I'm behind it. Hahaha!"
+  player "We'll see what they have to say about that!"
+  end
+
+cc_ithoi_nasty:
+  player "Maybe you're just a nasty person."
+  npc "Bah! Ye can't even think of a reason why I'd want to poison the crew, so don't bother me with yer accusations."
+  end
+
+cc_ithoi_no_reason:
+  player "I don't know your reason."
+  npc "Bah! Ye can't even think of a reason why I'd want to poison the crew, so don't bother me with yer accusations."
+  end
+
+cc_ithoi_now:
+  npc "What d'ye want now?"
+  menu
+    "I know you've faked the curse." -> cc_ithoi_faked
+    "Um... nothing, really." -> cc_ithoi_nothing
+
+cc_ithoi_faked:
+  player "I know you've faked the curse."
+  npc "The Corsairs all think I'm sick too, even though I never ate the food. An' ye'll never make me prove that I'm healthy - I ain't gettin' up! So they'll keep believing in the curse."
+  menu
+    "I bet I can prove you're well enough to get up." -> cc_ithoi_prove
+    "I'll be back." -> cc_tock_back
+
+cc_ithoi_prove:
+  player "I bet I can prove you're well enough to get up."
+  set progress 45
+  npc "Ye'll never make me get up! I ain't afraid of cold, nor of wet, nor of anythin' ye can do in here."
+  end
+
+cc_ithoi_nothing:
+  player "Um... nothing, really."
+  end
+
+cc_ithoi_seen:
+  npc "What d'ye want now?"
+  menu
+    "I saw you running around! You're not sick!" -> cc_ithoi_running
+    "Um... nothing, really." -> cc_ithoi_nothing
+
+cc_ithoi_running:
+  player "I saw you running around! You're not sick!"
+  npc "So long as that old fool, Tock, believes it's a curse, I've nothing to fear from ye flapping yer mouth."
+  player "We'll see what the Captain has to say about that."
+  end
+
+cc_driftwood:
+  ifnot var progress == 45 -> cc_driftwood_early
+  set progress 49
+  mesbox "You light the driftwood..."
+  set progress 50
+  player "Well, I guess that proves he's well enough to get up! And apparently he knows some magic too."
+  end
+
+cc_driftwood_early:
+  if var progress > 45 -> end
+  player "Maybe I should try to get more information out of him before trying to make his hut catch fire."
+  end
+
+cc_ramp:
+  tele 2529 2835 1
+  ifnot var progress == 52 -> end
+  spawn corscurs_navigator_combat 2530 2837 1
+  end
+
+cc_ithoi_dead:
+  ifnot var progress == 52 -> end
+  set progress 55
+  end
+
+cc_crew_not_much:
+  player "Not much."
+  end
+
+cc_arsen:
+  if var progress >= 55 -> cc_arsen_killed
+  if var progress >= 50 -> cc_arsen_seen
+  if var progress >= 40 -> cc_arsen_confessed
+  if var progress >= 30 -> cc_arsen_dinner
+  if var progress >= 25 -> cc_arsen_dinner_early
+  if var progress >= 20 & var corscurs_thief == 3 -> cc_arsen_toothpick
+  if var progress >= 20 & var corscurs_thief >= 1 -> cc_arsen_again
+  npc "Urgh!"
+  menu
+    "I hear you've been cursed." -> cc_arsen_cursed
+    "Urgh to you too, with candy sprinkles on." -> cc_arsen_urgh
+
+cc_arsen_urgh:
+  player "Urgh to you too, with candy sprinkles on."
+  npc "A sympathetic soul you are. I'm in real pain here."
+  player "Yes, I hear you've been cursed."
+  goto cc_arsen_cursed_text
+
+cc_arsen_cursed:
+  player "I hear you've been cursed."
+  goto cc_arsen_cursed_text
+
+cc_arsen_cursed_text:
+  if var progress >= 20 -> cc_arsen_story
+  npc "I think so. That navigator, Ithoi, always warned us that this kind of thing could happen, but I didn't think it could possibly be real. But now this has happened, and I think it's my fault."
+  npc "You should maybe see what Ithoi thinks. He's been cursed too, so I guess he'll be in his hut, off to the south-west, near the shore."
+  end
+
+cc_arsen_story:
+  npc "I think so. That navigator, Ithoi, always warned us that this kind of thing could happen."
+  player "I've met him. He definitely thinks it's a curse, but wasn't able to say exactly what caused it."
+  npc "I'm afraid it may be all my fault."
+  player "Oh?"
+  npc "Captain Tock had me exploring some caves, west of the cove. I'm a thief, see, like my brother Francois, and the Captain thought I could sneak past the monsters without being noticed."
+  npc "Well, I climbed down the vines, and found a big cave filled with terrifying ogres!"
+  npc "I'd hoped I could use my amazing Thieving skills to avoid them seeing me, but I was out of luck. By the time I'd finished clambering down the ladder, they'd spotted me."
+  player "So you were trying to explore that ogre cave, and the ogres saw you?"
+  npc "Yes. I quickly grabbed some loot, so I wouldn't have to face the Captain empty-handed, and fled up the ladder before the ogres could kill me!"
+  npc "But a couple of days later we all fell ill. I think what I stole must have been some kind of sacred relic, and the shamans in the cave have cursed us for stealing it."
+  npc "Maybe you could get the relic back from the Captain, and return it to the ogres? And tell them I'm very sorry. Then perhaps they'll lift the curse."
+  player "I see."
+  set corscurs_thief 1
+  end
+
+cc_arsen_again:
+  npc "Have you got that relic back from Captain Tock? Maybe if you return it to the ogres, they'll lift the curse."
+  if var corscurs_thief >= 2 -> cc_arsen_take_it
+  player "Nope, I've not done that."
+  npc "Oh dear."
+  end
+
+cc_arsen_take_it:
+  npc "Please take it back to the ogres for me, and tell them I'm sorry."
+  end
+
+cc_arsen_toothpick:
+  npc "Have you returned the sacred relic to the ogres? Will they forgive me and lift the curse?"
+  player "Their chief, Tess, says that wasn't a sacred relic at all. It was her tooth-pick."
+  npc "Are you telling me the ogres cursed us all because I stole their chief's tooth-pick?"
+  player "She didn't care - she's got lots of tooth-picks, and she just thought you were some kind of weirdo when you stole one. They never cursed you at all."
+  npc "Oh. That's a relief, I guess. Um... thank you for your help. But I do wonder where the curse really came from."
+  player "I'm not done investigating yet."
+  set corscurs_thief 4
+  end
+
+cc_arsen_dinner_early:
+  npc "Do you know how we all got cursed?"
+  menu
+    "I'm still looking into it." -> cc_still_looking
+    "Okay, thanks." -> cc_okay
+
+cc_okay:
+  player "Okay, thanks."
+  end
+
+cc_arsen_dinner:
+  npc "Do you know how we all got cursed?"
+  menu
+    "I hear Ithoi cooked the meal you ate that night." -> cc_arsen_firing
+    "I'm still looking into it." -> cc_still_looking
+
+cc_arsen_firing:
+  player "I hear Ithoi cooked the meal you ate that night."
+  npc "I suppose Ithoi's trying to be extra helpful at the moment. Don't tell anyone, but Ithoi might not be in our crew much longer."
+  npc "My brother, Francois, says the Captain will make him second-in-command if he completes his mission. That's Ithoi's rank, but we don't need a navigator now we've settled here, and he can't do much else."
+  if var progress == 30 -> cc_arsen_firing_heard
+  goto cc_arsen_mission
+
+cc_arsen_firing_heard:
+  set progress 35
+  goto cc_arsen_mission
+
+cc_arsen_mission:
+  menu
+    "What is the mission Francois is doing?" -> cc_arsen_secret
+    "Okay, thanks." -> cc_okay
+
+cc_arsen_secret:
+  player "What is the mission Francois is doing?"
+  npc "That's a secret."
+  player "Okay, thanks."
+  end
+
+cc_arsen_confessed:
+  npc "Do you know how we all got cursed?"
+  menu
+    "Ithoi admits poisoning you all and faking the curse." -> cc_arsen_admits
+    "I'm still looking into it." -> cc_still_looking
+
+cc_arsen_admits:
+  player "Ithoi admits poisoning you all and faking the curse."
+  npc "He's had a lot to worry about, with losing his place on the crew, and now he's sick from the curse too. He must have gone mad and started babbling."
+  end
+
+cc_arsen_seen:
+  npc "What's happening now?"
+  menu "Select an Option"
+    "Ithoi's faked the curse. I've seen him running around, healthy." -> cc_arsen_deserves
+    "I'm still looking into it." -> cc_still_looking
+
+cc_arsen_deserves:
+  player "Ithoi's faked the curse. I've seen him running around, healthy."
+  npc "Give him what he deserves!"
+  end
+
+cc_arsen_killed:
+  npc "What's happening now?"
+  menu "Select an Option"
+    "Ithoi faked the curse, and I've killed him." -> cc_arsen_better
+    "Not much." -> cc_crew_not_much
+
+cc_arsen_better:
+  player "Ithoi faked the curse, and I've killed him."
+  npc "I really didn't think he was like that. Still, if there isn't really a curse, I suppose we'll just get better from whatever he did to us. I don't feel so bad now."
+  end
+
+cc_tess:
+  npc "What you want, skinny creature?"
+  if var corscurs_thief == 2 & has corscurs_relic -> cc_tess_relic
+  menu
+    "A man called Arsen told me he'd visited your cave." -> cc_tess_visited
+    "I'll leave you alone, sorry." -> cc_tess_leave
+
+cc_tess_leave:
+  player "I'll leave you alone, sorry."
+  end
+
+cc_tess_visited:
+  player "A man called Arsen told me he'd visited your cave."
+  npc "Yah, skinny man climb down vine the other day. Little man, big idiot! Hahahaha..."
+  player "He says he's very sorry..."
+  npc "He very silly!"
+  player "Perhaps I should come back another time."
+  end
+
+cc_tess_relic:
+  menu
+    "I've come to return what Arsen stole." -> cc_tess_return
+    "I'll leave you alone, sorry." -> cc_tess_leave
+
+cc_tess_return:
+  player "I've come to return what Arsen stole."
+  player "Arsen says he's very sorry for stealing from you. Here it is..."
+  take corscurs_relic 1
+  set corscurs_thief 3
+  objbox corscurs_relic "You present Tess with Arsen's loot."
+  npc "Yah, dat little man is big idiot. Climbed down vine, grabbed tooth-pick off Tess and ran away like scared kebbit."
+  player "You're saying this is a tooth-pick? Not a sacred relic of the ogres? Did your shamans curse the Corsairs for stealing it?"
+  npc "Dis is tooth-pick. Tess got plenty more. If skinny idiot man want Tess' old tooth-pick, maybe he sick in his head. But Tess not having shamans curse anyone."
+  player "Oh. Well, I guess Arsen will be pleased to hear he didn't bring the curse upon the Corsairs."
+  end
+
+cc_colin:
+  if var progress >= 55 -> cc_colin_killed
+  if var progress >= 50 -> cc_colin_seen
+  if var progress >= 40 -> cc_colin_confessed
+  if var progress >= 25 -> cc_colin_dinner
+  if var progress >= 20 & var corscurs_cabinboy == 2 -> cc_colin_ogre
+  if var progress >= 20 & var corscurs_cabinboy >= 1 -> cc_colin_again
+  npc "I'm sorry! Tell her I'm sorry! Then maybe she'll make the pain stop..."
+  menu
+    "I hear you've been cursed." -> cc_colin_cursed
+    "Perhaps you can tell me about it another time." -> cc_colin_another
+
+cc_colin_another:
+  player "Perhaps you can tell me about it another time."
+  npc "I'll be here. I'm not going anywhere while I feel so sick."
+  end
+
+cc_colin_cursed:
+  player "I hear you've been cursed."
+  if var progress >= 20 -> cc_colin_story
+  npc "Yes, that's what it must be. Ithoi, the navigator, always told us to beware of curses. You should talk to him - he really knows about these things."
+  npc "Ithoi lives in the hut to the south-west, nearest to the sea."
+  end
+
+cc_colin_story:
+  npc "Yes, that's what it must be. Ithoi, the navigator, always told us to beware of curses."
+  player "I've met him. He definitely thinks it's a curse, but wasn't able to say exactly what caused it."
+  npc "This is all my fault. But I didn't mean to upset her. I just thought we could be friends. Now I must have upset her, and she's cursed us all!"
+  npc "Ithoi always told us that bad things happen to sailors who get involved with mermaids, but I didn't believe him. I should have listened! But I'll tell you what happened..."
+  npc "I was using Ithoi's telescope..."
+  npc "Such a beautiful night!"
+  npc "What lands lie beyond the dim horizon, I wonder..."
+  npc "Eh?"
+  npc "What was that? I'd better have another look."
+  npc "Is that what I think it is?"
+  npc "It's so dark out there, but I think... ... yes, I'm quite sure..."
+  npc "... yes, it's a mermaid! She's beautiful!"
+  npc "Hello?"
+  npc "Can you hear me?"
+  npc "You're the most lovely person I've ever seen!"
+  npc "I can see you moving your arms, but it's very dark. Are you waving to me?"
+  npc "*kiss*"
+  npc "Hello?"
+  npc "Oh, no, I think she's gone away. Did I put her off?"
+  npc "Maybe she doesn't like strangers shouting about her appearance and blowing kisses at her. That might have been rude of me."
+  npc "I hope she's not angry. Ithoi says mermaids can be dangerous."
+  npc "Perhaps you can find the mermaid and tell her I'm very sorry I was rude to her. Then maybe she'll lift the curse."
+  set corscurs_cabinboy 1
+  end
+
+cc_colin_again:
+  npc "Have you found the mermaid yet? Will she forgive me?"
+  menu
+    "Where did you find this mermaid?" -> cc_colin_where
+    "Nope, I've not seen any mermaids round here." -> cc_colin_nope
+
+cc_colin_where:
+  player "Where did you find this mermaid?"
+  npc "I was using Ithoi's telescope to look out at the sea, imagining the strange lands and fantastic creatures Ithoi's always telling us he's seen, and I saw her."
+  end
+
+cc_colin_nope:
+  player "Nope, I've not seen any mermaids round here."
+  npc "Oh dear, oh dear. Maybe we'll be cursed forever!"
+  end
+
+cc_colin_ogre:
+  npc "Have you found the mermaid yet? Will she forgive me?"
+  player "I've looked through that telescope myself. That wasn't a mermaid. That was a wet ogre."
+  if status quest_bigchompybirdhunting done -> cc_colin_bugs
+  player "He's definitely not a mermaid."
+  goto cc_colin_relieved
+
+cc_colin_bugs:
+  player "I've met that ogre before. He lives with his dad in the Feldip Hills. He's definitely not a mermaid."
+  goto cc_colin_relieved
+
+cc_colin_relieved:
+  npc "Oh. Oh, I see. Okay... I guess that means I didn't upset a mermaid after all. So the curse isn't my fault! Thank you!"
+  player "How are you feeling?"
+  npc "I still feel awful. But I'm glad you've proven it wasn't my fault that we got cursed. I hope you can work out what brought it on us."
+  player "I'll be on the case."
+  set corscurs_cabinboy 3
+  end
+
+cc_colin_dinner:
+  npc "Have you found out how we all got cursed?"
+  if var progress >= 35 -> cc_colin_firing_menu
+  menu
+    "I hear it happened straight after dinner." -> cc_colin_swordfish
+    "I'm still looking into it." -> cc_still_looking
+
+cc_colin_firing_menu:
+  menu "Select an Option"
+    "I hear the Captain's thinking of firing Ithoi." -> cc_colin_firing
+    "I hear it happened straight after dinner." -> cc_colin_swordfish
+    "I'm still looking into it." -> cc_still_looking
+
+cc_colin_swordfish:
+  player "I hear it happened straight after dinner."
+  npc "That's right. Gnocci had cooked us some swordfish. It didn't taste as good as his usual cooking, but I didn't complain. The Captain doesn't like complainers."
+  npc "Then we all started feeling sick and clammy. That was when the Captain and Ithoi came back from their parlay, and Ithoi looked sick too."
+  player "Okay, thanks."
+  end
+
+cc_colin_firing:
+  player "I hear the Captain's thinking of firing Ithoi."
+  npc "Well, I suppose we don't need a navigator these days, and he's not very good at anything else. But I don't see why that's got anything to do with the curse."
+  player "Okay, thanks."
+  end
+
+cc_colin_confessed:
+  npc "Have you solved the curse yet?"
+  menu
+    "Ithoi admits poisoning you all and faking the curse." -> cc_colin_admits
+    "I'm still looking into it." -> cc_still_looking
+
+cc_colin_admits:
+  player "Ithoi admits poisoning you all and faking the curse."
+  npc "That can't be right - he looks as sick as the rest of us. Maybe he's delerious and doesn't know what he's saying."
+  end
+
+cc_colin_seen:
+  npc "So what's going on now?"
+  menu "Select an Option"
+    "Ithoi's faked the curse. I've seen him running around, healthy." -> cc_colin_recover
+    "I'm still looking into it." -> cc_still_looking
+
+cc_colin_recover:
+  player "Ithoi's faked the curse. I've seen him running around, healthy."
+  npc "It sounds like there isn't a curse after all! Maybe I'll recover soon from whatever he did to me."
+  end
+
+cc_colin_killed:
+  npc "So what's going on now?"
+  menu "Select an Option"
+    "Ithoi faked the curse, and I've killed him." -> cc_colin_better
+    "Not much." -> cc_crew_not_much
+
+cc_colin_better:
+  player "Ithoi faked the curse, and I've killed him."
+  npc "Who'd have thought Ithoi would do such a thing? I guess if there isn't really a curse, I'll get better soon. In fact I feel better already."
+  end
+
+cc_telescope:
+  if var progress >= 25 -> cc_telescope_sea
+  if var corscurs_cabinboy >= 2 -> cc_telescope_again
+  ifnot var corscurs_cabinboy == 1 -> cc_telescope_sea
+  player "Let's see if I can find that mermaid he saw..."
+  set corscurs_cabinboy 2
+  if status quest_bigchompybirdhunting done -> cc_telescope_bugs
+  player "That doesn't look anything like a mermaid. That's an ogre!"
+  end
+
+cc_telescope_bugs:
+  player "That doesn't look anything like a mermaid. That's Bugs, the son of that chompy hunter, Rantz!"
+  end
+
+cc_telescope_again:
+  player "I've seen enough of that ogre already. Colin might be relieved to hear it wasn't a mermaid."
+  end
+
+cc_telescope_sea:
+  mesbox "You don't feel you need to see the sea any closer up. It's right in front of you already."
+  end
+
+cc_gnocci:
+  if var progress >= 55 -> cc_gnocci_killed
+  if var progress >= 50 -> cc_gnocci_seen
+  if var progress >= 40 -> cc_gnocci_confessed
+  if var progress >= 30 -> cc_gnocci_again_dinner
+  if var progress >= 25 -> cc_gnocci_dinner
+  if var progress >= 20 & var corscurs_cook == 2 -> cc_gnocci_clockwork
+  if var progress >= 20 & var corscurs_cook >= 1 -> cc_gnocci_again
+  npc "My stomach!"
+  menu
+    "I hear you've been cursed." -> cc_gnocci_cursed
+    "My lower intestine!" -> cc_gnocci_intestine
+
+cc_gnocci_intestine:
+  player "My lower intestine!"
+  npc "... look, I'm in a lot of pain here. We're not playing Name Your Favourite Body Part."
+  player "Yes, I hear you've been cursed."
+  goto cc_gnocci_cursed_text
+
+cc_gnocci_cursed:
+  player "I hear you've been cursed."
+  goto cc_gnocci_cursed_text
+
+cc_gnocci_cursed_text:
+  npc "Yes, I think She did this to us. I should have left Her alone. Ithoi told us to beware of this kind of thing."
+  if var progress >= 20 -> cc_gnocci_story
+  npc "Ithoi's been cursed too. You can probably find him in his hut, south-west from here."
+  end
+
+cc_gnocci_story:
+  player "I've met him. He definitely thinks it's a curse, but wasn't able to say exactly what caused it."
+  npc "It's all my fault, I know it is. I've awoken Her, and now She's done this to us!"
+  player "Who are you talking about?"
+  npc "I'll explain... See, I'm the cook, and I have to find the food as well as cooking it..."
+  npc "I was fishing..."
+  npc "Let's see what I can find for the boys tonight."
+  npc "C'mon little lobsters, come to Gnocci!"
+  npc "Obby-lobby obby-lobby oi oi oi!"
+  player "'obby-lobby' - what?"
+  npc "It's a traditional lobster-fishing chant handed down by my ancestors. Don't interrupt."
+  npc "C'mon little lobsters. We don't want to keep the Captain waiting! He'll get angry with me again."
+  npc "Ooh, what's this? This isn't a lobster."
+  npc "Looks more like a child's toy. But - no, it can't be..."
+  npc "Is it moving?"
+  npc "She's moving! SHE'S POSSESSED! HELP!"
+  npc "I buried Her in the sand, by that tree, to the west. But I still feel Her eyes staring into my soul. Please find Her, and kill the demon inside!"
+  set corscurs_cook 1
+  end
+
+cc_gnocci_again:
+  npc "Have you tried to destroy Her yet? Her eyes, those terrible eyes!"
+  menu
+    "Where did you say this happened?" -> cc_gnocci_where
+    "No, I've not." -> cc_gnocci_not
+
+cc_gnocci_where:
+  player "Where did you say this happened?"
+  npc "On the beach, to the west of the cove. Near a big tree. I buried Her in the sand, but I can still feel her eyes staring into my soul. Please find Her, and kill the demon inside!"
+  end
+
+cc_gnocci_not:
+  player "No, I've not."
+  npc "Oh dear, I feel terrible. Please help us soon."
+  end
+
+cc_gnocci_clockwork:
+  npc "Have you tried to destroy Her yet? Her eyes, those terrible eyes!"
+  player "Well, sort of. That doll wasn't possessed at all. It was a clockwork toy. They're supposed to move."
+  npc "Clockwork? Oh, that would explain how it moved. Ahem. Well, I suppose the curse didn't come from Her."
+  npc "I hope you can find the real cause soon."
+  player "Still trying."
+  set corscurs_cook 3
+  end
+
+cc_gnocci_dinner:
+  npc "Have you solved the curse yet?"
+  menu
+    "I hear it happened straight after dinner." -> cc_gnocci_ithoi_cooked
+    "I'm still looking into it." -> cc_still_looking
+
+cc_gnocci_ithoi_cooked:
+  player "I hear it happened straight after dinner."
+  set progress 30
+  npc "Hey, don't go blaming the cook just because the curse began after dinner. I didn't even cook that meal. I'd been too scared of the possessed doll..."
+  player "You mean the clockwork doll?"
+  npc "It's an easy mistake to make!"
+  npc "Anyway I didn't dare try to fish after that, and Ithoi volunteered to do all the fishing and cooking instead, before he went off for his parlay with Captain Tock."
+  npc "Anyway, Ithoi got sick without even eating it, so it can't be the food."
+  end
+
+cc_gnocci_again_dinner:
+  npc "Have you solved the curse yet?"
+  if var progress >= 35 -> cc_gnocci_firing_menu
+  menu "Select an Option"
+    "So you say Ithoi prepared that meal?" -> cc_gnocci_prepared
+    "I'm still looking into it." -> cc_still_looking
+
+cc_gnocci_firing_menu:
+  menu "Select an Option"
+    "So you say Ithoi prepared that meal?" -> cc_gnocci_prepared
+    "I hear the Captain's thinking of firing Ithoi." -> cc_gnocci_firing
+    "I'm still looking into it." -> cc_still_looking
+
+cc_gnocci_prepared:
+  player "So you say Ithoi prepared that meal?"
+  npc "Yes, he volunteered to do all the fishing and cooking for me, even though he knew he'd miss dinner for his parlay with Captain Tock. Ithoi's a good soul."
+  player "Okay, thanks."
+  end
+
+cc_gnocci_firing:
+  player "I hear the Captain's thinking of firing Ithoi."
+  npc "I don't see why that's got anything to do with the curse."
+  player "Perhaps not."
+  end
+
+cc_gnocci_confessed:
+  npc "Have you solved the curse yet?"
+  menu
+    "Ithoi admits poisoning you all and faking the curse." -> cc_gnocci_admits
+    "I'm still looking into it." -> cc_still_looking
+
+cc_gnocci_admits:
+  player "Ithoi admits poisoning you all and faking the curse."
+  npc "If Ithoi's been afflicted by the curse as badly as I have, he might be half out of his mind with pain. I'm sure he doesn't know what he's saying."
+  end
+
+cc_gnocci_seen:
+  npc "Can you tell me what's going on now?"
+  menu "Select an Option"
+    "Ithoi's faked the curse. I've seen him running around, healthy." -> cc_gnocci_coming
+    "I'm still looking into it." -> cc_still_looking
+
+cc_gnocci_coming:
+  player "Ithoi's faked the curse. I've seen him running around, healthy."
+  npc "Make sure he gets what's coming to him. No-one poisons my crew!"
+  end
+
+cc_gnocci_killed:
+  npc "Can you tell me what's going on now?"
+  menu "Select an Option"
+    "Ithoi faked the curse, and I've killed him." -> cc_gnocci_better
+    "Not much." -> cc_crew_not_much
+
+cc_gnocci_better:
+  player "Ithoi faked the curse, and I've killed him."
+  npc "You think you know a guy, and then he does a thing like this! Oh well, I hope I recover soon from whatever he did to me."
+  end
+
+cc_dig:
+  ifnot in cc_doll_sand -> br_dig
+  goto cc_sand
+
+cc_sand:
+  ifnot var corscurs_cook == 1 -> end
+  player "Okay, he said he buried the possessed doll in the sand..."
+  menu
+    "Search for the possessed doll and face the consequences." -> cc_sand_search
+    "Leave the thing alone." -> cc_sand_leave
+
+cc_sand_leave:
+  player "Actually, it sounds scary."
+  end
+
+cc_sand_search:
+  set corscurs_cook 2
+  if stat crafting >= 18 -> cc_sand_crafter
+  player "That's not possessed. That sounds more like clockwork."
+  end
+
+cc_sand_crafter:
+  player "That's not possessed. That sounds more like clockwork. In fact I've got the Crafting level to make those."
+  end

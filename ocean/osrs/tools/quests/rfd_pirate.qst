@@ -1,0 +1,195 @@
+# Recipe for Disaster - Freeing Pirate Pete.
+# Cache dbrow subquest_rfd_pirate (varbit 100_pirate_quest_var 0..11, endstate 110, 1 QP, 1,000 Cooking/Crafting/Fishing/Smithing XP).
+# Prereqs: subquest_rfd_intro, 31 Cooking.
+# Sources: OSRS Wiki Recipe for Disaster/Freeing Pirate Pete, osrs-dumps rev 241.
+
+quest subquest_rfd_pirate
+
+world cod bread knife pestle_and_mortar
+
+on oploc hundred_pirate_base "Inspect" -> rfdp_inspect
+on useloc hundred_pirate_fishcake hundred_pirate_base -> rfdp_feed
+on talk murphy -> rfdp_murphy
+on talk 100_pirate_mogre_nung -> rfdp_nung
+on oploc kelp_pickingpoint "Pick" -> rfdp_pick_kelp
+on kill hundred_pirate_giant_crab -> rfdp_crab_kill
+on kill hundred_pirate_giant_crab_2 -> rfdp_crab_kill
+on useheld pestle_and_mortar hundred_pirate_kelp -> rfdp_grind_kelp
+on useheld pestle_and_mortar hundred_pirate_giant_crab_meat -> rfdp_grind_crab
+on useheld pestle_and_mortar cod -> rfdp_grind_cod
+on useheld knife bread -> rfdp_breadcrumbs
+on useheld hundred_pirate_ground_kelp hundred_pirate_ground_giant_crab_meat -> rfdp_mix_fishcake
+on useheld hundred_pirate_ground_kelp hundred_pirate_ground_cod -> rfdp_mix_fishcake
+on useheld hundred_pirate_ground_kelp hundred_pirate_breadcrumbs -> rfdp_mix_fishcake
+on useheld hundred_pirate_ground_giant_crab_meat hundred_pirate_ground_cod -> rfdp_mix_fishcake
+on useheld hundred_pirate_ground_giant_crab_meat hundred_pirate_breadcrumbs -> rfdp_mix_fishcake
+on useheld hundred_pirate_ground_cod hundred_pirate_breadcrumbs -> rfdp_mix_fishcake
+on useloc hundred_pirate_raw_fishcake cooksquestrange -> rfdp_cook_fishcake
+
+rfdp_inspect:
+  if status subquest_rfd_pirate done -> rfdp_done
+  if has hundred_pirate_fishcake -> rfdp_feed
+  ifnot status subquest_rfd_intro done -> rfdp_need_intro
+  ifnot stat cooking >= 31 -> rfdp_low_cook
+  if var progress >= 10 -> rfdp_remind
+  npc hundred_aris_base "Pirate Pete is frozen! He craves a proper underwater Fishcake made of ground kelp, ground giant crab meat, ground cod, and breadcrumbs."
+  npc hundred_aris_base "Visit Murphy at Port Khazard to get diving gear and dive to the underwater Mogre Camp!"
+  set progress 10
+  end
+
+rfdp_need_intro:
+  mes "Speak to the Lumbridge Cook first."
+  end
+
+rfdp_low_cook:
+  npc hundred_aris_base "You need 31 Cooking to prepare Pirate Pete's Fishcake."
+  end
+
+rfdp_remind:
+  npc hundred_aris_base "Dive with Murphy at Port Khazard for kelp and giant crab meat, mix them with ground cod and breadcrumbs, cook the fishcake, and bring it to Pirate Pete."
+  end
+
+rfdp_murphy:
+  if var progress >= 30 -> rfdp_murphy_dive_menu
+  if var progress == 10 -> rfdp_murphy_gear
+  npc "Ahoy! Beautiful day down on the Port Khazard docks."
+  end
+
+rfdp_murphy_gear:
+  ifnot slots >= 2 -> rfdp_inv_full
+  player "Murphy, Pirate Pete is frozen and needs a fishcake! Can you lend me diving gear to reach the Mogre Camp?"
+  give hundred_pirate_diving_helmet 1
+  give hundred_pirate_diving_backpack 1
+  set progress 30
+  objbox hundred_pirate_diving_helmet "Murphy hands you a Fishbowl helmet and Diving apparatus."
+  goto rfdp_murphy_dive_menu
+
+rfdp_murphy_dive_menu:
+  npc "Would you like to dive down to the underwater Mogre Camp?"
+  menu "Dive underwater?"
+    "Yes, take me underwater!" -> rfdp_dive
+    "Not right now." -> end
+
+rfdp_dive:
+  ifnot worn hundred_pirate_diving_helmet -> rfdp_need_gear
+  ifnot worn hundred_pirate_diving_backpack -> rfdp_need_gear
+  set hundred_pirate_first_dive 1
+  mes "You plunge beneath the waves toward the Mogre Camp!"
+  delay 1
+  tele 2975 9515 1
+  end
+
+rfdp_need_gear:
+  npc "Equip both the Fishbowl helmet and Diving apparatus before diving!"
+  end
+
+rfdp_nung:
+  if var progress < 50 -> rfdp_nung_intro
+  npc "You got your kelp and giant crab meat? Ready to swim back up to Port Khazard?"
+  menu "Underwater Mogre Camp"
+    "Swim back to Port Khazard." -> rfdp_surface
+    "Stay underwater." -> end
+
+rfdp_nung_intro:
+  player "Hello! I'm looking for kelp and giant crab meat for a fishcake."
+  npc "Kelp grows right over there, and Giant crabs scuttle all around the seafloor! Slay one for crab meat, and let me know when you're ready to surface."
+  set progress 50
+  end
+
+rfdp_surface:
+  mes "You swim back up to the Port Khazard pier."
+  delay 1
+  tele 2668 3161 0
+  end
+
+rfdp_pick_kelp:
+  ifnot slots >= 1 -> rfdp_inv_full
+  give hundred_pirate_kelp 1
+  mes "You pick a clump of fresh underwater kelp."
+  end
+
+rfdp_crab_kill:
+  if var progress < 30 -> end
+  ifnot owns hundred_pirate_giant_crab_meat -> rfdp_crab_meat
+  end
+
+rfdp_crab_meat:
+  give hundred_pirate_giant_crab_meat 1
+  mes "You harvest a chunk of Giant crab meat from the slain crab."
+  end
+
+rfdp_grind_kelp:
+  take hundred_pirate_kelp 1
+  give hundred_pirate_ground_kelp 1
+  mes "You grind the kelp with your pestle and mortar."
+  end
+
+rfdp_grind_crab:
+  take hundred_pirate_giant_crab_meat 1
+  give hundred_pirate_ground_giant_crab_meat 1
+  mes "You grind the giant crab meat with your pestle and mortar."
+  end
+
+rfdp_grind_cod:
+  take cod 1
+  give hundred_pirate_ground_cod 1
+  mes "You grind the cooked cod with your pestle and mortar."
+  end
+
+rfdp_breadcrumbs:
+  if var progress < 10 -> rfdp_pass
+  if var progress >= 80 -> rfdp_pass
+  take bread 1
+  give hundred_pirate_breadcrumbs 1
+  mes "You slice the bread into fine breadcrumbs."
+  end
+
+rfdp_pass:
+  fallthrough
+  end
+
+rfdp_mix_fishcake:
+  ifnot has hundred_pirate_ground_kelp -> rfdp_need_mix
+  ifnot has hundred_pirate_ground_giant_crab_meat -> rfdp_need_mix
+  ifnot has hundred_pirate_ground_cod -> rfdp_need_mix
+  ifnot has hundred_pirate_breadcrumbs -> rfdp_need_mix
+  take hundred_pirate_ground_kelp 1
+  take hundred_pirate_ground_giant_crab_meat 1
+  take hundred_pirate_ground_cod 1
+  take hundred_pirate_breadcrumbs 1
+  give hundred_pirate_raw_fishcake 1
+  set progress 80
+  objbox hundred_pirate_raw_fishcake "You mix the ground kelp, crab meat, cod, and breadcrumbs into a Raw fishcake."
+  end
+
+rfdp_need_mix:
+  mes "You need ground kelp, ground giant crab meat, ground cod, and breadcrumbs to make a Raw fishcake."
+  end
+
+rfdp_cook_fishcake:
+  ifnot stat cooking >= 31 -> rfdp_low_cook
+  take hundred_pirate_raw_fishcake 1
+  give hundred_pirate_fishcake 1
+  set progress 90
+  xp cooking 100
+  objbox hundred_pirate_fishcake "You bake the Raw fishcake on the Cook-o-matic 100 into a golden Cooked fishcake!"
+  end
+
+rfdp_feed:
+  if status subquest_rfd_pirate done -> rfdp_done
+  if var progress < 90 -> rfdp_remind
+  ifnot has hundred_pirate_fishcake -> rfdp_remind
+  take hundred_pirate_fishcake 1
+  set 100piratevisible 0
+  add hundred_subquest_tally 1
+  complete
+  npc hundred_aris_base "Pirate Pete munches the Fishcake and leaps free of the Culinaromancer's spell!"
+  end
+
+rfdp_done:
+  mes "You have already freed Pirate Pete."
+  end
+
+rfdp_inv_full:
+  mes "You don't have enough inventory space."
+  end

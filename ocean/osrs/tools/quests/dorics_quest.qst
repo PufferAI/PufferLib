@@ -1,0 +1,148 @@
+# Doric's Quest. Dialogue: wiki Transcript:Doric's Quest (truth). Mechanics: lostcity-content quest_doric (progress 10 started, 100 done, 180 coins
+# and the materials taken at once). Unnoted materials only (wiki walkthrough). The anvil and whetstone intercepts belong to the smithing
+# owner and are not handled here; the anvil gate is the unlock dorics_anvils.
+# Rewards: wiki Doric's Quest, Rewards: 1 QP and 1,300 Mining XP (cache row), 180 coins, the bronze pickaxe given at the start.
+quest quest_dorics
+world clay copper_ore iron_ore
+reward coins 180
+unlock dorics_anvils quest_dorics
+
+on talk doric -> dq_doric
+
+dq_doric:
+  if var progress == 10 -> dq_progress
+  npc "Hello traveller, what brings you to my humble smithy?"
+  if status quest_dorics done -> dq_after
+  menu "Select an Option"
+    "I wanted to use your anvils." -> dq_anvils
+    "I want to use your whetstone." -> dq_whetstone
+    "Mind your own business, shortstuff!" -> dq_shortstuff
+    "I was just checking out the landscape." -> dq_landscape
+    "What do you make here?" -> dq_make
+
+dq_after:
+  menu "Select an Option"
+    "Mind your own business, shortstuff!" -> dq_shortstuff
+    "I was just checking out the landscape." -> dq_landscape
+    "What do you make here?" -> dq_make
+
+dq_anvils:
+  player "I wanted to use your anvils."
+  npc "My anvils get enough work with my own use. I make pickaxes, and it takes a lot of hard work. If you could get me some more materials, then I could let you use them."
+  goto dq_start
+
+dq_whetstone:
+  player "I wanted to use your whetstone."
+  npc "The whetstone is for more advanced smithing, but I could let you use it as well as my anvils if you could get me some more materials."
+  goto dq_start
+
+dq_start:
+  menu "Start Doric's Quest?"
+    "Yes." -> dq_yes
+    "No." -> dq_no
+
+dq_no:
+  player "No, hitting rocks is for the boring people, sorry."
+  npc "That is your choice. Nice to meet you anyway."
+  end
+
+dq_yes:
+  player "Yes, I will get you the materials."
+  set progress 10
+  npc "Clay is what I use more than anything, to make casts. Could you get me 6 clay, 4 copper ore, and 2 iron ore, please? I could pay a little, and let you use my anvils. Take this pickaxe with you just in case you need it."
+  give bronze_pickaxe 1
+  if has clay 6 & has copper_ore 4 & has iron_ore 2 -> dq_coincidence
+  goto dq_where_menu
+
+dq_where_menu:
+  menu "Select an Option"
+    "Where can I find those?" -> dq_where
+    "Certainly, I'll be right back!" -> dq_right_back
+
+dq_where:
+  player "Where can I find those?"
+  npc "You'll be able to find all those ores in the rocks just inside the Dwarven Mine. Head east from here and you'll find the entrance in the side of Ice Mountain."
+  if stat mining >= 15 -> end
+  player "But I'm not a good enough miner to get iron ore."
+  npc "Oh well, you could practice mining until you can. Can't beat a bit of mining - it's a useful skill. Failing that, you might be able to find a more experienced adventurer to buy the iron ore off."
+  end
+
+dq_right_back:
+  player "Certainly, I'll be right back!"
+  end
+
+dq_coincidence:
+  player "You know, it's funny you should require those exact things!"
+  npc "What do you mean?"
+  player "I can usually fit 28 things in my backpack and in a world full of quite literally limitless possibilities, a complete coincidence has occurred!"
+  npc "I don't quite understand what you're saying?"
+  player "Well, out of pure coincidence, despite definitely not knowing what you were about to request, I just so happened to have carried those exact items!"
+  if has clay 7 -> dq_coincidence_done
+  if has copper_ore 5 -> dq_coincidence_done
+  if has iron_ore 3 -> dq_coincidence_done
+  player "In fact, in the exact quantities too!"
+  goto dq_coincidence_done
+
+dq_coincidence_done:
+  npc "Oh my, that is a coincidence! Pass them here, please. I can spare you some coins for your trouble, and please use my anvils any time you want."
+  goto dq_hand_in
+
+dq_hand_in:
+  ifnot has clay 6 & has copper_ore 4 & has iron_ore 2 -> end
+  take clay 6
+  take copper_ore 4
+  take iron_ore 2
+  objbox copper_ore "You hand the clay, copper, and iron to Doric."
+  complete
+  end
+
+dq_progress:
+  npc "Have you got my materials yet, traveller?"
+  if has clay 6 & has copper_ore 4 & has iron_ore 2 -> dq_everything
+  player "Sorry, I don't have them all yet."
+  npc "Not to worry, stick at it. Remember, I need 6 clay, 4 copper ore, and 2 iron ore."
+  goto dq_where_menu
+
+dq_everything:
+  player "I have everything you need!"
+  npc "Many thanks! Pass them here, please. I can spare you some coins for your trouble, and please use my anvils any time you want."
+  goto dq_hand_in
+
+dq_shortstuff:
+  player "Mind your own business, shortstuff!"
+  npc "How nice to meet someone with such pleasant manners. Do come again when you need to shout at someone smaller than you!"
+  end
+
+dq_landscape:
+  player "I was just checking out the landscape."
+  npc "Hope you like it. I do enjoy the solitude of my little home. If you get time, please say hi to my friends in the Dwarven Mine."
+  menu "Select an Option"
+    "Dwarven Mine?" -> dq_mine
+    "Will do!" -> dq_will_do
+
+dq_mine:
+  player "Dwarven Mine?"
+  npc "Yep, the entrance is in the side of Ice Mountain just to the east of here. They're a friendly bunch. Stop in at Nurmof's store and buy one of my pickaxes!"
+  end
+
+dq_will_do:
+  player "Will do!"
+  end
+
+dq_make:
+  player "What do you make here?"
+  npc "I make pickaxes. I am the best maker of pickaxes in the whole of Gielinor."
+  player "Do you have any to sell?"
+  npc "Sorry, but I've got a running order with Nurmof."
+  menu "Select an Option"
+    "Who's Nurmof?" -> dq_nurmof
+    "Ah, fair enough." -> dq_fair
+
+dq_nurmof:
+  player "Who's Nurmof?"
+  npc "Nurmof has a store over in the Dwarven Mine. You can find the entrance on the side of Ice Mountain to the east of here."
+  end
+
+dq_fair:
+  player "Ah, fair enough."
+  end

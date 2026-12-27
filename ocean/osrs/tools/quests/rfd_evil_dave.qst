@@ -1,0 +1,267 @@
+# Recipe for Disaster - Freeing Evil Dave.
+# Cache dbrow subquest_rfd_evildave (varbit hundred_dave_main 0..2, endstate 5, 1 QP, 7,000 Cooking XP).
+# Prereqs: subquest_rfd_intro, quest_shadowofthestorm, quest_gertrudescat.
+# Sources: OSRS Wiki Recipe for Disaster/Freeing Evil Dave, osrs-dumps rev 241.
+
+quest subquest_rfd_evildave
+
+world stew kittenobject kittenobject_light kittenobject_brown kittenobject_black kittenobject_browngrey kittenobject_bluegrey
+world growncatobject growncatobject_light growncatobject_brown growncatobject_black growncatobject_browngrey growncatobject_bluegrey
+world overgrowncatobject overgrowncatobject_light overgrowncatobject_brown overgrowncatobject_black overgrowncatobject_browngrey overgrowncatobject_bluegrey
+
+on oploc hundred_dave_base "Inspect" -> rfde_inspect
+on useloc hundred_dave_stew hundred_dave_base -> rfde_feed
+on talk hundred_dave_mum -> rfde_doris
+on oploc 100_dave_celler_trapdoor_closed "Open" -> rfde_trapdoor_open
+on oploc 100_dave_celler_trapdoor_open "Go-down" -> rfde_cellar_down
+on oploc 100_dave_celler_trapdoor_open "Close" -> rfde_trapdoor_close
+on oploc 100_dave_celler_stairs "Climb" -> rfde_cellar_up
+on talk hundred_evil_dave -> rfde_dave
+on usenpc hundred_dave_stew hundred_evil_dave -> rfde_taste_stew
+on usenpc growncatobject hundred_dave_hellrat -> rfde_catch_rat
+on usenpc kittenobject hundred_dave_hellrat -> rfde_catch_rat
+on usenpc overgrowncatobject hundred_dave_hellrat -> rfde_catch_rat
+on useheld hundred_dave_spice_red_4 stew -> rfde_spice_red_new
+on useheld hundred_dave_spice_orange_4 stew -> rfde_spice_orange_new
+on useheld hundred_dave_spice_brown_4 stew -> rfde_spice_brown_new
+on useheld hundred_dave_spice_yellow_4 stew -> rfde_spice_yellow_new
+on useheld hundred_dave_spice_red_4 hundred_dave_stew -> rfde_spice_red
+on useheld hundred_dave_spice_orange_4 hundred_dave_stew -> rfde_spice_orange
+on useheld hundred_dave_spice_brown_4 hundred_dave_stew -> rfde_spice_brown
+on useheld hundred_dave_spice_yellow_4 hundred_dave_stew -> rfde_spice_yellow
+
+rfde_inspect:
+  if status subquest_rfd_evildave done -> rfde_done
+  if var progress == 4 & has hundred_dave_stew -> rfde_feed
+  ifnot status subquest_rfd_intro done -> rfde_need_intro
+  ifnot status quest_shadowofthestorm done -> rfde_need_reqs
+  ifnot status quest_gertrudescat done -> rfde_need_reqs
+  if var progress >= 1 -> rfde_remind
+  npc hundred_aris_base "Evil Dave is frozen! Visit his mother Doris in Edgeville to find out how to make his signature EVIL Spicy stew!"
+  set progress 1
+  end
+
+rfde_need_intro:
+  mes "Speak to the Lumbridge Cook first."
+  end
+
+rfde_need_reqs:
+  npc hundred_aris_base "You must complete Shadow of the Storm and Gertrude's Cat before freeing Evil Dave."
+  end
+
+rfde_remind:
+  npc hundred_aris_base "Visit Doris and Evil Dave in Edgeville, hunt Hell-Rats for spices, perfect his Spicy stew, and bring it back here."
+  end
+
+rfde_doris:
+  if var progress >= 2 -> rfde_doris_after
+  if var progress == 1 -> rfde_doris_start
+  npc "Oh hello dear, welcome to Edgeville."
+  end
+
+rfde_doris_start:
+  player "Doris, your son Evil Dave is frozen at Lumbridge Castle! What is his favourite dish?"
+  npc "Oh dear! He loves my spicy stew — though he insists on making it EVIL with spices from the Hell-Rats in our basement!"
+  npc "Go down the trapdoor into the cellar and speak with him there."
+  set hundred_dave_trapdoor 1
+  set progress 2
+  end
+
+rfde_doris_after:
+  npc "Go down the trapdoor into the basement to hunt Hell-Rats and test your spicy stew with Dave."
+  end
+
+rfde_trapdoor_open:
+  set hundred_dave_trapdoor 1
+  mes "You open the cellar trapdoor."
+  end
+
+rfde_trapdoor_close:
+  set hundred_dave_trapdoor 0
+  mes "You close the cellar trapdoor."
+  end
+
+rfde_cellar_down:
+  tele 3078 9893 0
+  mes "You climb down into Evil Dave's smoky basement."
+  end
+
+rfde_cellar_up:
+  tele 3078 3493 0
+  mes "You climb back up to Doris's house."
+  end
+
+rfde_dave:
+  if var progress == 4 -> rfde_dave_perfected
+  if var progress == 3 -> rfde_dave_menu
+  if var progress == 2 -> rfde_dave_brief
+  npc "Leave me alone, I'm being EVIL down here!"
+  end
+
+rfde_dave_brief:
+  player "Dave, I need to recreate your EVIL Spicy stew to save you from the Culinaromancer!"
+  npc "EVIL stew?! Use your cat to catch Hell-Rats down here for Red, Orange, Brown, and Yellow spices, mix them into a regular stew, and let me taste it!"
+  set hundred_dave_red_target 2
+  set hundred_dave_orange_target 1
+  set hundred_dave_brown_target 2
+  set hundred_dave_yellow_target 1
+  set progress 3
+  end
+
+rfde_dave_menu:
+  if has hundred_dave_stew -> rfde_taste_stew
+  npc "Catch Hell-Rats with your cat for Red, Orange, Brown, and Yellow spices, season a bowl of stew, and bring it to me to taste!"
+  menu "Evil Dave's Basement"
+    "Send my cat to hunt Hell-Rats for spices." -> rfde_catch_rat
+    "I'll be right back." -> end
+
+rfde_catch_rat:
+  if var progress < 3 -> rfde_not_ready
+  ifnot slots >= 4 -> rfde_inv_full
+  if has growncatobject -> rfde_rat_loot
+  if has kittenobject -> rfde_rat_loot
+  if has overgrowncatobject -> rfde_rat_loot
+  if has growncatobject_light -> rfde_rat_loot
+  if has growncatobject_brown -> rfde_rat_loot
+  if has growncatobject_black -> rfde_rat_loot
+  if has growncatobject_browngrey -> rfde_rat_loot
+  if has growncatobject_bluegrey -> rfde_rat_loot
+  if has kittenobject_light -> rfde_rat_loot
+  if has kittenobject_brown -> rfde_rat_loot
+  if has kittenobject_black -> rfde_rat_loot
+  if has kittenobject_browngrey -> rfde_rat_loot
+  if has kittenobject_bluegrey -> rfde_rat_loot
+  mes "You need a cat or kitten with you to catch Hell-Rats!"
+  end
+
+rfde_rat_loot:
+  if owns hundred_dave_spice_red_4 -> rfde_already_spices
+  set hundred_dave_hellrats_caught 1
+  give hundred_dave_spice_red_4 1
+  give hundred_dave_spice_orange_4 1
+  give hundred_dave_spice_brown_4 1
+  give hundred_dave_spice_yellow_4 1
+  mes "Your cat pounces on the Hell-Rats and retrieves Red, Orange, Brown, and Yellow spices!"
+  end
+
+rfde_already_spices:
+  mes "You already have a full set of Hell-Rat spices."
+  end
+
+rfde_not_ready:
+  mes "Speak to Evil Dave first."
+  end
+
+rfde_spice_red_new:
+  take stew 1
+  give hundred_dave_stew 1
+  set hundred_dave_red 1
+  set hundred_dave_orange 0
+  set hundred_dave_brown 0
+  set hundred_dave_yellow 0
+  mes "You sprinkle a dose of red spice into the stew."
+  end
+
+rfde_spice_orange_new:
+  take stew 1
+  give hundred_dave_stew 1
+  set hundred_dave_red 0
+  set hundred_dave_orange 1
+  set hundred_dave_brown 0
+  set hundred_dave_yellow 0
+  mes "You sprinkle a dose of orange spice into the stew."
+  end
+
+rfde_spice_brown_new:
+  take stew 1
+  give hundred_dave_stew 1
+  set hundred_dave_red 0
+  set hundred_dave_orange 0
+  set hundred_dave_brown 1
+  set hundred_dave_yellow 0
+  mes "You sprinkle a dose of brown spice into the stew."
+  end
+
+rfde_spice_yellow_new:
+  take stew 1
+  give hundred_dave_stew 1
+  set hundred_dave_red 0
+  set hundred_dave_orange 0
+  set hundred_dave_brown 0
+  set hundred_dave_yellow 1
+  mes "You sprinkle a dose of yellow spice into the stew."
+  end
+
+rfde_spice_red:
+  if var hundred_dave_red >= 3 -> rfde_spice_max
+  add hundred_dave_red 1
+  mes "You add another dose of red spice to the spicy stew."
+  end
+
+rfde_spice_orange:
+  if var hundred_dave_orange >= 3 -> rfde_spice_max
+  add hundred_dave_orange 1
+  mes "You add another dose of orange spice to the spicy stew."
+  end
+
+rfde_spice_brown:
+  if var hundred_dave_brown >= 3 -> rfde_spice_max
+  add hundred_dave_brown 1
+  mes "You add another dose of brown spice to the spicy stew."
+  end
+
+rfde_spice_yellow:
+  if var hundred_dave_yellow >= 3 -> rfde_spice_max
+  add hundred_dave_yellow 1
+  mes "You add another dose of yellow spice to the spicy stew."
+  end
+
+rfde_spice_max:
+  mes "You can't add any more of that spice to this stew."
+  end
+
+rfde_taste_stew:
+  if var progress != 3 -> rfde_dave_perfected
+  if var hundred_dave_red == 2 & var hundred_dave_orange == 1 & var hundred_dave_brown == 2 & var hundred_dave_yellow == 1 -> rfde_stew_win
+  take hundred_dave_stew 1
+  set hundred_dave_red 0
+  set hundred_dave_orange 0
+  set hundred_dave_brown 0
+  set hundred_dave_yellow 0
+  npc "Bleugh! Not EVIL enough! It needs 2 red, 1 orange, 2 brown, and 1 yellow spice!"
+  end
+
+rfde_stew_win:
+  set progress 4
+  npc "YES!! PURE EVIL PERFECTION! Take that exact Spicy stew back to Lumbridge Castle immediately!"
+  end
+
+rfde_dave_perfected:
+  if owns hundred_dave_stew -> rfde_dave_go
+  ifnot slots >= 1 -> rfde_inv_full
+  give hundred_dave_stew 1
+  objbox hundred_dave_stew "Evil Dave hands you another bowl of his perfected EVIL Spicy stew."
+  end
+
+rfde_dave_go:
+  npc "Take that EVIL Spicy stew back to Lumbridge Castle!"
+  end
+
+rfde_feed:
+  if status subquest_rfd_evildave done -> rfde_done
+  if var progress < 4 -> rfde_remind
+  ifnot has hundred_dave_stew -> rfde_remind
+  take hundred_dave_stew 1
+  set 100davevisible 0
+  add hundred_subquest_tally 1
+  complete
+  npc hundred_aris_base "Evil Dave slurps the EVIL Spicy stew and breaks free from the Culinaromancer's spell!"
+  end
+
+rfde_done:
+  mes "You have already freed Evil Dave."
+  end
+
+rfde_inv_full:
+  mes "You don't have enough inventory space."
+  end

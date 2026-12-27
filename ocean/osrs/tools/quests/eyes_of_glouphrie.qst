@@ -1,0 +1,406 @@
+# The Eyes of Glouphrie. Cache dbrow quest_eyesofglouphrie (varbit eyeglo_quest 0..5, endstate 60, 2 QP,
+# 12,000 Magic XP, 6,000 Runecraft XP, 2,500 Woodcutting XP, 250 Construction XP, Crystal saw).
+# Prereqs: The Grand Tree, 46 Magic, 5 Construction.
+# Cache varbits: eyeglo_quest, eyeglo_bowl_seen, eyeglo_crystal_bridge, eyeglo_machine_broken,
+# eyeglo_killed_eye_1..6.
+# Sources: OSRS Wiki The Eyes of Glouphrie / Quick guide, osrs-dumps rev 241.
+
+quest quest_eyesofglouphrie
+reward eyeglo_crystal_saw 1
+
+unlock crystal_saw quest_eyesofglouphrie
+
+world ics_little_sap_bucket mudrune pestle_and_mortar oak_logs maple_logs hammer poh_saw
+
+var eog_puzzle 2
+
+# ---------- Triggers ----------
+
+on oploc eyeglo_brimstails_cave_entrance "Enter" -> eog_cave_in
+on oploc eyeglo_dungeon_exit_left "Exit" -> eog_cave_out
+on oploc eyeglo_dungeon_exit_right "Exit" -> eog_cave_out
+
+on talk gnome_brimstail_1op -> eog_brimstail
+on talk gnome_brimstail_2op -> eog_brimstail
+on oploc eyeglo_chest_of_drawers_books "Search" -> eog_drawers
+on opheld eyeglo_crystal_book "Read" -> eog_read_book
+on oploc eyeglo_roundtable "Take-bowl" -> eog_table
+on oploc eyeglo_singing_bowl "Inspect" -> eog_bowl_inspect
+on oploc eyeglo_singing_bowl "Sing-crystal" -> eog_bowl_sing
+on oploc eyeglo_brimstails_bridge_fixed "Walk-across" -> eog_bridge
+
+on useheld pestle_and_mortar mudrune -> eog_grind_mud
+on useheld eyeglo_ground_mud_runes ics_little_sap_bucket -> eog_make_glue
+
+on oploc eyeglo_machine_clue_panel "Inspect" -> eog_clue_panel
+on oploc eyeglo_gnome_machine_02_locked "Unlock" -> eog_machine_unlock
+on oploc eyeglo_gnome_machine_01_broken "Repair" -> eog_machine_repair
+on oploc eyeglo_gnome_machine_02_broken "Repair" -> eog_machine_repair
+on oploc eyeglo_gnome_machine_03_broken "Repair" -> eog_machine_repair
+on oploc eyeglo_gnome_machine_02_fixed "Operate" -> eog_machine_operate
+on oploc eyeglo_gnome_machine_03_fixed "Use" -> eog_exchanger
+on oploc eyeglo_gnomestool_crystal_coin "Examine" -> eog_ornament
+
+on kill eyeglo_fluffie_evil_1 -> eog_evil1_dead
+on kill eyeglo_fluffie_evil_2 -> eog_evil2_dead
+on opheld eyeglo_crystal_saw "Check" -> eog_saw_check
+
+# ---------- Brimstail's Cave Entrance & Exit ----------
+
+eog_cave_in:
+  tele 2408 9812 0
+  mes "You enter Brimstail's cave."
+  end
+
+eog_cave_out:
+  tele 2403 3417 0
+  mes "You leave Brimstail's cave."
+  end
+
+# ---------- Brimstail ----------
+
+eog_brimstail:
+  if status quest_eyesofglouphrie done -> eog_brimstail_done
+  if var progress == 55 -> eog_brimstail_report_king
+  if var progress == 50 -> eog_brimstail_creatures
+  if var progress == 40 -> eog_brimstail_operate
+  if var progress == 30 -> eog_brimstail_repair
+  if var progress == 20 -> eog_brimstail_machine
+  if var progress == 10 -> eog_brimstail_bowl_check
+  npc "Hello there! Something strange has been happening around the Tree Gnome Stronghold. Cute little creatures have been appearing everywhere, and I suspect ancient gnome illusion magic is at work."
+  ifnot status quest_grandtree done -> eog_noreq
+  ifnot stat magic >= 46 -> eog_noreq
+  ifnot stat construction >= 5 -> eog_noreq
+  npc "Will you help me investigate Oaknock's ancient illusion-dispelling machine here in my cave?"
+  menu "Start The Eyes of Glouphrie?"
+    "Yes, I'll help investigate." -> eog_start
+    "Not right now." -> end
+
+eog_noreq:
+  npc "You will need to complete The Grand Tree and have at least 46 Magic and 5 Construction to help me with Oaknock's machine."
+  end
+
+eog_start:
+  player "Yes, I'll help investigate."
+  set progress 10
+  npc "Splendid! First, inspect the Crystal Singing Bowl to the west of my cave and check my drawers for Oaknock's notes, then speak with me again."
+  end
+
+eog_brimstail_bowl_check:
+  if var eyeglo_bowl_seen == 0 -> eog_brimstail_need_bowl
+  player "I inspected the Singing Bowl, Brimstail. How do we cross the chasm to Oaknock's machine?"
+  npc "Let me restore the crystal bridge for you! Cross the chasm to the north-west and unlock Oaknock's Machine."
+  npc "You will also want a bucket of sap, a mud rune with pestle and mortar to grind into Magic glue, oak logs, maple logs, a hammer, and a saw in case anything needs repairing."
+  set eyeglo_crystal_bridge 1
+  set progress 20
+  mes "Brimstail resonates his crystal wand and a gleaming crystal bridge spans the chasm!"
+  end
+
+eog_brimstail_need_bowl:
+  npc "Inspect the Singing Bowl to the west of my cave first, then report back to me."
+  end
+
+eog_brimstail_machine:
+  npc "Cross the crystal bridge to the north-west and unlock Oaknock's Machine!"
+  end
+
+eog_brimstail_repair:
+  npc "A saboteur damaged Oaknock's Machine! Grind a mud rune with a pestle and mortar, mix it with a bucket of sap to make Magic glue, and repair the machine with oak logs, maple logs, a hammer, and a saw!"
+  end
+
+eog_brimstail_operate:
+  npc "Now operate Oaknock's Machine! Match the target token values using colours (Red 1 through Violet 7) multiplied by shape sides (Circle 1, Triangle 3, Square 4, Pentagon 5)."
+  end
+
+eog_brimstail_creatures:
+  if var eyeglo_killed_eye_1 == 2 -> eog_brimstail_to_king
+  if npc_near eyeglo_fluffie_evil_1 20 -> eog_brimstail_fight_here
+  spawn eyeglo_fluffie_evil_1 2390 9822 0
+  npc "Watch out! One of Glouphrie's Evil Creatures is right over by Oaknock's machine!"
+  end
+
+eog_brimstail_fight_here:
+  npc "Defeat the Evil Creature revealed in my cave, then hurry to King Narnode Shareen at the Grand Tree!"
+  end
+
+eog_brimstail_to_king:
+  npc "You banished the Evil Creature here! Hurry to King Narnode Shareen at the Grand Tree to root out the rest of Glouphrie's spies!"
+  end
+
+eog_brimstail_report_king:
+  npc "Every Evil Creature has been driven from the Stronghold! Report back to King Narnode Shareen at the Grand Tree!"
+  end
+
+eog_brimstail_done:
+  if owns eyeglo_crystal_saw -> eog_brimstail_done_hi
+  if owns crystal_seed_old_small -> eog_brimstail_done_seed
+  ifnot slots >= 1 -> eog_inv_full
+  give crystal_seed_old_small 1
+  objbox crystal_seed_old_small "Brimstail hands you a Crystal saw seed."
+  npc "Take this Crystal saw seed to the Singing Bowl in my cave to sing a new Crystal saw."
+  end
+
+eog_brimstail_done_seed:
+  npc "Use your Crystal saw seed on the Singing Bowl here in my cave to sing a Crystal saw."
+  end
+
+eog_brimstail_done_hi:
+  npc "Thank you again for exposing Glouphrie's illusions, adventurer! The Stronghold is safer thanks to you."
+  end
+
+# ---------- Cave Locs & Magic Glue ----------
+
+eog_drawers:
+  if owns eyeglo_crystal_book -> eog_drawers_has
+  ifnot slots >= 1 -> eog_inv_full_mes
+  give eyeglo_crystal_book 1
+  objbox eyeglo_crystal_book "You find a handwritten book detailing Oaknock's token values."
+  end
+
+eog_drawers_has:
+  mes "You already have Brimstail's handwritten book."
+  end
+
+eog_read_book:
+  mesbox "Oaknock's Token Values: Red=1, Orange=2, Yellow=3, Green=4, Blue=5, Indigo=6, Violet=7. Circle=x1, Triangle=x3, Square=x4, Pentagon=x5."
+  end
+
+eog_table:
+  if owns bowl_empty -> eog_table_has
+  ifnot slots >= 1 -> eog_inv_full_mes
+  give bowl_empty 1
+  mes "You take a bowl from Brimstail's table."
+  end
+
+eog_table_has:
+  mes "You already have a bowl."
+  end
+
+eog_bowl_inspect:
+  if var progress == 10 -> eog_bowl_mark
+  mes "A crystalline singing bowl humming with faint elven resonance."
+  end
+
+eog_bowl_mark:
+  set eyeglo_bowl_seen 1
+  mes "You inspect the Singing Bowl. Its crystal chime echoes across the cavern toward Oaknock's chamber."
+  end
+
+eog_bowl_sing:
+  ifnot status quest_eyesofglouphrie done -> eog_bowl_locked
+  ifnot has crystal_seed_old_small -> eog_bowl_no_seed
+  take crystal_seed_old_small 1
+  give eyeglo_crystal_saw 1
+  objbox eyeglo_crystal_saw "You sing the Crystal saw seed into a gleaming Crystal saw!"
+  end
+
+eog_bowl_locked:
+  mes "You need to complete The Eyes of Glouphrie before singing crystals in Brimstail's bowl."
+  end
+
+eog_bowl_no_seed:
+  mes "You need a Crystal saw seed to sing a Crystal saw."
+  end
+
+eog_bridge:
+  if side south -> eog_bridge_n
+  tele 2388 9814 0
+  end
+
+eog_bridge_n:
+  tele 2388 9817 0
+  end
+
+eog_grind_mud:
+  if has eyeglo_ground_mud_runes 1 -> eog_grind_have
+  take mudrune 1
+  give eyeglo_ground_mud_runes 1
+  mes "You grind the mud rune into fine ground mud runes."
+  end
+
+eog_grind_have:
+  mes "You already have ground mud runes."
+  end
+
+eog_make_glue:
+  if has eyeglo_magic_glue 1 -> eog_glue_have
+  take eyeglo_ground_mud_runes 1
+  take ics_little_sap_bucket 1
+  give eyeglo_magic_glue 1
+  objbox eyeglo_magic_glue "You mix the ground mud runes into the bucket of sap, creating Magic glue!"
+  end
+
+eog_glue_have:
+  mes "You already have Magic glue."
+  end
+
+# ---------- Oaknock's Machine & Token-Value Puzzle ----------
+
+eog_clue_panel:
+  mesbox "Oaknock's Machine Panel: Colour (Red=1, Orange=2, Yellow=3, Green=4, Blue=5, Indigo=6, Violet=7) multiplied by Shape (Circle=1, Triangle=3, Square=4, Pentagon=5)."
+  end
+
+eog_machine_unlock:
+  ifnot var progress == 20 -> eog_machine_wait
+  set eyeglo_machine_broken 1
+  set progress 30
+  mesbox "As you unlock Oaknock's Machine, a shadowy saboteur dashes past and smashes the cogs! You will need Magic glue, oak logs, maple logs, a hammer, and a saw to repair it."
+  end
+
+eog_machine_wait:
+  mes "Speak with Brimstail first before touching Oaknock's Machine."
+  end
+
+eog_machine_repair:
+  ifnot var progress == 30 -> eog_machine_wait
+  ifnot stat construction >= 5 -> eog_need_con
+  ifnot has eyeglo_magic_glue 1 & has oak_logs 1 & has maple_logs 1 & has hammer 1 & has poh_saw 1 -> eog_need_repair_mats
+  take eyeglo_magic_glue 1
+  take oak_logs 1
+  take maple_logs 1
+  delay 2
+  set eyeglo_machine_broken 2
+  set progress 40
+  set eog_puzzle 0
+  mesbox "You mend the shattered gears with Magic glue, oak logs, and maple logs! Oaknock's Machine hums back to life, ready to operate!"
+  end
+
+eog_need_con:
+  mes "You need level 5 Construction to repair Oaknock's Machine."
+  end
+
+eog_need_repair_mats:
+  mes "You need Magic glue, oak logs, maple logs, a hammer, and a saw to repair Oaknock's Machine."
+  end
+
+eog_exchanger:
+  mesbox "Oaknock's Exchanger converts crystal tokens between shapes and colours according to value (Colour x Shape)."
+  end
+
+eog_machine_operate:
+  if var progress >= 55 -> eog_machine_already
+  if var progress == 50 -> eog_machine_respawn
+  ifnot var progress == 40 -> eog_machine_wait
+  if var eog_puzzle == 0 -> eog_puz_1
+  if var eog_puzzle == 1 -> eog_puz_2
+  if var eog_puzzle == 2 -> eog_puz_3
+  goto eog_machine_already
+
+eog_puz_1:
+  mesbox "Oaknock's Machine Stage 1: Insert crystal tokens totalling value 12."
+  menu "Select crystal token for value 12"
+    "Green triangle (4 x 3 = 12)" -> eog_puz_1_ok
+    "Yellow triangle (3 x 3 = 9)" -> eog_puz_wrong
+    "Blue square (5 x 4 = 20)" -> eog_puz_wrong
+
+eog_puz_1_ok:
+  set eog_puzzle 1
+  mes "Click! Value 12 accepted! Operate the machine for Stage 2."
+  end
+
+eog_puz_2:
+  mesbox "Oaknock's Machine Stage 2: Insert crystal tokens totalling value 15."
+  menu "Select crystal token for value 15"
+    "Orange pentagon (2 x 5 = 10)" -> eog_puz_wrong
+    "Yellow pentagon (3 x 5 = 15)" -> eog_puz_2_ok
+    "Green square (4 x 4 = 16)" -> eog_puz_wrong
+
+eog_puz_2_ok:
+  set eog_puzzle 2
+  mes "Click! Value 15 accepted! Operate the machine for the final stage."
+  end
+
+eog_puz_3:
+  mesbox "Oaknock's Machine Stage 3: Insert crystal tokens totalling value 28."
+  menu "Select crystal token for value 28"
+    "Indigo square (6 x 4 = 24)" -> eog_puz_wrong
+    "Blue pentagon (5 x 5 = 25)" -> eog_puz_wrong
+    "Violet square (7 x 4 = 28)" -> eog_puz_3_ok
+
+eog_puz_3_ok:
+  set eog_puzzle 3
+  set progress 50
+  set eyeglo_killed_eye_1 1
+  spawn eyeglo_fluffie_evil_1 2390 9822 0
+  mesbox "Oaknock's Illusion-Dispelling Machine erupts with golden light across the Tree Gnome Stronghold! A disguised Cute Creature in the cave twists into a hideous Evil Creature!"
+  end
+
+eog_puz_wrong:
+  mes "The token clatters out of the slot — that value does not match the target."
+  end
+
+eog_machine_respawn:
+  if var eyeglo_killed_eye_1 == 2 -> eog_machine_already
+  if npc_near eyeglo_fluffie_evil_1 20 -> eog_machine_busy
+  spawn eyeglo_fluffie_evil_1 2390 9822 0
+  mes "Oaknock's Machine pulses again, exposing the Evil Creature!"
+  end
+
+eog_machine_busy:
+  mes "Defeat the Evil Creature first!"
+  end
+
+eog_machine_already:
+  mes "Oaknock's Machine is already radiating illusion-dispelling light across the Stronghold."
+  end
+
+eog_ornament:
+  mes "A strange crystal token ornament left behind by Glouphrie's illusionists."
+  end
+
+# ---------- Evil Creatures & King Narnode Completion ----------
+
+eog_evil1_dead:
+  ifnot var progress == 50 -> end
+  set eyeglo_killed_eye_1 2
+  mes "You banish the Evil Creature in Brimstail's cave! Hurry to King Narnode Shareen at the Grand Tree to purge the remaining spies!"
+  end
+
+eog_evil2_dead:
+  ifnot var progress == 50 -> end
+  set eyeglo_killed_eye_2 2
+  set eyeglo_killed_eye_3 2
+  set eyeglo_killed_eye_4 2
+  set eyeglo_killed_eye_5 2
+  set eyeglo_killed_eye_6 2
+  set progress 55
+  mesbox "You slay the last of Glouphrie's Evil Creatures in the Grand Tree! Report your success to King Narnode Shareen."
+  end
+
+eog_narnode:
+  if var progress == 55 -> eog_narnode_finish
+  if var eyeglo_killed_eye_1 < 2 -> eog_narnode_cave_first
+  if npc_near eyeglo_fluffie_evil_2 20 -> eog_narnode_fight_here
+  player "Your Highness! Oaknock's machine exposed the Cute Creatures — they are Glouphrie's spies!"
+  npc "By Guthix! Look right there — one of them is transforming inside the Grand Tree! Stop it!"
+  set eyeglo_killed_eye_2 1
+  spawn eyeglo_fluffie_evil_2 2465 3493 0
+  mes "An Evil Creature lunges out from the shadows of the Grand Tree!"
+  end
+
+eog_narnode_cave_first:
+  npc "Brimstail sent word that Oaknock's machine exposed an Evil Creature right inside his cave! Banish it first, then hurry back here!"
+  end
+
+eog_narnode_fight_here:
+  npc "Defeat the Evil Creature right here in the Grand Tree!"
+  end
+
+eog_narnode_finish:
+  ifnot slots >= 1 -> eog_inv_full
+  player "King Narnode, all of Glouphrie's Evil Creatures have been purged from the Stronghold!"
+  npc "Thank you, hero of the Stronghold! Glouphrie's spies are gone, and Brimstail asked me to present you with this enchanted Crystal saw crafted with Oaknock's secrets."
+  complete
+  end
+
+eog_saw_check:
+  mes "Your Crystal saw hums with Oaknock's enchantment, granting +3 invisible Construction levels."
+  end
+
+eog_inv_full:
+  npc "Please free up at least one inventory space."
+  end
+
+eog_inv_full_mes:
+  mes "You don't have enough free inventory space."
+  end

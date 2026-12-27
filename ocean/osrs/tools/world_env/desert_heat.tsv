@@ -1,0 +1,73 @@
+# Kharidian desert heat (world_desert_heat). Base interval 150 ticks (Mod Ash 16 Jun 2020 on wiki Desert heat).
+# kind	a	b	source
+# armour: a cache obj category, b the ticks a worn obj of it takes off the interval (wiki Desert heat, Heat inducing gear: -10 hat, -40 torso,
+#   -30 legs, -10 boots, -10 shield, -10 hands). Categories from the cache: 2 helmets (bronze_med_helm, rune_full_helm), 7 bodies (rune_platebody,
+#   leather_armour), 8 legs (bronze_platelegs, plateskirts), 17 armoured boots (rune_armoured_boots), 18 shields (wooden_shield, rune_kiteshield),
+#   16 gauntlets and vambraces (steel_gauntlets, dragon_vambraces).
+# gear: an obj and the ticks it adds when worn (wiki Desert heat, Protective clothes; 6 s = 10 ticks).
+# skin: waterskin gameval by doses 0..4 (wiki Waterskin). evaporate: a water container and what is left (wiki Desert heat; lostcity desert_heat.rs2).
+# hot: x0 y0 x1 y1 of plane 0 the heat reaches. cool: boxes inside hot boxes where it does not (towns and camps). lostcity desert_heat_zones.dbrow
+#   desert_zones and desertheat_disabled_zones (2004 desert, mapsquares 49_46 to 52_48), extended to the OSRS desert south of it (mapsquares 49_42
+#   to 54_48, wiki Kharidian Desert map) with the towns the wiki says heat spares (Pollnivneach, Nardah, Sophanem, Menaphos) as cool boxes around
+#   their walls.
+armour	2	-10	wiki Desert heat: hat
+armour	7	-40	wiki Desert heat: torso
+armour	8	-30	wiki Desert heat: legs
+armour	17	-10	wiki Desert heat: boots
+armour	18	-10	wiki Desert heat: shield
+armour	16	-10	wiki Desert heat: hands
+gear	desert_shirt	20	wiki Desert clothing
+gear	desert_robe	20	wiki Desert clothing
+gear	desert_boots	10	wiki Desert clothing
+gear	feud_desert_disguise	20	wiki Desert clothing: desert disguise
+gear	slave_shirt	10	wiki Desert heat: slave robes
+gear	slave_robe	10	wiki Desert heat: slave robes
+gear	slave_boots	5	wiki Desert heat: slave robes
+gear	roguetrader_fez_hat	20	wiki Desert heat: desert outfit
+gear	roguetrader_carpetsller_top	20	wiki Desert heat: desert outfit
+gear	roguetrader_carpetsller_legs	20	wiki Desert heat: desert outfit
+gear	roguetrader_carpetsller_top2	20	wiki Desert heat: desert outfit
+gear	roguetrader_carpetsller_legs2	20	wiki Desert heat: desert outfit
+gear	roguetrader_menaphite_hat	20	wiki Desert heat: Menaphite clothing
+gear	roguetrader_menaphite_top	20	wiki Desert heat: Menaphite clothing
+gear	roguetrader_menaphite_legs	20	wiki Desert heat: Menaphite clothing
+gear	roguetrader_menaphite_legs2	20	wiki Desert heat: Menaphite clothing
+gear	roguetrader_menaphite_hat_red	20	wiki Desert heat: Menaphite clothing
+gear	roguetrader_menaphite_top_red	20	wiki Desert heat: Menaphite clothing
+gear	roguetrader_menaphite_legs_red	20	wiki Desert heat: Menaphite clothing
+gear	roguetrader_menaphite_legs_red2	20	wiki Desert heat: Menaphite clothing
+gear	motherlode_reward_hat	10	wiki Desert heat: prospector kit
+gear	motherlode_reward_top	20	wiki Desert heat: prospector kit
+gear	motherlode_reward_legs	20	wiki Desert heat: prospector kit
+gear	motherlode_reward_boots	10	wiki Desert heat: prospector kit
+gear	motherlode_reward_hat_gold	10	wiki Desert heat: prospector kit
+gear	motherlode_reward_top_gold	20	wiki Desert heat: prospector kit
+gear	motherlode_reward_legs_gold	20	wiki Desert heat: prospector kit
+gear	motherlode_reward_boots_gold	10	wiki Desert heat: prospector kit
+gear	elid_robetop	20	wiki Desert heat: robes of elidinis
+gear	elid_robebottoms	20	wiki Desert heat: robes of elidinis
+skin	water_skin0	0	wiki Waterskin
+skin	water_skin1	1	wiki Waterskin
+skin	water_skin2	2	wiki Waterskin
+skin	water_skin3	3	wiki Waterskin
+skin	water_skin4	4	wiki Waterskin
+evaporate	jug_water	jug_empty	wiki Desert heat; lostcity desert_heat.rs2
+evaporate	bowl_water	bowl_empty	wiki Desert heat; lostcity desert_heat.rs2
+evaporate	bucket_water	bucket_empty	wiki Desert heat; lostcity desert_heat.rs2
+evaporate	vial_water	vial_empty	wiki Desert heat
+hot	3136 2944 3199 3071	-	lostcity desert_zones 0_49_46_0_0 0_49_47_63_63
+hot	3200 2944 3263 3135	-	lostcity desert_zones 0_50_46_0_0 0_50_48_63_63
+hot	3264 2944 3294 3135	-	lostcity desert_zones 0_51_46_0_0 0_51_48_30_63
+hot	3294 2944 3317 3117	-	lostcity desert_zones 0_51_46_30_0 0_51_48_53_45
+hot	3317 2944 3391 3135	-	lostcity desert_zones 0_51_46_53_0 0_52_48_63_63
+hot	3392 2944 3455 3135	-	OSRS desert east of the 2004 desert, mapsquare 53_46 to 53_48
+hot	3136 2688 3519 2943	-	OSRS desert south of the 2004 desert, mapsquares 49_42 to 54_45
+hot	3456 2944 3519 3135	-	OSRS desert east of the Elid, mapsquare 54_46 to 54_48
+cool	3156 3019 3186 3048	-	lostcity desertheat_disabled_zones Bedabin camp 0_49_47_20_11 0_49_47_50_40
+cool	3155 3030 3181 3053	-	lostcity desertheat_disabled_zones Bedabin camp 0_49_47_19_22 0_49_47_45_45
+cool	3154 3031 3167 3055	-	lostcity desertheat_disabled_zones Bedabin camp 0_49_47_18_23 0_49_47_31_47
+cool	3274 3011 3306 3043	-	lostcity desertheat_disabled_zones desert mining camp 0_51_47_10_3 0_51_47_42_35
+cool	3328 2944 3384 3008	-	Pollnivneach walls (wiki Pollnivneach: heat does not affect the player)
+cool	3392 2880 3448 2944	-	Nardah walls (wiki Nardah)
+cool	3272 2744 3324 2808	-	Sophanem walls (wiki Sophanem)
+cool	3192 2736 3264 2816	-	Menaphos walls (wiki Menaphos: not affected by desert heat inside the village)

@@ -1,0 +1,16 @@
+# role	obj gameval	source
+RAKE	rake	wiki Rake: removes weeds
+DIBBER	dibber	wiki Seed dibber: plants seeds in allotment, herb, flower, hops, bush and special patches
+SPADE	spade	wiki Spade: harvests allotments and hops, plants saplings, digs up patches
+SECATEURS	secateurs	wiki Secateurs: prunes diseased trees and bushes
+MAGIC_SECATEURS	fairy_enchanted_secateurs	wiki Magic secateurs: chance-to-save x1.1
+PLANT_CURE	plant_cure	wiki Plant cure: cures a diseased patch, leaves a vial
+VIAL	vial_empty	wiki Plant cure
+WEEDS	weeds	wiki Weeds
+COMPOST	bucket_compost	wiki Compost
+SUPERCOMPOST	bucket_supercompost	wiki Supercompost
+ULTRACOMPOST	bucket_ultracompost	wiki Ultracompost
+BUCKET	bucket_empty	wiki Compost: the bucket is returned
+WATERING_CAN_0	watering_can_0	wiki Watering can
+WATERING_CAN_1	watering_can_1	wiki Watering can
+WATERING_CAN_8	watering_can_8	wiki Watering can: ids watering_can_1..8 are consecutive charges

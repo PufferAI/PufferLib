@@ -1,0 +1,43 @@
+{
+  "format": "puffer-osrs-asset-manifest-v1",
+  "asset_version": "osrs-world-tables-v1",
+  "archive": {
+    "name": "osrs-world-tables-v1.tar.gz",
+    "url": "https://github.com/valtterivalo/PufferLib-public/releases/download/osrs-world-v1/osrs-world-tables-v1.tar.gz",
+    "sha256": "a67e96e2944f526dc5fc06e82d0bc12451eb077a1b2fccb45b8fb52088d36f7d",
+    "strip_components": 1
+  },
+  "required_groups": [
+    {
+      "name": "tables",
+      "files": [
+        "osrs_obj_names_generated.h",
+        "osrs_obj_table_generated.h",
+        "osrs_xp_table_generated.h",
+        "world/gen/charges_generated.h",
+        "world/gen/combat_anims_generated.h",
+        "world/gen/combat_data_generated.h",
+        "world/gen/combat_gfx_generated.h",
+        "world/gen/construction_generated.h",
+        "world/gen/drops_generated.h",
+        "world/gen/jewellery_generated.h",
+        "world/gen/npc_defs_generated.h",
+        "world/gen/npc_names_generated.h",
+        "world/gen/npc_rules_generated.h",
+        "world/gen/quests/osrs_quest_content_generated.h",
+        "world/gen/quests/osrs_quest_table_generated.h",
+        "world/gen/quests/osrs_quest_text_generated.h",
+        "world/gen/quests/quests.tsv",
+        "world/gen/skill_anims_generated.h",
+        "world/gen/skill_nodes_generated.h",
+        "world/gen/skill_rows.tsv",
+        "world/gen/skill_tables_generated.h",
+        "world/gen/slayer_generated.h",
+        "world/gen/world_econ_generated.h",
+        "world/gen/world_env_tables_generated.h",
+        "world/gen/world_market_generated.h",
+        "world/gen/world_shop_generated.h"
+      ]
+    }
+  ]
+}

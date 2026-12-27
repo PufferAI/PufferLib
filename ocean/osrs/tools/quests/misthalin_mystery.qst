@@ -1,0 +1,844 @@
+# Misthalin Mystery. Dialogue: wiki Transcript:Misthalin Mystery and Transcript:Notes (Misthalin Mystery - 1..3) (truth). Mechanics: wiki
+# Misthalin Mystery and its quick guide. No server script exists, so the stages are chosen inside the cache views: varbit mistmyst_progress
+# (progress) 5 started, 20 Sid dead (mistmyst_sid 0..19; the Lumbridge Abigale and Hewey 0..15 give way to their ferns from 16), 25 the
+# rainwater barrel emptied (mistmyst_barrel water 0..24), 35 Tayten dead (mistmyst_tayten 0..34, the library note 35..44), 40 note read,
+# 45 the painting slashed, 60 the fuse lit, 65 the wall blown (mistmyst_explosive_barrel and the damaged walls), 70 Lacey dead (mistmyst_lacey
+# 0..69, the outside note 70..79), 75 note read, 80 the piano unlocked (mistmyst_piano open from 80), 90 Mandy stabbed (mistmyst_mandy 0..89,
+# the kitchen note and the unlit fireplace 90..99), 95 note read, 100 the fireplace panel revealed, 105 the switches solved, 111 the killer
+# confronted and the mirror's game (mistmyst_mirror movable at 111 only; server var mm_reflected counts the knives sent back), 115
+# unmasked (mistmyst_abigale_cutscene_multi), 120 Hewey dead and Abigale to fight, 125 stabbed, 130 Mandy saved the agent
+# (mistmyst_mandy_post 130..135), 135 done (cache endstate). The candles are their own varbits mistmyst_candle1..4; a piano attempt is
+# four keys (mistmyst_piano_attempts counts them, mistmyst_piano_d1, _e, _a, _d2 mark the right key in its place), a switch attempt six
+# flips (mistmyst_switch_attempts, mistmyst_*_switched likewise). Abigale is the agent's own spawn in the showdown room, the killer's knife
+# the agent's own ground obj there. Not built: the cutscenes' movement, the Halloween-only rooms, wrong keys on doors ("The key doesn't
+# fit."), the wardrobe knife game (each mirror Push sends a knife back; the fourth brings the killer down), the piano and the switch panel
+# as interfaces (menus: the piano's seven keys and the six switches over two pages each). The agent has no name: names are left out.
+# Rewards: wiki Misthalin Mystery, Rewards: 1 QP and 600 Crafting XP (cache row), an uncut ruby, emerald and sapphire.
+quest quest_misthalinmystery
+world bucket_empty knife tinderbox
+reward uncut_ruby 1
+reward uncut_emerald 1
+reward uncut_sapphire 1
+area mm_sid_walk 1613 4826 1617 4828 0
+objset mm_knife_only mistmyst_cutscene_knife
+var mm_reflected 2
+
+on talk mistmyst_abigale_lum_vis -> mm_abigale
+on talk mistmyst_hewey_lum_vis -> mm_abigale
+on oploc mistmyst_boat_lumbridge "Board" -> mm_boat_out
+on oploc mistmyst_boat_island "Board" -> mm_boat_back
+on oploc mistmyst_empty_bucket "Take" -> mm_bucket
+on enter mm_sid_walk -> mm_sid
+on useloc bucket_empty mistmyst_barrel_water -> mm_barrel_fill
+on oploc mistmyst_barrel_water "Search" -> mm_barrel_full
+on oploc mistmyst_barrel_emptied "Search" -> mm_barrel_key
+on oploc mistmyst_front_doorl "Open" -> mm_front_door
+on oploc mistmyst_front_doorr "Open" -> mm_front_door
+on oploc mistmyst_table_knife "Take-knife" -> mm_knife
+on oploc mistmyst_stairs_up "Climb-up" -> mm_stairs
+on oploc mistmyst_door_redtopaz "Open" -> mm_pink_door
+on oploc mistmyst_door_jade "Open" -> mm_locked
+on oploc mistmyst_door_opal "Open" -> mm_locked
+on oploc mistmyst_door_dragonstone "Open" -> mm_locked
+on oploc mistmyst_clue_library_vis "Take" -> mm_take_library
+on opheld mistmyst_clue_library "Read" -> mm_read_library
+on useloc knife mistmyst_painting_fixed -> mm_slash
+on useloc knife mistmyst_painting1 -> mm_slash_wrong
+on useloc knife mistmyst_painting2 -> mm_slash_wrong
+on useloc knife mistmyst_painting3 -> mm_slash_wrong
+on useloc knife mistmyst_painting4 -> mm_slash_wrong
+on useloc knife mistmyst_painting5 -> mm_slash_wrong
+on oploc mistmyst_painting_slashed "Search" -> mm_painting_key
+on oploc mistmyst_door_ruby "Open" -> mm_ruby_door
+on oploc mistmyst_shelves_tinderbox "Take-tinderbox" -> mm_tinderbox
+on useloc tinderbox mistmyst_candle_unlit at 1641 4831 0 -> mm_candle1
+on useloc tinderbox mistmyst_candle_unlit at 1646 4832 0 -> mm_candle2
+on useloc tinderbox mistmyst_candle_unlit at 1647 4827 0 -> mm_candle3
+on useloc tinderbox mistmyst_candle_unlit at 1641 4826 0 -> mm_candle4
+on useloc tinderbox mistmyst_explosive_barrel_vis -> mm_fuse
+on oploc mistmyst_destructable_wall_climbable_broken "Climb" -> mm_wall
+on oploc mistmyst_tree "Observe" -> mm_tree
+on oploc mistmyst_clue_outside_vis "Take" -> mm_take_outside
+on opheld mistmyst_clue_outside "Read" -> mm_read_outside
+on oploc mistmyst_piano_closed "Play" -> mm_piano
+on oploc mistmyst_piano_open "Play" -> mm_piano
+on oploc mistmyst_piano_open "Search" -> mm_piano_key
+on oploc mistmyst_door_emerald "Open" -> mm_emerald_door
+on oploc mistmyst_door_diamond "Open" -> mm_kitchen_door
+on oploc mistmyst_clue_kitchen_vis "Take" -> mm_take_kitchen
+on opheld mistmyst_clue_kitchen "Read" -> mm_read_kitchen
+on useloc knife mistmyst_fireplace_unlit -> mm_fireplace_knife
+on oploc mistmyst_fireplace_revealed "Search" -> mm_fireplace
+on oploc mistmyst_door_sapphire "Open" -> mm_sapphire_door
+on opnpc mistmyst_mirror_movable "Push" -> mm_mirror
+on opnpc mistmyst_abigale_killer_attackable "Fight" -> mm_fight
+on talk mistmyst_abigale_killer_unmasked -> mm_abigale_after
+on talk mistmyst_mandy_post_vis -> mm_mandy
+
+mm_abigale:
+  if var progress >= 5 -> mm_abigale_again
+  npc mistmyst_abigale_lum_vis "Help! Help!"
+  menu "Start the Misthalin Mystery quest?"
+    "Yes." -> mm_start
+    "No." -> mm_no
+
+mm_no:
+  player "I'm not getting involved in this!"
+  end
+
+mm_start:
+  set progress 5
+  player "What has happened here?"
+  npc mistmyst_abigale_lum_vis "We were invited to a house party on an island not far from here... Something felt wrong about the whole thing but we went anyway..."
+  npc mistmyst_abigale_lum_vis "The house seemed pretty creepy, but everything was going fine, we were all having a good time..."
+  npc mistmyst_abigale_lum_vis "...and that's when we got attacked..."
+  npc mistmyst_hewey_lum_vis "I... I tried to save her..."
+  npc mistmyst_abigale_lum_vis "Hewey bought me enough time to find an old boat. I went back to get him but it was too late. I'm scared that he won't make it."
+  npc mistmyst_abigale_lum_vis "You have to do something... they can't get away with this!"
+  player "What do you want me to do?"
+  npc mistmyst_abigale_lum_vis "That psycho is still out there, you have to bring them to justice."
+  npc mistmyst_abigale_lum_vis "The boat we escaped on is just over there, you can use it to get to the island."
+  player "Okay, I'll see what I can do."
+  end
+
+mm_abigale_again:
+  npc mistmyst_abigale_lum_vis "Please, you need to make sure they don't get away with this! You can use the boat over there to get to the island we escaped from."
+  end
+
+mm_boat_out:
+  ifnot var progress >= 5 -> mm_boat_early
+  mes "You row through the fog to the nearby island."
+  tele 1637 4802 0
+  end
+
+mm_boat_early:
+  player "I should probably talk to whoever left this boat here before rowing off in it..."
+  end
+
+mm_boat_back:
+  mes "You row through the fog back to Lumbridge Swamp."
+  tele 3238 3142 0
+  end
+
+mm_bucket:
+  if has bucket_empty -> mm_bucket_have
+  if has bucket_water -> mm_bucket_have
+  ifnot slots >= 1 -> mm_bucket_space
+  give bucket_empty 1
+  end
+
+mm_bucket_have:
+  mes "You already have a bucket."
+  end
+
+mm_bucket_space:
+  mes "You need space in your inventory to take the bucket."
+  end
+
+mm_sid:
+  ifnot var progress == 5 -> end
+  npc mistmyst_sid_vis "Woo, party on bro!"
+  npc mistmyst_sid_vis "Woah, that wind totally just felt like someone breathing on my neck!"
+  npc mistmyst_sid_vis "Whoah, not cool bro..."
+  npc mistmyst_sid_vis "...urgh..."
+  npc mistmyst_sid_vis "...I'm feeling woozy..."
+  npc mistmyst_sid_vis "...gargh..."
+  npc mistmyst_sid_vis "...I see the light..."
+  npc mistmyst_sid_vis "...urrggghhh..."
+  npc mistmyst_sid_vis "...it's not my time...glurgh"
+  npc mistmyst_sid_vis "...gargle...urgh..."
+  npc mistmyst_killer_background_vis "..."
+  player "..."
+  npc mistmyst_sid_vis "...glargh...help...me..."
+  npc mistmyst_sid_vis "...urgh...hergle..."
+  npc mistmyst_sid_vis "..."
+  npc mistmyst_sid_vis "...flergh."
+  mesbox "Sid collapses to the ground in a crumpled mess. As he falls down you spot something shiny fall out of his shirt pocket and into the barrel of water."
+  set progress 20
+  player "Gosh, that was horrible and so drawn out!"
+  npc mistmyst_sid_vis "...urgh..."
+  player "Oh wow, he's still going..."
+  npc mistmyst_sid_vis "..."
+  player "I think he is actually dead this time."
+  player "Who are you? Why are you doing this!?"
+  npc mistmyst_killer_background_vis "..."
+  player "Gah! I've got to find a way into that house and stop this maniac!"
+  player "I wonder what it was that I saw fall into that barrel?"
+  end
+
+mm_barrel_fill:
+  ifnot var progress == 20 -> end
+  swap bucket_empty bucket_water
+  set progress 25
+  objbox bucket_water "You fill the bucket from the barrel."
+  end
+
+mm_barrel_full:
+  player "The barrel is full of rainwater, I can't see what's in there."
+  end
+
+mm_barrel_key:
+  if has mistmyst_frontdoor_key -> mm_barrel_have
+  ifnot slots >= 1 -> mm_no_space
+  give mistmyst_frontdoor_key 1
+  objbox mistmyst_frontdoor_key "You find a key at the bottom of the barrel."
+  end
+
+mm_barrel_have:
+  mes "You have already found the manor key."
+  end
+
+mm_no_space:
+  mesbox "You don't have enough space in your inventory."
+  end
+
+mm_front_door:
+  if side north -> mm_pass
+  ifnot has mistmyst_frontdoor_key -> mm_front_locked
+  mes "You use the manor key to unlock the door."
+  goto mm_pass
+
+mm_pass:
+  pass
+  end
+
+mm_front_locked:
+  mesbox "The door is securely locked."
+  player "I'll have to find the key..."
+  end
+
+mm_locked:
+  mesbox "The door is securely locked."
+  end
+
+mm_knife:
+  ifnot slots >= 1 -> mm_knife_space
+  if has knife -> mm_knife_have
+  give knife 1
+  mes "You take the knife from the table."
+  end
+
+mm_knife_space:
+  mes "You need space in your inventory to take the knife."
+  end
+
+mm_knife_have:
+  mes "You already have a knife."
+  end
+
+mm_stairs:
+  mes "Those stairs don't look so safe..."
+  end
+
+mm_pink_door:
+  ifnot var progress == 25 -> mm_locked
+  npc mistmyst_tayten_vis "Gurgle..."
+  player "Nooooo!"
+  set progress 35
+  player "What's this? A note? I guess I should read it."
+  end
+
+mm_take_library:
+  if has mistmyst_clue_library -> mm_note_have
+  ifnot slots >= 1 -> mm_note_space
+  give mistmyst_clue_library 1
+  objbox mistmyst_clue_library "You take a copy of the note."
+  end
+
+mm_note_have:
+  mes "You have already taken a copy of the note."
+  end
+
+mm_note_space:
+  mes "You need space in your inventory to take the note."
+  end
+
+mm_read_library:
+  mesbox "Isn't murder just a work of art? Beautiful, yet haunting, like the blade of a knife. As we wander through the valley of death."
+  if var progress == 35 -> mm_read_library_first
+  end
+
+mm_read_library_first:
+  set progress 40
+  end
+
+mm_slash:
+  ifnot var progress == 40 -> mm_slash_wrong
+  set progress 45
+  mesbox "You slash open the painting, revealing a hidden storage compartment."
+  end
+
+mm_slash_wrong:
+  mes "Nope, nothing here..."
+  end
+
+mm_painting_key:
+  if has mistmyst_ruby_key -> mm_painting_have
+  ifnot slots >= 1 -> mm_no_space
+  give mistmyst_ruby_key 1
+  objbox mistmyst_ruby_key "You find a key hidden inside the slashed painting."
+  end
+
+mm_painting_have:
+  mes "You have already found the ruby key."
+  end
+
+mm_ruby_door:
+  ifnot has mistmyst_ruby_key -> mm_locked
+  mes "You use the ruby key to unlock the door."
+  pass
+  ifnot var progress == 60 -> end
+  set progress 65
+  end
+
+mm_tinderbox:
+  ifnot slots >= 1 -> mm_tinderbox_space
+  if has tinderbox -> mm_tinderbox_have
+  give tinderbox 1
+  mes "You take a tinderbox from the shelves."
+  end
+
+mm_tinderbox_space:
+  mes "You need space in your inventory to take a tinderbox."
+  end
+
+mm_tinderbox_have:
+  mes "You already have a tinderbox."
+  end
+
+mm_candle1:
+  set mistmyst_candle1 1
+  goto mm_candle_lit
+
+mm_candle2:
+  set mistmyst_candle2 1
+  goto mm_candle_lit
+
+mm_candle3:
+  set mistmyst_candle3 1
+  goto mm_candle_lit
+
+mm_candle4:
+  set mistmyst_candle4 1
+  goto mm_candle_lit
+
+mm_candle_lit:
+  if var mistmyst_candles == 15 -> mm_candles_warm
+  mesbox "You light the candle."
+  end
+
+mm_candles_warm:
+  mesbox "You light the candle. The room is sufficiently warmed, the fuse should now have dried out."
+  end
+
+mm_fuse:
+  if var progress == 60 -> mm_fuse_lit
+  ifnot var mistmyst_candles == 15 -> mm_fuse_damp
+  ifnot var progress == 45 -> end
+  mes "You attempt to light the fuse..."
+  set progress 60
+  player "The fuse is lit, I should get out of here before it blows!"
+  end
+
+mm_fuse_damp:
+  player "The fuse is too damp to light..."
+  end
+
+mm_fuse_lit:
+  player "The fuse is already lit! I need to get out of here before it blows!"
+  end
+
+mm_wall:
+  pass
+  end
+
+mm_tree:
+  if var progress >= 70 -> mm_tree_nothing
+  ifnot var progress == 65 -> end
+  npc mistmyst_lacey_vis "Please, stop this, just let me go!"
+  npc mistmyst_abigale_killer "We're going to play a game. Do you like to play games?"
+  npc mistmyst_lacey_vis "No...yes....whatever you say, just don't hurt me!"
+  npc mistmyst_abigale_killer "Whether you get hurt or not is entirely up to you. Your fate is in your own hands."
+  npc mistmyst_lacey_vis "What!? What do you mean!?"
+  player "Leave her alone you monster!"
+  npc mistmyst_abigale_killer "Ah, how kind of you to join us. Now if you say another word, I will end her right now!"
+  npc mistmyst_abigale_killer "Sorry, where were we? Ah yes, of course! The game!"
+  npc mistmyst_abigale_killer "Do you like quests, Lacey?"
+  npc mistmyst_lacey_vis "Ummm, sure, I like quests."
+  npc mistmyst_abigale_killer "Do you like scary quests?"
+  npc mistmyst_lacey_vis "Uh-huh."
+  npc mistmyst_abigale_killer "What's your favourite scary quest?"
+  npc mistmyst_lacey_vis "I don't know."
+  npc mistmyst_abigale_killer "You have to have a favourite."
+  npc mistmyst_lacey_vis "Umm.....the one with that vampyre in it who lives in a big house."
+  npc mistmyst_abigale_killer "Good, good. And now for that game I spoke about."
+  npc mistmyst_abigale_killer "I am going to ask you one question. Get it wrong and you die, but get it right and you live."
+  npc mistmyst_lacey_vis "Oh Guthix please no, please don't, I don't want to die!"
+  npc mistmyst_abigale_killer "Then think hard about your answer. You like vampyres so this should be easy for you. The question is this..."
+  npc mistmyst_abigale_killer "Who is the Vampyre that resides in South Misthalin?"
+  npc mistmyst_lacey_vis "Urm..."
+  menu "Interrupt with answer?"
+    "Count Draynor" -> mm_lacey_draynor
+    "Count Check" -> mm_lacey_check
+    "Lord Drakan" -> mm_lacey_drakan
+    "Say nothing" -> mm_lacey_nothing
+
+mm_lacey_draynor:
+  player "Count Draynor!"
+  goto mm_lacey_interrupted
+
+mm_lacey_check:
+  player "Count Check!"
+  goto mm_lacey_interrupted
+
+mm_lacey_drakan:
+  player "Lord Drakan!"
+  goto mm_lacey_interrupted
+
+mm_lacey_interrupted:
+  npc mistmyst_abigale_killer "This game didn't involve you! Now her death is on you! Her blood is on your hands you fool!"
+  npc mistmyst_lacey_vis "Gargle...urgh..."
+  goto mm_lacey_dead
+
+mm_lacey_nothing:
+  npc mistmyst_lacey_vis "Oh yes, yes, I know it! Count Draynor!"
+  npc mistmyst_lacey_vis "Ha, in your face you masked freak!"
+  npc mistmyst_abigale_killer "Oh Lacey, Lacey, Lacey. I did tell you to think hard about your answer."
+  npc mistmyst_abigale_killer "Count Draynor is in fact a vampyre, and he does reside in his manor in Misthalin."
+  npc mistmyst_abigale_killer "But that manor is in WEST Misthalin! I was talking about Count Check! Thanks for playing!"
+  npc mistmyst_lacey_vis "No, no you tricked me! This isn't fair, ask me another..."
+  npc mistmyst_lacey_vis "Gargle...urgh..."
+  goto mm_lacey_dead
+
+mm_lacey_dead:
+  set progress 70
+  player "That monster! I have to stop them! Let's see what that new note says."
+  end
+
+mm_tree_nothing:
+  mes "There doesn't seem to be anything to observe past the trees."
+  end
+
+mm_take_outside:
+  if has mistmyst_clue_outside -> mm_note_have
+  ifnot slots >= 1 -> mm_note_space
+  give mistmyst_clue_outside 1
+  objbox mistmyst_clue_outside "You take a copy of the note."
+  end
+
+mm_read_outside:
+  mesbox "It's like music to my ears! The glorious sounds, spelling out your fate!"
+  if var progress == 70 -> mm_read_outside_first
+  end
+
+mm_read_outside_first:
+  set progress 75
+  end
+
+mm_piano:
+  if var progress < 70 -> mm_piano_no_time
+  if var progress < 75 -> mm_piano_wrong
+  menu
+    "C" -> mm_key_c
+    "D" -> mm_key_d
+    "E" -> mm_key_e
+    "F" -> mm_key_f
+    "More keys" -> mm_piano_more
+
+mm_piano_more:
+  menu
+    "G" -> mm_key_g
+    "A" -> mm_key_a
+    "B" -> mm_key_b
+    "Back" -> mm_piano
+
+mm_piano_no_time:
+  player "There is no time to be playing around!"
+  end
+
+mm_key_c:
+  mes "You play a C."
+  goto mm_key_next
+
+mm_key_f:
+  mes "You play an F."
+  goto mm_key_next
+
+mm_key_g:
+  mes "You play a G."
+  goto mm_key_next
+
+mm_key_b:
+  mes "You play a B."
+  goto mm_key_next
+
+mm_key_d:
+  mes "You play a D."
+  if var mistmyst_piano_attempts == 0 -> mm_key_d1
+  if var mistmyst_piano_attempts == 3 -> mm_key_d2
+  goto mm_key_next
+
+mm_key_d1:
+  set mistmyst_piano_d1 1
+  goto mm_key_next
+
+mm_key_d2:
+  set mistmyst_piano_d2 1
+  goto mm_key_next
+
+mm_key_e:
+  mes "You play an E."
+  if var mistmyst_piano_attempts == 1 -> mm_key_e1
+  goto mm_key_next
+
+mm_key_e1:
+  set mistmyst_piano_e 1
+  goto mm_key_next
+
+mm_key_a:
+  mes "You play an A."
+  if var mistmyst_piano_attempts == 2 -> mm_key_a2
+  goto mm_key_next
+
+mm_key_a2:
+  set mistmyst_piano_a 1
+  goto mm_key_next
+
+mm_key_next:
+  if var mistmyst_piano_attempts == 3 -> mm_piano_check
+  add mistmyst_piano_attempts 1
+  goto mm_piano
+
+mm_piano_check:
+  set mistmyst_piano_attempts 0
+  if var mistmyst_piano_dead == 15 & var progress == 75 -> mm_piano_open
+  set mistmyst_piano_dead 0
+  goto mm_piano_wrong
+
+mm_piano_wrong:
+  player "I don't think that's right... Perhaps the clue the killer left behind could help?"
+  end
+
+mm_piano_open:
+  set progress 80
+  mes "There is a clicking sound as the compartment on the piano unlocks."
+  end
+
+mm_piano_key:
+  if has mistmyst_emerald_key -> mm_piano_have
+  ifnot slots >= 1 -> mm_no_space
+  give mistmyst_emerald_key 1
+  objbox mistmyst_emerald_key "You find a key hidden inside the piano's compartment."
+  end
+
+mm_piano_have:
+  mes "You have already found the emerald key."
+  end
+
+mm_emerald_door:
+  ifnot has mistmyst_emerald_key -> mm_locked
+  mes "You use the emerald key to unlock the door."
+  goto mm_pass
+
+mm_kitchen_door:
+  ifnot var progress == 80 -> mm_locked
+  npc mistmyst_mandy_vis "Why am I the one who is always left clearing up after everyone?"
+  npc mistmyst_mandy_vis "Hello? Anyone there?"
+  npc mistmyst_mandy_vis "Hello? Lacey? Sid?"
+  npc mistmyst_mandy_vis "Hmm, well I guess I should go check it out. No point staying in this nice, locked room when I could go outside into the creepy darkness."
+  player "Seriously!?"
+  mesbox "The walls and door seem too thick for Mandy to be able to hear you."
+  npc mistmyst_mandy_vis "Oh, and I don't think there is any need to take this big, shiny weapon with me in order to defend myself. Nothing bad ever happens when people go check out noises in the dark outside of houses!"
+  player "You have got to be kidding..."
+  npc mistmyst_mandy_vis "Ok, well, here I go!"
+  npc mistmyst_mandy_vis "Hello, anyone out here?"
+  npc mistmyst_mandy_vis "See, I knew nothing would happen! Must have just been a squirrel or something running about."
+  npc mistmyst_mandy_vis "Oh well, back to the dishes."
+  player "Phew, that was lucky!"
+  npc mistmyst_mandy_vis "No...why...me..."
+  set progress 90
+  player "That psycho! He was just toying with her!"
+  player "Another note. This guy really likes playing games, but this is going to be a game he won't win!"
+  end
+
+mm_take_kitchen:
+  if has mistmyst_clue_kitchen -> mm_note_have
+  ifnot slots >= 1 -> mm_note_space
+  give mistmyst_clue_kitchen 1
+  objbox mistmyst_clue_kitchen "You take a copy of the note."
+  end
+
+mm_read_kitchen:
+  mesbox "Hear at first these words. Each murder you witness helplessly from start to end. As you fail to solve the final letters of this quiz."
+  mesbox "Razor sharp like a gemstone is the blade of my knife. The last sound you hear will be your scream's echo. Heed that I will have the final word in this thriller."
+  if var progress == 90 -> mm_read_kitchen_first
+  end
+
+mm_read_kitchen_first:
+  set progress 95
+  end
+
+mm_fireplace_knife:
+  ifnot var progress == 95 -> end
+  set progress 100
+  mesbox "You use your knife to pry open a loose brick in the fireplace, revealing a secret panel."
+  end
+
+mm_fireplace:
+  if var progress >= 105 -> mm_fireplace_key
+  mesbox "You find a panel of switches inside the hidden compartment. Each switch is crafted from a different gemstone."
+  goto mm_switches
+
+mm_switches:
+  menu
+    "Sapphire" -> mm_flip_sapphire
+    "Emerald" -> mm_flip_emerald
+    "Ruby" -> mm_flip_ruby
+    "More switches" -> mm_switches_more
+
+mm_switches_more:
+  menu
+    "Diamond" -> mm_flip_diamond
+    "Zenyte" -> mm_flip_zenyte
+    "Onyx" -> mm_flip_onyx
+    "Back" -> mm_switches
+
+mm_flip_sapphire:
+  mes "You flip the sapphire switch."
+  if var mistmyst_switch_attempts == 0 -> mm_sapphire_right
+  goto mm_flip_next
+
+mm_sapphire_right:
+  set mistmyst_sapphire_switched 1
+  goto mm_flip_next
+
+mm_flip_diamond:
+  mes "You flip the diamond switch."
+  if var mistmyst_switch_attempts == 1 -> mm_diamond_right
+  goto mm_flip_next
+
+mm_diamond_right:
+  set mistmyst_diamond_switched 1
+  goto mm_flip_next
+
+mm_flip_zenyte:
+  mes "You flip the zenyte switch."
+  if var mistmyst_switch_attempts == 2 -> mm_zenyte_right
+  goto mm_flip_next
+
+mm_zenyte_right:
+  set mistmyst_zenyte_switched 1
+  goto mm_flip_next
+
+mm_flip_emerald:
+  mes "You flip the emerald switch."
+  if var mistmyst_switch_attempts == 3 -> mm_emerald_right
+  goto mm_flip_next
+
+mm_emerald_right:
+  set mistmyst_emerald_switched 1
+  goto mm_flip_next
+
+mm_flip_onyx:
+  mes "You flip the onyx switch."
+  if var mistmyst_switch_attempts == 4 -> mm_onyx_right
+  goto mm_flip_next
+
+mm_onyx_right:
+  set mistmyst_onyx_switched 1
+  goto mm_flip_next
+
+mm_flip_ruby:
+  mes "You flip the ruby switch."
+  if var mistmyst_switch_attempts == 5 -> mm_ruby_right
+  goto mm_flip_next
+
+mm_ruby_right:
+  set mistmyst_ruby_switched 1
+  goto mm_flip_next
+
+mm_flip_next:
+  if var mistmyst_switch_attempts == 5 -> mm_switch_check
+  add mistmyst_switch_attempts 1
+  goto mm_switches
+
+mm_switch_check:
+  set mistmyst_switch_attempts 0
+  if var mistmyst_gems_switched == 63 -> mm_switch_open
+  set mistmyst_gems_switched 0
+  player "I don't think that's the right order.. Perhaps the clue the killer left behind could help?"
+  end
+
+mm_switch_open:
+  set progress 105
+  mes "There is a clicking sound as the compartment in the fireplace unlocks."
+  end
+
+mm_fireplace_key:
+  if has mistmyst_sapphire_key -> mm_fireplace_have
+  ifnot slots >= 1 -> mm_no_space
+  give mistmyst_sapphire_key 1
+  objbox mistmyst_sapphire_key "You find a key hidden inside the fireplace."
+  end
+
+mm_fireplace_have:
+  mes "You have already found the sapphire key."
+  end
+
+mm_sapphire_door:
+  if var progress == 125 & side west -> mm_leave
+  ifnot has mistmyst_sapphire_key -> mm_locked
+  mes "You use the sapphire key to unlock the door."
+  pass
+  ifnot var progress == 105 -> end
+  player "Show yourself you coward!"
+  npc mistmyst_abigale_killer "So we meet at last. I have to say, I'm impressed you worked out my riddles."
+  player "Well maybe you aren't as smart as you think you are."
+  npc mistmyst_abigale_killer "Oh really? All the dead bodies suggest otherwise. And what did you do to stop them?"
+  npc mistmyst_abigale_killer "NOTHING!"
+  npc mistmyst_abigale_killer "People think you are some big hero but you're not. All you adventurers are the same. Nothing but opportunists!"
+  player "What are you going on about?"
+  npc mistmyst_abigale_killer "Well, I did have this big speech planned out but quite frankly I don't think you are worth the effort it would take to deliver it."
+  npc mistmyst_abigale_killer "So, this is the end of the line for you. It is time for the final act. The showdown. The finale. Let's see if you are up to the challenge!"
+  set progress 111
+  end
+
+mm_mirror:
+  ifnot var mm_reflected == 3 -> mm_mirror_hit
+  set progress 115
+  spawn mistmyst_abigale_cutscene_multi 1621 4831 0
+  npc mistmyst_abigale_killer "Urgh...I think I may have underestimated you."
+  player "You've lost at your own game. And now it is time to see who you really are under that mask!"
+  player "No! You!? But why!? Why on earth would you kill all your friends!? Why beg me to come here to help them!?"
+  npc mistmyst_abigale_killer_unmasked "You just don't get it do you?"
+  npc mistmyst_abigale_killer_unmasked "So big headed. So used to it all being about you. About you saving the day."
+  npc mistmyst_abigale_killer_unmasked "Well I'm sick of it!"
+  player "What do you mean?"
+  npc mistmyst_abigale_killer_unmasked "Adventurers! You're all the same. Everything always has to be about you."
+  player "I don't understand?"
+  npc mistmyst_abigale_killer_unmasked "Of course you wouldn't! Because you can't see past yourself!"
+  npc mistmyst_abigale_killer_unmasked "Believe it or not... I used to be like you."
+  npc mistmyst_abigale_killer_unmasked "I'd hear about some damsel in distress and go to help. To have my moment. For me to be the hero, just for once."
+  npc mistmyst_abigale_killer_unmasked "But YOU! You and every other darned adventurer! Every time I get there to help, it's too late. Crisis solved. Disaster averted. Reward claimed. Every time you and those other adventurers steal my moment!"
+  npc mistmyst_abigale_killer_unmasked "But not this time!"
+  npc mistmyst_abigale_killer_unmasked "This time, it is all about me! I'm the star of the show! ME ME ME ME ME!"
+  player "Well not any longer. The show is over, and there will be no curtain call."
+  npc mistmyst_abigale_killer_unmasked "Oh, but there is always a curtain call."
+  player "What!? How!? There was another killer!?"
+  npc mistmyst_abigale_killer_unmasked "Of course. Every good show needs a good supporting actor. Now, take off your mask darling. Take a bow. You have earned it."
+  npc mistmyst_hewey_killer "Of course, my love."
+  player "You!? But how!? You were almost dead when I saw you! I saw your wounds!"
+  npc mistmyst_hewey_killer_unmasked "No, what you watched was what we wanted you to watch. A masterful performance if I do say myself."
+  player "But what is in this for you?"
+  npc mistmyst_hewey_killer_unmasked "Everyone loves the limelight, and who better to share it with than my beloved Abigale."
+  player "But your friends?"
+  player "They didn't deserve to die!"
+  npc mistmyst_abigale_killer_unmasked "Perhaps not, but neither did I deserve to be cast back into the shadows when I deserve the spotlight!"
+  npc mistmyst_hewey_killer_unmasked "Yes, while we deserve the spotlight."
+  npc mistmyst_abigale_killer_unmasked "And now I have my starring role!"
+  npc mistmyst_hewey_killer_unmasked "OUR starring role."
+  npc mistmyst_abigale_killer_unmasked "Gielinor will forever remember this night and what I have done here."
+  npc mistmyst_hewey_killer_unmasked "No, what WE have done!"
+  npc mistmyst_abigale_killer_unmasked "Quiet Hewey! This is my moment!"
+  npc mistmyst_hewey_killer_unmasked "No, this is supposed to be our moment! It isn't just all about you either! We were in this together!"
+  npc mistmyst_abigale_killer_unmasked "Stop ruining this Hewey! I have worked so hard for this and I'm not going to let you take it away from me!"
+  npc mistmyst_hewey_killer_unmasked "Well I'm not going to be pushed aside either, we were both in this as equals!"
+  npc mistmyst_abigale_killer_unmasked "We were never equals! How could you possibly compare to me!?"
+  npc mistmyst_hewey_killer_unmasked "You egotistical, selfish..."
+  npc mistmyst_hewey_killer_unmasked "No...my love..."
+  npc mistmyst_abigale_killer_unmasked "No....no...what have I done!?"
+  npc mistmyst_abigale_killer_unmasked "It wasn't supposed to be like this...but you just couldn't let me have my moment. WHY HEWEY WHY!? I loved you..."
+  set progress 120
+  drop_at mistmyst_cutscene_knife 1623 4830 0
+  player "This could be my chance to take advantage of the situation..."
+  end
+
+mm_mirror_hit:
+  add mm_reflected 1
+  end
+
+mm_fight:
+  if worn mistmyst_cutscene_knife -> mm_stab
+  ifnot wields_only mm_knife_only -> mm_fight_other
+  player "I'm not going at her empty-handed!"
+  end
+
+mm_fight_other:
+  player "It would be wiser to use the killer's knife rather than my own weapon..."
+  end
+
+mm_stab:
+  set progress 125
+  player "Well thank Saradomin that's over! I should get out of here."
+  end
+
+mm_abigale_after:
+  if var progress >= 125 -> mm_abigale_quiet
+  end
+
+mm_abigale_quiet:
+  player "I don't think she wants to talk to me right now."
+  end
+
+mm_leave:
+  npc mistmyst_abigale_killer_unmasked "You'll never escape me!"
+  npc mistmyst_abigale_killer_unmasked "You dare try and ruin my moment!"
+  npc mistmyst_abigale_killer_unmasked "Hewey is dead because of you!"
+  npc mistmyst_abigale_killer_unmasked "Now it is time for you to join him!"
+  npc mistmyst_mandy_godsword "You're not killing anyone else!"
+  npc mistmyst_abigale_killer_unmasked "No....this can't be it...."
+  despawn mistmyst_abigale_cutscene_multi
+  player "Wow, that was close!"
+  player "Mandy, how are you alive!? I watched you get stabbed through the heart!"
+  npc mistmyst_mandy_godsword "I did get stabbed, but I was born with a rare condition called Dextrocardia."
+  player "Dextrowhat?"
+  npc mistmyst_mandy_godsword "Dextrocardia. It means that my heart is on the right side of my chest, not the left like most people."
+  player "So when the killer thought they stabbed you in the heart, they actually missed?"
+  npc mistmyst_mandy_godsword "Well, missed the heart yes."
+  npc mistmyst_mandy_godsword "I did still get stabbed though, and am actually feeling pretty woozy..."
+  player "Oh, yes, right! You should go sort yourself out!"
+  npc mistmyst_mandy_godsword "I will wait outside the house after seeing to this stab wound. You should come talk to me there."
+  set progress 130
+  mes "You decide it's wise to leave the murder weapon behind."
+  if worn mistmyst_cutscene_knife -> mm_leave_worn
+  if has mistmyst_cutscene_knife -> mm_leave_held
+  goto mm_pass
+
+mm_leave_worn:
+  take_worn mistmyst_cutscene_knife
+  goto mm_pass
+
+mm_leave_held:
+  take mistmyst_cutscene_knife all
+  goto mm_pass
+
+mm_mandy:
+  if status quest_misthalinmystery done -> mm_mandy_again
+  ifnot var progress == 130 -> end
+  npc "Oh hi."
+  player "Hi Mandy. How are you feeling now?"
+  npc "Much better thanks, and lucky to be alive, thanks to you in no small part."
+  player "Well we saved the day as a team, so thank you too."
+  if slots >= 3 -> mm_mandy_reward
+  if slots >= 2 -> mm_mandy_one
+  if slots >= 1 -> mm_mandy_two
+  npc "I found some stuff in the wardrobe when I was seeing to my wound. You need 3 more spaces in your inventory to take it all."
+  end
+
+mm_mandy_two:
+  npc "I found some stuff in the wardrobe when I was seeing to my wound. You need 2 more spaces in your inventory to take it all."
+  end
+
+mm_mandy_one:
+  npc "I found some stuff in the wardrobe when I was seeing to my wound. You need another space in your inventory to take it all."
+  end
+
+mm_mandy_reward:
+  npc "Here, I found these in the wardrobe when I was seeing to my wound. I don't want them so please, take them..."
+  complete
+  end
+
+mm_mandy_again:
+  npc "Thanks again for your help. Stay safe."
+  player "You too, Mandy."
+  end

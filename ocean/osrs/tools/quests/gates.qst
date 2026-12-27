@@ -1,0 +1,128 @@
+# Transports the game runs through a script that gates them, where the world.bin edge carries no requirement (over_open_edges.py, lostcity
+# scripts cited per gate). The quests behind them have no content, so the refusal is what a fresh account meets.
+# Ranging Guild door (lostcity ranging_guild_door.rs2): leaving is free, entering needs Ranged 40 (base level here, the live check reads
+# the current one) and moves 2 tiles diagonally; the doorman's refusal line.
+area rg_outside 2650 3438 2658 3446 0
+area tv_cell_south 2928 9683 2934 9689 0
+area tv_cell_north 2928 9695 2934 9700 0
+
+on oploc ranging_guild_door "Open" -> rg_door
+on oploc dungeonjail "Open" -> tv_jail
+on useloc jail_key dungeonjail -> tv_jail_key
+on talk velrak_the_explorer -> tv_velrak
+
+rg_door:
+  ifnot in rg_outside -> rg_leave
+  ifnot stat ranged >= 40 -> rg_refuse
+  tele_rel 2 -2
+  end
+
+rg_leave:
+  tele_rel -2 2
+  end
+
+rg_refuse:
+  npc ranging_guild_doorman "Hey you can't come in here. You must be a level 40 ranger to enter."
+  end
+
+# Brimhaven Agility Arena (lostcity agilityarena_clerk.rs2 [apnpc3,agilityarena_clerk], agilityarena.rs2 [oploc1,agilityarena_ladderdown]):
+# Cap'n Izzy's Pay takes the 200-coin fee, the ladder refuses until it is paid and lands on the arena floor (3_43_149_53_54). The paid flag
+# is OSRS varbit agilityarena_canenter, spent at the ladder (live: cleared on leaving the arena). Tickets and pillars are not built.
+on opnpc agilityarena_clerk "Pay" -> aa_pay
+on oploc agilityarena_ladderdown "Climb-down" -> aa_ladder
+
+aa_pay:
+  if var agilityarena_canenter >= 1 -> aa_paid
+  ifnot has coins 200 -> aa_poor
+  take coins 200
+  set agilityarena_canenter 1
+  mes "You give Cap'n Izzy the 200 coin entrance fee."
+  end
+
+aa_paid:
+  npc agilityarena_clerk "Avast there, ye've already paid!"
+  end
+
+aa_poor:
+  mes "You don't have the 200 coin entrance fee."
+  end
+
+aa_ladder:
+  ifnot var agilityarena_canenter >= 1 -> aa_unpaid
+  set agilityarena_canenter 0
+  delay 0
+  tele 2805 9590 3
+  end
+
+aa_unpaid:
+  npc agilityarena_clerk "Ahoy there! Pay up first!"
+  end
+
+# Burthorpe Games Room experienced floors (lostcity boardgames_runelink.rs2, boardgames_draughts.rs2): a rank of 1500 is needed; the
+# games are not built, so no rank is ever earned.
+on oploc boardgames_runelink_ladderup_experienced "Climb-up" -> runelink_rank
+on oploc boardgames_draughts_ladderup_experienced "Climb-up" -> draughts_rank
+
+runelink_rank:
+  mes "You need a Runelink rank of at least 1500 to climb this ladder."
+  end
+
+draughts_rank:
+  mes "You need a Draughts rank of at least 1500 to climb this ladder."
+  end
+
+# Taverley Dungeon's cells (lostcity area_taverly/dungeon jail_doors.rs2 [oploc1,dungeonjail], [oplocu,dungeonjail] @unlock_taverley_jaildoor):
+# locked from outside, the jailer's jail key unlocks them, they open from inside and lock shut behind. Velrak the explorer in his cell
+# (velrak_the_explorer.rs2) gives the dusty key for the deep dungeon's gate.
+tv_jail:
+  if in tv_cell_south -> tv_jail_leave
+  if in tv_cell_north -> tv_jail_leave
+  mes "This door is locked."
+  end
+
+tv_jail_leave:
+  mes "The door locks shut behind you."
+  pass
+  end
+
+tv_jail_key:
+  mes "You unlock the door."
+  pass
+  end
+
+tv_velrak:
+  if has dusty_key -> tv_velrak_still
+  npc "Thank you for rescuing me! It isn't very comfy in this cell!"
+  menu
+    "So... do you know anywhere good to explore?" -> tv_velrak_explore
+    "Do I get a reward?" -> tv_velrak_reward
+
+tv_velrak_still:
+  player "Are you still here?"
+  npc "Yes... I'm still plucking up the courage to run out past those Black Knights.."
+  end
+
+tv_velrak_explore:
+  player "So... do you know anywhere good to explore?"
+  npc "Well, this dungeon was quite good to explore ...until I got captured, anyway. I was given a key to an inner part of this dungeon by a mysterious cloaked stranger!"
+  npc "It's rather tough for me to get that far into the dungeon however... I just keep getting captured! Would you like to give it a go?"
+  menu
+    "Yes please!" -> tv_velrak_key
+    "No, it's too dangerous for me too." -> tv_velrak_no
+
+tv_velrak_key:
+  player "Yes please!"
+  give dusty_key 1
+  mesbox "Velrak reaches somewhere mysterious and passes you a key."
+  end
+
+tv_velrak_no:
+  player "No, it's too dangerous for me too."
+  npc "I don't blame you!"
+  end
+
+tv_velrak_reward:
+  player "Do I get a reward? For freeing you and all..."
+  npc "Well... not really... The Black Knights took all of my stuff before throwing me in here to rot!"
+  end
+

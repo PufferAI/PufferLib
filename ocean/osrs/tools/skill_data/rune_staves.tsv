@@ -1,0 +1,30 @@
+# staff obj gameval	runes it supplies (rune obj gamevals, ;)	source
+# Worn, the staff stands in for an unlimited supply of these runes: spells take none of them from the inventory.
+staff_of_air	airrune	wiki Staff of air: provides an unlimited number of air runes
+staff_of_water	waterrune	wiki Staff of water
+staff_of_earth	earthrune	wiki Staff of earth
+staff_of_fire	firerune	wiki Staff of fire; wiki High Level Alchemy (a staff of fire substitutes the fire runes)
+air_battlestaff	airrune	wiki Air battlestaff
+water_battlestaff	waterrune	wiki Water battlestaff
+earth_battlestaff	earthrune	wiki Earth battlestaff
+fire_battlestaff	firerune	wiki Fire battlestaff
+mystic_air_staff	airrune	wiki Mystic air staff
+mystic_water_staff	waterrune	wiki Mystic water staff
+mystic_earth_staff	earthrune	wiki Mystic earth staff
+mystic_fire_staff	firerune	wiki Mystic fire staff
+lava_battlestaff	firerune;earthrune	wiki Lava battlestaff: unlimited fire and earth runes
+lava_battlestaff_pretty	firerune;earthrune	wiki Lava battlestaff (or)
+mystic_lava_staff	firerune;earthrune	wiki Mystic lava staff
+mystic_lava_staff_pretty	firerune;earthrune	wiki Mystic lava staff (or)
+mud_battlestaff	waterrune;earthrune	wiki Mud battlestaff: unlimited water and earth runes
+mystic_mud_staff	waterrune;earthrune	wiki Mystic mud staff
+steam_battlestaff	waterrune;firerune	wiki Steam battlestaff: unlimited water and fire runes
+steam_battlestaff_pretty	waterrune;firerune	wiki Steam battlestaff (or)
+mystic_steam_battlestaff	waterrune;firerune	wiki Mystic steam staff
+mystic_steam_battlestaff_pretty	waterrune;firerune	wiki Mystic steam staff (or)
+smoke_battlestaff	airrune;firerune	wiki Smoke battlestaff: unlimited air and fire runes
+mystic_smoke_battlestaff	airrune;firerune	wiki Mystic smoke staff
+mist_battlestaff	airrune;waterrune	wiki Mist battlestaff: unlimited air and water runes
+mystic_mist_battlestaff	airrune;waterrune	wiki Mystic mist staff
+dust_battlestaff	airrune;earthrune	wiki Dust battlestaff: unlimited air and earth runes
+mystic_dust_battlestaff	airrune;earthrune	wiki Mystic dust staff

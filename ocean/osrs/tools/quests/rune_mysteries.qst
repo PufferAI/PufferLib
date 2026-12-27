@@ -1,0 +1,408 @@
+# Rune Mysteries. Dialogue: wiki Transcript:Rune Mysteries (truth). Stages from openrune-server db69cb0c1e89
+# content/quest/area/lumbridge/RuneMysteries.kt: 1 talisman from the Duke, 2 talisman given to Sedridor, 3 package carried, 4 package
+# delivered to Aubury, 5 research notes carried, 6 done. runemysteries_knowname is the cache varbit for "the player doubted Sedridor".
+# Duke Horacio: wiki Transcript:Duke Horacio (anti-dragon shield branch for Dragon Slayer I, money line, quest replies after starting).
+# Rewards: wiki Rune Mysteries, Rewards: air talisman, Rune Essence mine access (the teleports belong to the essence mine transport owner).
+# Sedridor and Aubury are multinpcs on runemysteries: head_wizard -> head_wizard_1op until done, head_wizard_2op after; aubury -> aubury_2op
+# until done, aubury_3op after (cache npc multinpc tables). Duke Horacio also carries the Dragon Slayer I shield branch: one handler per NPC.
+quest quest_runemysteries
+reward air_talisman 1
+unlock essence_mine quest_runemysteries
+
+on talk duke_of_lumbridge -> duke
+on talk head_wizard_1op -> sed
+on talk aubury_2op -> aub
+
+duke:
+  npc "Greetings. Welcome to my castle."
+  if var dttd_main == 2 & var dttd_tour_duke == 0 -> dttd_duke_tour
+  if var lost_tribe_quest >= 1 & var lost_tribe_quest <= 10 -> tlt_duke_menu
+  ifnot has antidragonbreathshield -> duke_menu_shield
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+
+duke_menu_shield:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+
+duke_quest_any:
+  if status quest_runemysteries unstarted -> duke_quest
+  if status quest_runemysteries done -> duke_all_well
+  if var progress == 1 -> duke_again
+  player "Have you any quests for me?"
+  npc "The only job I had was the delivery of that talisman, so I'm afraid not."
+  end
+
+duke_all_well:
+  player "Have you any quests for me?"
+  npc "No, all is well for me."
+  end
+
+duke_quest:
+  player "Have you any quests for me?"
+  npc "Well, I wouldn't describe it as a quest, but there is something I could use some help with."
+  player "What is it?"
+  npc "We were recently sorting through some of the things stored down in the cellar, and we found this old talisman."
+  objbox air_talisman "The Duke shows you a talisman."
+  npc "The Order of Wizards over at the Wizards' Tower have been on the hunt for magical artefacts recently. I wonder if this might be just the kind of thing they're after."
+  npc "Would you be willing to take it to them for me?"
+  menu "Start the Rune Mysteries quest?"
+    "Yes." -> duke_yes
+    "No." -> duke_no
+
+duke_no:
+  player "Not right now."
+  npc "As you wish. Hopefully I can find someone else to help."
+  end
+
+duke_yes:
+  player "Sure, no problem."
+  npc "Thank you very much. You'll find the Wizards' Tower south west of here, across the bridge from Draynor Village. When you arrive, look for Sedridor. He is the Archmage of the wizards there."
+  set progress 1
+  give air_talisman 1
+  objbox air_talisman "The Duke hands you the talisman."
+  end
+
+duke_again:
+  player "What did you want me to do again?"
+  if has air_talisman -> duke_again_has
+  npc "Did you take that talisman to Sedridor?"
+  player "No, I lost it."
+  npc "Ah, well that explains things. One of my servants found it outside, and it seemed too much of a coincidence that another would suddenly show up."
+  npc "Here, take it to the Wizards' Tower, south west of here. Please try not to lose it this time."
+  give air_talisman 1
+  objbox air_talisman "The Duke hands you the talisman."
+  end
+
+duke_again_has:
+  npc "Take that talisman I gave you to Sedridor at the Wizards' Tower. You'll find it south west of here, across the bridge from Draynor Village."
+  player "Okay, will do."
+  end
+
+duke_money:
+  player "Where can I find money?"
+  npc "I've heard that the blacksmiths are prosperous amongst the peasantry. Maybe you could try your hand at that?"
+  end
+
+duke_shield:
+  player "I seek a shield that will protect me from dragonbreath."
+  npc "A knight going on a dragon quest, hmm? What dragon do you intend to slay?"
+  if status quest_dragonslayer1 started & var dragonquest < 10 -> duke_shield_menu
+  goto duke_no_particular
+
+duke_shield_menu:
+  menu "Select an Option"
+    "Elvarg, the dragon of Crandor island!" -> duke_elvarg
+    "Oh, no dragon in particular" -> duke_no_particular
+
+duke_elvarg:
+  player "Elvarg, the dragon of Crandor island!"
+  npc "Elvarg? Are you sure?"
+  menu "Well, are you sure?"
+    "Yes." -> duke_elvarg_sure
+    "No." -> duke_elvarg_no
+
+duke_elvarg_no:
+  npc "Very wise. There are some monsters that are best left alone."
+  end
+
+duke_elvarg_sure:
+  player "Yes."
+  npc "Well, you're a braver {man} than I!"
+  player "Why is everyone so scared of this dragon?"
+  npc "Back in my father's day, Crandor was an important city-state. Politically it was as important as Falador and Varrock and its ships traded with every port."
+  npc "But, one day, when I was little, all contact was lost. The trading ships and the diplomatic envoys just stopped coming."
+  npc "I remember my father being very scared. He posted lookouts on the roof to warn if the dragon was approaching. All the city rulers worried that Elvarg would devastate the whole continent."
+  menu
+    "I'd better leave that dragon alone." -> duke_leave_dragon
+    "So, are you going to give me the shield or not?" -> duke_give_shield
+
+duke_leave_dragon:
+  player "I'd better leave that dragon alone."
+  npc "That's a relief. I would hate to see such a promising adventurer cut down in {his} prime."
+  end
+
+duke_give_shield:
+  player "So, are you going to give me the shield or not?"
+  npc "If you really think you're up to it then perhaps you are the one who can kill this dragon."
+  give antidragonbreathshield 1
+  mesbox "The Duke hands you a heavy orange shield."
+  npc "Take care out there. If you kill it..."
+  npc "If you kill it, for Saradomin's sake make sure it's really dead!"
+  end
+
+duke_no_particular:
+  player "Oh, no dragon in particular. I just feel like killing a dragon."
+  if status quest_dragonslayer1 done -> duke_shield_earned
+  npc "I don't have an infinite supply of these shields, you know. I'll only give one for a truly worthy cause."
+  end
+
+duke_shield_earned:
+  npc "Of course. Now you've slain Elvarg, you've earned the right to call the shield your own!"
+  give antidragonbreathshield 1
+  mesbox "The Duke hands you the shield."
+  end
+
+sed:
+  if var progress == 1 -> sed_talisman
+  if var progress == 2 -> sed_given
+  if var progress == 3 -> sed_package
+  if var progress == 4 -> sed_package
+  if var progress == 5 -> sed_notes
+  npc "Welcome adventurer, to the world renowned Wizards' Tower, home to the Order of Wizards. We are the oldest and most prestigious group of wizards around. Now, how may I help you?"
+  end
+
+sed_talisman:
+  npc "Welcome adventurer, to the world renowned Wizards' Tower, home to the Order of Wizards. We are the oldest and most prestigious group of wizards around. Now, how may I help you?"
+  player "Are you Sedridor?"
+  npc "Sedridor? What is it you want with him?"
+  player "The Duke of Lumbridge sent me to find him. I have this talisman he found. He said Sedridor would be interested in it."
+  npc "Did he now? Well hand it over then, and we'll see what all the hubbub is about."
+  menu "Select an option"
+    "Okay, here you are." -> sed_hand
+    "No, I'll only give it to Sedridor." -> sed_only
+
+sed_only:
+  player "No, I'll only give it to Sedridor."
+  npc "Well good news, for I am Sedridor! Now, hand it over and let me have a proper look at it, hmm?"
+  menu
+    "Okay, here you are." -> sed_hand
+    "No, I don't think you are Sedridor." -> sed_doubt
+
+sed_doubt:
+  player "No, I don't think you are Sedridor."
+  npc "Hmm... Well, I admire your caution adventurer. Perhaps I can prove myself? I will use my mental powers to discover..."
+  npc "Your name is... {player}!"
+  player "You're right! How did you know that?"
+  npc "Well I am the Archmage you know! You don't get to my position without learning a few tricks along the way!"
+  npc "So now that I have proved myself to you, why don't you hand over that talisman, hmm?"
+  set runemysteries_knowname 1
+  goto sed_hand
+
+sed_hand:
+  player "Okay, here you are."
+  ifnot has air_talisman -> sed_no_talisman
+  take air_talisman 1
+  set progress 2
+  objbox air_talisman "You hand the talisman to Sedridor."
+  goto sed_examine
+
+sed_no_talisman:
+  npc "..."
+  player "..."
+  npc "Well?"
+  player "I don't seem to have it with me."
+  npc "Hmm? You are a very odd person. Come back again when you have it."
+  end
+
+sed_given:
+  player "So is that talisman of any use to you?"
+  goto sed_examine
+
+sed_examine:
+  npc "Hmm... Doesn't seem to be anything too special. Just a normal air talisman by the looks of things. Still, looks can be deceiving. Let me take a closer look..."
+  objbox air_talisman "Sedridor murmurs some sort of incantation and the talisman glows slightly."
+  npc "How interesting... It would appear I spoke too soon. There's more to this talisman than meets the eye. In fact, it may well be the last piece of the puzzle."
+  player "Puzzle?"
+  npc "Indeed! The lost legacy of the first tower. This talisman may in fact be key to finding the forgotten essence mine!"
+  player "First tower? Forgotten essence mine? What are you on about?"
+  npc "Ah, my apologies, adventurer. Allow me to fill you in."
+  menu "Select an option"
+    "Go ahead." -> sed_backstory
+    "Actually, I'm not interested." -> sed_short
+
+sed_backstory:
+  player "Go ahead."
+  npc "As you are likely aware, when we cast spells, we do so using the power of runes."
+  npc "These runes are crafted from a highly unique material, and then imbued with magical power from various runic altars. Different altars create different runes with different magical effects."
+  npc "The process of imbuing runes is called runecrafting. Legend has it that this was once a common art, but the secrets of how to do it were lost until just under two hundred years ago."
+  npc "The rediscovery of runecrafting had such a large impact on the world, that it marked the dawn of the Fifth Age. It also resulted in the birth of our order, and the construction of the first Wizards' Tower."
+  player "If it was the first tower, I'm guessing it doesn't exist anymore? What happened?"
+  npc "It was burnt down by traitorous members of our own order. They followed the evil god of chaos, Zamorak, and they wished to claim our magical discoveries in his name."
+  npc "When the tower burnt down, much was lost, including an important incantation. A spell that could be used to teleport to a hidden essence mine."
+  player "The essence mine you mentioned earlier, I assume?"
+  npc "Precisely. Rune essence is the material used to make runes, but it is incredibly rare. That essence mine was the only place it could be found that our order knew of."
+  npc "Since the incantation was lost, we have struggled to maintain our stocks of rune essence."
+  npc "There are seemingly those out there that still know where to find some, but while they have been willing to sell essence to us, they have refused to share knowledge on how to find it ourselves."
+  player "I'm starting to see why this is so important. So you think this talisman can help you rediscover that incantation?"
+  npc "I do! All magic leaves traces, and from what I can tell, this talisman was used heavily during the time of the first tower."
+  npc "It would have been taken to the essence mine many times, and the magical energies there will have left an imprint on it. To think that it was hidden in Lumbridge all this time!"
+  player "So what happens now?"
+  goto sed_aubury
+
+sed_short:
+  player "Actually, I'm not interested."
+  npc "Oh... Well I guess the short of it is that this talisman could be key to helping us rediscover an important teleportation incantation."
+  npc "With it, we'll be able to access a hidden essence mine, our lost source of rune essence."
+  goto sed_aubury
+
+sed_aubury:
+  npc "It is critical I share this discovery with my associate, Aubury, as soon as possible. He's not much of a wizard, but he's an expert on runecrafting, and his insight will be essential."
+  npc "Would you be willing to visit him for me? I would go myself, but I wish to study this talisman some more."
+  menu "Select an option"
+    "Yes, certainly." -> sed_yes
+    "No, I'm busy." -> sed_busy
+
+sed_busy:
+  player "No, I'm busy."
+  npc "As you wish adventurer. I will continue to study this talisman you have brought me. Return here if you find yourself with some spare time to help me."
+  end
+
+sed_yes:
+  player "Yes, certainly."
+  npc "He runs a rune shop in the south east of Varrock. Please, take this package of research notes to him. If all goes well, the secrets of the essence mine may soon be ours once more!"
+  goto sed_give_package
+
+sed_give_package:
+  give research_package 1
+  set progress 3
+  objbox research_package "Sedridor hands you a package."
+  npc "Best of luck, {player}."
+  if var runemysteries_knowname == 1 -> end
+  player "I don't remember telling you my name... How do you know it?"
+  npc "Really now? I am the Archmage you know."
+  end
+
+sed_package:
+  npc "Hello again, adventurer. Did you take that package to Aubury?"
+  if var progress == 4 -> sed_package_delivered
+  if has research_package -> sed_package_held
+  player "I lost it. Could I have another?"
+  npc "Well it's a good job I have copies of everything."
+  goto sed_give_package
+
+sed_package_delivered:
+  player "Yes, I have. He's going through it now."
+  npc "Excellent. Go back to him and see what he has to say."
+  end
+
+sed_package_held:
+  player "Not yet."
+  npc "He runs a rune shop in the south east of Varrock. Please deliver it to him soon."
+  end
+
+sed_notes:
+  npc "Ah, {player}. How goes your quest? Have you delivered my research to Aubury yet?"
+  player "Yes, I have. He gave me some notes to give to you."
+  npc "Wonderful! Let's have a look then."
+  ifnot has research_notes -> sed_no_notes
+  take research_notes 1
+  objbox research_notes "You hand the notes to Sedridor."
+  npc "Alright, let's see what Aubury has for us..."
+  npc "Yes, this is it! The lost incantation!"
+  player "So you'll be able to access that essence mine now?"
+  npc "That's right! Because of you, our order finally has a proper source of rune essence again! Thank you, friend."
+  npc "If you ever want to access the essence mine yourself, just let me know. It's the least I can do."
+  npc "I will also share the incantation with others, including Aubury. When I do, I'll let them know that you are to be given unlimited access to the mine."
+  npc "Oh, and you can have this air talisman back as well. I have no further need of it, and I'm sure you will find it useful."
+  complete
+  npc "In case you didn't know, the talisman can be used to craft air runes. Just take it to the Air Altar south of Falador along with some rune essence."
+  npc "Don't worry if you can't find the altar. The talisman can guide you there. You may find talismans for other altars as well while adventuring. They'll let you craft other types of rune."
+  player "Great! Thanks!"
+  npc "My pleasure!"
+  end
+
+sed_no_notes:
+  player "Err, you're not going to believe this..."
+  npc "What?"
+  player "I don't have them."
+  npc "Right... You're rather careless aren't you. I suggest you go and speak to Aubury once more. With luck he will have made copies."
+  end
+
+
+aub:
+  if var progress == 3 -> aub_menu_package
+  if var progress == 4 -> aub_menu_notes
+  if var progress == 5 -> aub_notes_again
+  goto aub_buy
+
+aub_buy:
+  npc "Do you want to buy some runes?"
+  menu "Select an option"
+    "Yes please!" -> aub_trade
+    "Oh, it's a rune shop. No thank you, then." -> end
+
+aub_menu_package:
+  npc "Do you want to buy some runes?"
+  menu "Select an option"
+    "Yes please!" -> aub_trade
+    "I've been sent here with a package for you." -> aub_package
+    "Oh, it's a rune shop. No thank you, then." -> end
+
+aub_trade:
+  end
+
+aub_package:
+  player "I've been sent here with a package for you."
+  npc "A package? From who?"
+  player "From Sedridor at the Wizards' Tower."
+  npc "From Sedridor? But... surely, he can't have? Please, let me have it. It must be extremely important for him to have sent a stranger."
+  ifnot has research_package -> aub_no_package
+  take research_package 1
+  set progress 4
+  objbox research_package "You hand the package to Aubury."
+  npc "Now, let's have a look..."
+  goto aub_read
+
+aub_no_package:
+  player "Uh... yeah... about that... I kind of don't have it with me..."
+  npc "What kind of person says they have a delivery for me, but not with them? Honestly."
+  npc "Come back when you have it."
+  end
+
+aub_menu_notes:
+  npc "Do you want to buy some runes?"
+  menu "Select an option"
+    "Anything useful in that package I gave you?" -> aub_useful
+    "Yes please!" -> aub_trade
+    "No thank you." -> end
+
+aub_useful:
+  player "Anything useful in that package I gave you?"
+  npc "Well, let's have a look..."
+  goto aub_read
+
+aub_read:
+  objbox research_package "Aubury goes through the package of research notes."
+  npc "This... this is incredible."
+  npc "My gratitude to you adventurer for bringing me these research notes. Thanks to you, I think we finally have it."
+  player "You mean the incantation?"
+  npc "Well when we combine my own research with this latest discovery, I think we might just..."
+  npc "No, no, I'm getting ahead of myself. The signs are promising, but let's not jump to any conclusions just yet."
+  npc "Here, take these notes back to Sedridor. They should hopefully give him everything he needs."
+  give research_notes 1
+  set progress 5
+  objbox research_notes "Aubury hands you some research notes."
+  npc "Before you leave, why not have a cup of tea?"
+  menu "Select an option"
+    "I'd love a cup of tea." -> aub_tea
+    "No, thank you." -> aub_no_tea
+
+aub_tea:
+  player "I'd love a cup of tea."
+  player "Aaah, nothing like a nice cuppa tea!"
+  end
+
+aub_no_tea:
+  player "No, thank you."
+  end
+
+aub_notes_again:
+  npc "Hello. Did you take those notes back to Sedridor?"
+  if has research_notes -> aub_notes_held
+  player "Sorry, but I lost them."
+  npc "Well, luckily I have duplicates. It's a good thing they are written in code. I wouldn't want the wrong kind of person to get access to the information contained within."
+  give research_notes 1
+  objbox research_notes "Aubury hands you some research notes."
+  end
+
+aub_notes_held:
+  player "I'm still working on it."
+  npc "Don't take too long. He'll be eager to see if this is indeed the breakthrough we were hoping for."
+  npc "Now, did you want to buy some runes?"
+  menu "Select an option"
+    "Yes please!" -> aub_trade
+    "No thank you." -> end

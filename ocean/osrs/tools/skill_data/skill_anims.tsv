@@ -1,0 +1,642 @@
+kind	key	name	seq	seq2	height	source
+tool	301	lobster_pot	619	619	0	LostCity rarefish.rs2: human_lobster, human_lobster
+tool	303	net	621	621	0	LostCity saltfish.rs2 attempt_fish_shrimp / fish_shrimp: human_smallnet, human_smallnet
+tool	305	big_net	620	620	0	LostCity memberfish.rs2: human_largenet, human_largenet
+tool	307	fishing_rod	622	623	0	LostCity saltfish.rs2 attempt_fish_sardine / fish_sardine: human_fishing_casting, human_fish_onspot
+tool	309	fly_fishing_rod	622	623	0	LostCity freshfish.rs2 attempt_fish_trout_salmon / fish_trout_salmon: human_fishing_casting, human_fish_onspot
+tool	311	harpoon	618	618	0	LostCity rarefish.rs2: human_harpoon, human_harpoon
+tool	1265	bronze_pickaxe	625	6753	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_bronze_pickaxe, human_mining_bronze_pickaxe_wall
+tool	1267	iron_pickaxe	626	6754	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_iron_pickaxe, human_mining_iron_pickaxe_wall
+tool	1269	steel_pickaxe	627	6755	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_steel_pickaxe, human_mining_steel_pickaxe_wall
+tool	1271	adamant_pickaxe	628	6756	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_adamant_pickaxe, human_mining_adamant_pickaxe_wall
+tool	1273	mithril_pickaxe	629	6757	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_mithril_pickaxe, human_mining_mithril_pickaxe_wall
+tool	1275	rune_pickaxe	624	6752	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_rune_pickaxe, human_mining_rune_pickaxe_wall
+tool	1349	iron_axe	877	877	0	OpenRune items.toml skill_anim: human_woodcutting_iron_axe, human_woodcutting_iron_axe
+tool	1351	bronze_axe	879	879	0	OpenRune items.toml skill_anim: human_woodcutting_bronze_axe, human_woodcutting_bronze_axe
+tool	1353	steel_axe	875	875	0	OpenRune items.toml skill_anim: human_woodcutting_steel_axe, human_woodcutting_steel_axe
+tool	1355	mithril_axe	871	871	0	OpenRune items.toml skill_anim: human_woodcutting_mithril_axe, human_woodcutting_mithril_axe
+tool	1357	adamant_axe	869	869	0	OpenRune items.toml skill_anim: human_woodcutting_adamant_axe, human_woodcutting_adamant_axe
+tool	1359	rune_axe	867	867	0	OpenRune items.toml skill_anim: human_woodcutting_rune_axe, human_woodcutting_rune_axe
+tool	1361	black_axe	873	873	0	OpenRune items.toml skill_anim: human_woodcutting_black_axe, human_woodcutting_black_axe
+tool	1585	oily_fishing_rod	622	623	0	LostCity lavafish.rs2: human_fishing_casting, human_fish_onspot
+tool	3159	tbwt_karambwan_vessel_loaded_with_karambwanji	1193	1193	0	LostCity tbwt.rs2, RuneLite FISHING_KARAMBWAN: human_octopus_pot, human_octopus_pot
+tool	6739	dragon_axe	2846	2846	0	OpenRune items.toml skill_anim: human_woodcutting_dragon_axe, human_woodcutting_dragon_axe
+tool	10129	hunting_barbed_harpoon	5108	5108	0	RuneLite FISHING_BARBTAIL_HARPOON: human_harpoon_barbed, human_harpoon_barbed
+tool	11920	dragon_pickaxe	7139	6758	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_dragon_pickaxe, human_mining_dragon_pickaxe_wall
+tool	12297	black_pickaxe	3873	3866	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_black_pickaxe, human_mining_black_pickaxe_wall
+tool	12797	dragon_pickaxe_pretty	642	335	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_dragon_pickaxe_pretty, human_mining_dragon_pickaxe_pretty_wall
+tool	13241	infernal_axe	2117	2117	0	OpenRune items.toml skill_anim: human_woodcutting_infernal_axe, human_woodcutting_infernal_axe
+tool	13243	infernal_pickaxe	4482	4481	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_infernal_pickaxe, human_mining_infernal_pickaxe_wall
+tool	20011	3a_axe	7264	7264	0	OpenRune items.toml skill_anim: human_woodcutting_3a_axe, human_woodcutting_3a_axe
+tool	20014	3a_pickaxe	7283	7282	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_3a_pickaxe, human_mining_3a_pickaxe_wall
+tool	21028	dragon_harpoon	7401	7401	0	RuneLite FISHING_DRAGON_HARPOON: human_harpoon_dragon, human_harpoon_dragon
+tool	21031	infernal_harpoon	7402	7402	0	RuneLite FISHING_INFERNAL_HARPOON: human_harpoon_infernal, human_harpoon_infernal
+tool	22844	fishingrod_pearl_fly	8189	8192	0	RuneLite FISHING_PEARL_FLY_ROD / _2: human_fishing_casting_pearl_fly, human_fish_onspot_pearl_fly
+tool	22846	fishingrod_pearl	8188	8191	0	RuneLite FISHING_PEARL_ROD / _2: human_fishing_casting_pearl, human_fish_onspot_pearl
+tool	23276	trail_gilded_pickaxe	8313	8312	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_gilded_pickaxe, human_mining_gilded_pickaxe_wall
+tool	23279	trail_gilded_axe	8303	8303	0	OpenRune items.toml skill_anim: human_woodcutting_gilded_axe, human_woodcutting_gilded_axe
+tool	23673	crystal_axe	8324	8324	0	OpenRune items.toml skill_anim: human_woodcutting_crystal_axe, human_woodcutting_crystal_axe
+tool	23677	zalcano_pickaxe	8346	8344	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_zalcano_pickaxe, human_mining_zalcano_pickaxe_wall
+tool	23680	crystal_pickaxe	8347	8345	0	OpenRune items.toml skill_anim, skill_wall_anim: human_mining_crystal_pickaxe, human_mining_crystal_pickaxe_wall
+tool	23762	crystal_harpoon	8336	8336	0	RuneLite FISHING_CRYSTAL_HARPOON: human_harpoon_crystal, human_harpoon_crystal
+facility	SKILL_FACILITY_FIRE	SKILL_FACILITY_FIRE	897	-1	0	OpenRune CookingEvents cookAnim Fire: human_firecooking
+facility	SKILL_FACILITY_RANGE	SKILL_FACILITY_RANGE	896	-1	0	OpenRune CookingEvents cookAnim Range: human_cooking
+facility	SKILL_FACILITY_RANGE_LUMBRIDGE	SKILL_FACILITY_RANGE_LUMBRIDGE	896	-1	0	OpenRune CookingEvents cookAnim Range: human_cooking
+facility	SKILL_FACILITY_RANGE_HOSIDIUS	SKILL_FACILITY_RANGE_HOSIDIUS	896	-1	0	OpenRune CookingEvents cookAnim Range: human_cooking
+facility	SKILL_FACILITY_FURNACE	SKILL_FACILITY_FURNACE	899	-1	0	OpenRune SmeltingScript performSmelt, CraftingSection Jewellery: human_furnace
+facility	SKILL_FACILITY_ANVIL	SKILL_FACILITY_ANVIL	898	-1	0	OpenRune AnvilSmithingScript: human_smithing
+facility	SKILL_FACILITY_SPINNING_WHEEL	SKILL_FACILITY_SPINNING_WHEEL	13138	-1	0	OpenRune CraftingConstants ANIM_SPINNING: human_spinningwheel_90
+facility	SKILL_FACILITY_POTTERS_WHEEL	SKILL_FACILITY_POTTERS_WHEEL	883	-1	0	OpenRune CraftingConstants ANIM_POTTERY_WHEEL: human_potterywheel
+facility	SKILL_FACILITY_POTTERY_OVEN	SKILL_FACILITY_POTTERY_OVEN	1317	-1	0	OpenRune CraftingConstants ANIM_POTTERY_OVEN: potteryoven_quick
+facility	SKILL_FACILITY_LOOM	SKILL_FACILITY_LOOM	2270	-1	0	OpenRune CraftingConstants ANIM_WEAVING: farming_useloom
+facility	SKILL_FACILITY_DAIRY_CHURN	SKILL_FACILITY_DAIRY_CHURN	2793	-1	0	Void DairyChurn churn, RuneLite CHURN_MILK_SHORT: player_churns_milk_short
+facility	SKILL_FACILITY_ECTOFUNTUS	SKILL_FACILITY_ECTOFUNTUS	1651	-1	0	2009scape PhasmatysZone worship Animation 1651: ahoy_prayer
+facility	SKILL_FACILITY_BONE_GRINDER	SKILL_FACILITY_BONE_GRINDER	1649	-1	0	2009scape BoneGrinderListener FILL_ANIM 1649: ahoy_bone_dump
+facility	SKILL_FACILITY_SLIME_POOL	SKILL_FACILITY_SLIME_POOL	4471	-1	0	2009scape EctoplasmFillPlugin Animation 4471: quest_ahoy_human_filling_bucket
+product	45	opal_bolttips	890	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_opalcutting
+product	48	unstrung_longbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	50	unstrung_shortbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	52	arrow_shaft	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	53	headless_arrow	8481	65535	0	RuneLite FLETCHING_ATTACH_FEATHERS_TO_ARROWSHAFT: human_fletching_add_feather
+product	54	unstrung_oak_shortbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	56	unstrung_oak_longbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	58	unstrung_willow_longbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	60	unstrung_willow_shortbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	62	unstrung_maple_longbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	64	unstrung_maple_shortbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	66	unstrung_yew_longbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	68	unstrung_yew_shortbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	70	unstrung_magic_longbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	72	unstrung_magic_shortbow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	91	guamvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	93	marrentillvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	95	tarrominvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	97	harralandervial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	99	ranarrvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	101	iritvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	103	avantoevial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	105	kwuarmvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	107	cadantinevial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	109	dwarfweedvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	111	torstolvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	115	3dose1strength	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	121	3dose1attack	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	127	3dosestatrestore	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	133	3dose1defense	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	139	3doseprayerrestore	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	145	3dose2attack	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	151	3dosefisherspotion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	157	3dose2strength	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	163	3dose2defense	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	169	3doserangerspotion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	175	3doseantipoison	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	181	3dose2antipoison	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	187	weapon_poison	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	189	3dosepotionofzamorak	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	229	vial_empty	884	65535	0	OpenRune Crafting pack Glassblowing section seq: human_glassblowing
+product	567	stafforb	884	65535	0	OpenRune Crafting pack Glassblowing section seq: human_glassblowing
+product	737	snakeweed_sol	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	738	ardrigal_sol	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	739	bravery_pot	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	772	dramen_staff	10937	65535	0	OpenRune Crafting pack Knife section seq: human_cutting_knife
+product	806	bronze_dart	8482	65535	0	cache seq name per dart metal: human_fletching_add_dart_feathers_bronze
+product	807	iron_dart	8483	65535	0	cache seq name per dart metal: human_fletching_add_dart_feathers_iron
+product	808	steel_dart	8484	65535	0	cache seq name per dart metal: human_fletching_add_dart_feathers_steel
+product	809	mithril_dart	8485	65535	0	cache seq name per dart metal: human_fletching_add_dart_feathers_mithril
+product	810	adamant_dart	8486	65535	0	cache seq name per dart metal: human_fletching_add_dart_feathers_adamant
+product	811	rune_dart	8487	65535	0	cache seq name per dart metal: human_fletching_add_dart_feathers_rune
+product	839	longbow	6684	65535	0	RuneLite FLETCHING_STRING_*: stringing_longbow
+product	841	shortbow	6678	65535	0	RuneLite FLETCHING_STRING_*: stringing_shortbow
+product	843	oak_shortbow	6679	65535	0	RuneLite FLETCHING_STRING_*: stringing_oak_shortbow
+product	845	oak_longbow	6685	65535	0	RuneLite FLETCHING_STRING_*: stringing_oak_longbow
+product	847	willow_longbow	6686	65535	0	RuneLite FLETCHING_STRING_*: stringing_willow_longbow
+product	849	willow_shortbow	6680	65535	0	RuneLite FLETCHING_STRING_*: stringing_willow_shortbow
+product	851	maple_longbow	6687	65535	0	RuneLite FLETCHING_STRING_*: stringing_maple_longbow
+product	853	maple_shortbow	6681	65535	0	RuneLite FLETCHING_STRING_*: stringing_maple_shortbow
+product	855	yew_longbow	6688	65535	0	RuneLite FLETCHING_STRING_*: stringing_yew_longbow
+product	857	yew_shortbow	6682	65535	0	RuneLite FLETCHING_STRING_*: stringing_yew_shortbow
+product	859	magic_longbow	6689	65535	0	RuneLite FLETCHING_STRING_*: stringing_magic_longbow
+product	861	magic_shortbow	6683	65535	0	RuneLite FLETCHING_STRING_*: stringing_magic_shortbow
+product	877	bolt	8463	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_bronze
+product	879	opal_bolt	8472	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_bronze
+product	880	pearl_bolt	8473	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_iron
+product	881	barbed_bolt	8472	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_bronze
+product	882	bronze_arrow	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	884	iron_arrow	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	886	steel_arrow	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	888	mithril_arrow	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	890	adamant_arrow	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	892	rune_arrow	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	1059	leather_gloves	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1061	leather_boots	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1063	leather_vambraces	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1065	dragon_vambraces	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1095	leather_chaps	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1097	studded_chaps	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1099	dragonhide_chaps	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1129	leather_armour	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1131	hardleather_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1133	studded_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1135	dragonhide_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1167	leather_cowl	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1169	coif	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	1391	battlestaff	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	1393	fire_battlestaff	7531	1372	0	OpenRune Crafting pack Battlestaves section seq, recipe spotanim: human_battlestaff_crafting, battlestaff_fire_crafting_spotanim
+product	1395	water_battlestaff	7531	1370	0	OpenRune Crafting pack Battlestaves section seq, recipe spotanim: human_battlestaff_crafting, battlestaff_water_crafting_spotanim
+product	1397	air_battlestaff	7531	306	0	OpenRune Crafting pack Battlestaves section seq, recipe spotanim: human_battlestaff_crafting, battlestaff_air_crafting_spotanim
+product	1399	earth_battlestaff	7531	1371	0	OpenRune Crafting pack Battlestaves section seq, recipe spotanim: human_battlestaff_crafting, battlestaff_earth_crafting_spotanim
+product	1582	blamish_oil	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	1601	diamond	886	65535	0	OpenRune Crafting pack Gems recipe seq: human_diamondcutting
+product	1603	ruby	887	65535	0	OpenRune Crafting pack Gems recipe seq: human_rubycutting
+product	1605	emerald	889	65535	0	OpenRune Crafting pack Gems recipe seq: human_emeraldcutting
+product	1607	sapphire	888	65535	0	OpenRune Crafting pack Gems recipe seq: human_sapphirecutting
+product	1609	opal	890	65535	0	OpenRune Crafting pack Gems recipe seq: human_opalcutting
+product	1611	jade	891	65535	0	OpenRune Crafting pack Gems recipe seq: human_jadecutting
+product	1613	red_topaz	892	65535	0	OpenRune Crafting pack Gems recipe seq: human_redtopazcutting
+product	1615	dragonstone	885	65535	0	OpenRune Crafting pack Gems recipe seq: human_dragonstonecutting
+product	1704	amulet_of_glory	720	154	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_2: human_enchantamuletlvl2, enchant_amulet2_lvl5
+product	1725	amulet_of_strength	721	116	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_3: human_enchantamuletlvl3, enchant_amulet_lvl3
+product	1727	amulet_of_magic	719	114	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_1: human_enchantamuletlvl1, enchant_amulet_lvl1
+product	1729	amulet_of_defence	720	115	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_2: human_enchantamuletlvl2, enchant_amulet_lvl2
+product	1731	amulet_of_power	719	153	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_1: human_enchantamuletlvl1, enchant_amulet2_lvl4
+product	1919	beer_glass	884	65535	0	OpenRune Crafting pack Glassblowing section seq: human_glassblowing
+product	2349	bronze_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	2351	iron_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	2353	steel_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	2355	silver_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	2357	gold_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	2359	mithril_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	2361	adamantite_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	2363	runite_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	2389	jangervial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	2390	guamjangervial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	2394	ogre_potion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	2454	3dose1antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	2483	lantadymevial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	2487	blue_dragon_vambraces	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2489	red_dragon_vambraces	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2491	black_dragon_vambraces	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2493	blue_dragonhide_chaps	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2495	red_dragonhide_chaps	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2497	black_dragonhide_chaps	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2499	blue_dragonhide_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2501	red_dragonhide_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2503	black_dragonhide_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	2550	ring_of_recoil	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	2552	ring_of_dueling_8	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	2568	ring_of_forging	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	2570	ring_of_life	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	2572	ring_of_wealth	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	2864	ogre_arrow_shaft	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	3002	toadflaxvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3004	snapdragonvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3010	3dose1energy	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3018	3dose2energy	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3026	3dose2restore	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3034	3dose1agility	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3042	3dose1magic	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3127	tbwt_burnt_jogre_bones	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	3327	snelm_round_swamp	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	3331	snelm_round_yellow	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	3333	snelm_round_blue	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	3335	snelm_round_orange	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	3337	snelm_point_swamp	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	3341	snelm_point_yellow	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	3343	snelm_point_blue	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	3385	splitbark_helm	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	3387	splitbark_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	3389	splitbark_legs	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	3391	splitbark_gauntlets	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	3393	splitbark_greaves	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	3406	ashesvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3410	mort_serum3	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	3420	limestonebrick	1309	65535	0	OpenRune Crafting pack Limestone section seq: human_limestonecutting
+product	3853	necklace_of_minigames_8	719	114	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_1: human_enchantamuletlvl1, enchant_amulet_lvl1
+product	4160	slayer_broad_arrows	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	4525	oil_lamp_empty	884	65535	0	OpenRune Crafting pack Glassblowing section seq: human_glassblowing
+product	4527	candle_lantern_empty	884	65535	0	OpenRune Crafting pack Glassblowing section seq: human_glassblowing
+product	4542	bullseye_lantern_lens	884	65535	0	OpenRune Crafting pack Glassblowing section seq: human_glassblowing
+product	4825	unstrung_zogre_bow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	4840	rogues_purse_sol	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	4844	relicyms_balm3	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	5521	magic_emerald_necklace	720	115	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_2: human_enchantamuletlvl2, enchant_amulet_lvl2
+product	5936	unfinished_weapon_poison+	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	5937	weapon_poison+	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	5939	unfinished_weapon_poison++	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	5940	weapon_poison++	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	5942	unfinished_antidote+	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	5943	antidote+4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	5951	unfinished_antidote++	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	5952	antidote++4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	6040	nature_amulet	720	115	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_2: human_enchantamuletlvl2, enchant_amulet_lvl2
+product	6235	broodoo_poisonshield	2410	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_poison
+product	6257	broodoo_diseaseshield	2409	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_combat
+product	6279	broodoo_combatshield	2411	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_disease
+product	6322	snakeskin_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	6324	snakeskin_chaps	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	6326	snakeskin_bandana	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	6328	snakeskin_boots	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	6330	snakeskin_vambraces	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	6472	supercompost_potion_3	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	6573	onyx	2717	65535	0	OpenRune Crafting pack Gems recipe seq: human_onyxcutting
+product	6583	enchanted_onyx_ring	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	6585	enchanted_onyx_amulet	721	452	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_3: human_enchantamuletlvl3, enchant_amulet2_lvl6
+product	6667	fishbowl_empty	884	65535	0	OpenRune Crafting pack Glassblowing section seq: human_glassblowing
+product	6687	3dosepotionofsaradomin	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	7537	hundred_pirate_crab_shell_gauntlet	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	7539	hundred_pirate_crab_shell_helm	1280	65535	0	OpenRune Crafting pack Carving section seq: human_snailshellcutting
+product	7638	burgh_rod_command2	931	238	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	7652	burgh_unfinished_guthix_balance_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	7654	burgh_unfinished_guthix_balance_3	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	7656	burgh_unfinished_guthix_balance_2	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	7658	burgh_unfinished_guthix_balance_1	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	7660	burgh_guthix_balance_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	7662	burgh_guthix_balance_3	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	7664	burgh_guthix_balance_2	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	7666	burgh_guthix_balance_1	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	8977	brew_scrapey_bark	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	9019	fairytale2_starflowervial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	9022	3dosemagicess	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	9077	quest_lunar_magic_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	9097	lunar_torso	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	9098	lunar_legs	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	9099	lunar_gloves	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	9100	lunar_boots	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	9139	xbows_crossbow_bolts_blurite	8466	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_blurite
+product	9140	xbows_crossbow_bolts_iron	8464	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_iron
+product	9141	xbows_crossbow_bolts_steel	8467	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_steel
+product	9142	xbows_crossbow_bolts_mithril	8468	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_mithril
+product	9143	xbows_crossbow_bolts_adamantite	8469	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_adamant
+product	9144	xbows_crossbow_bolts_runite	8470	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_rune
+product	9145	xbows_crossbow_bolts_silver	8465	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_silver
+product	9174	xbows_crossbow_bronze	6671	65535	0	cache seq name: xbows_stringing_crossbow_bronze
+product	9176	xbows_crossbow_blurite	6672	65535	0	cache seq name: xbows_stringing_crossbow_blurite
+product	9177	xbows_crossbow_iron	6673	65535	0	cache seq name: xbows_stringing_crossbow_iron
+product	9179	xbows_crossbow_steel	6674	65535	0	cache seq name: xbows_stringing_crossbow_steel
+product	9181	xbows_crossbow_mithril	6675	65535	0	cache seq name: xbows_stringing_crossbow_mithril
+product	9183	xbows_crossbow_adamantite	6676	65535	0	cache seq name: xbows_stringing_crossbow_adamantite
+product	9185	xbows_crossbow_runite	6677	65535	0	cache seq name: xbows_stringing_crossbow_runite
+product	9187	xbows_bolt_tips_jade	891	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_jadecutting
+product	9188	xbows_bolt_tips_redtopaz	892	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_redtopazcutting
+product	9189	xbows_bolt_tips_sapphire	888	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_sapphirecutting
+product	9190	xbows_bolt_tips_emerald	889	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_emeraldcutting
+product	9191	xbows_bolt_tips_ruby	887	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_rubycutting
+product	9192	xbows_bolt_tips_diamond	886	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_diamondcutting
+product	9193	xbows_bolt_tips_dragonstone	885	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_dragonstonecutting
+product	9194	xbows_bolt_tips_onyx	2717	65535	0	LostCity bolts.dbrow bolt tips cut with the gem seq: human_onyxcutting
+product	9236	xbows_crossbow_bolts_bronze_tipped_opal_enchanted	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	9237	xbows_crossbow_bolts_blurite_tipped_jade_enchanted	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	9240	xbows_crossbow_bolts_mithril_tipped_sapphire_enchanted	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	9241	xbows_crossbow_bolts_mithril_tipped_emerald_enchanted	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	9242	xbows_crossbow_bolts_adamantite_tipped_ruby_enchanted	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	9243	xbows_crossbow_bolts_adamantite_tipped_diamond_enchanted	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	9244	xbows_crossbow_bolts_runite_tipped_dragonstone_enchanted	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	9245	xbows_crossbow_bolts_runite_tipped_onyx_enchanted	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	9335	xbows_crossbow_bolts_blurite_tipped_jade	8474	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_blurite
+product	9336	xbows_crossbow_bolts_steel_tipped_redtopaz	8475	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_steel
+product	9337	xbows_crossbow_bolts_mithril_tipped_sapphire	8476	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_mithril
+product	9338	xbows_crossbow_bolts_mithril_tipped_emerald	8476	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_mithril
+product	9339	xbows_crossbow_bolts_adamantite_tipped_ruby	8477	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_adamant
+product	9340	xbows_crossbow_bolts_adamantite_tipped_diamond	8477	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_adamant
+product	9341	xbows_crossbow_bolts_runite_tipped_dragonstone	8478	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_rune
+product	9342	xbows_crossbow_bolts_runite_tipped_onyx	8478	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_rune
+product	9440	xbows_crossbow_stock_wood	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	9442	xbows_crossbow_stock_oak	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	9444	xbows_crossbow_stock_willow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	9446	xbows_crossbow_stock_teak	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	9448	xbows_crossbow_stock_maple	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	9450	xbows_crossbow_stock_mahogany	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	9452	xbows_crossbow_stock_yew	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	9454	xbows_crossbow_unstrung_bronze	4436	65535	0	RuneLite FLETCHING_ATTACH_STOCK_TO_*_LIMBS: xbows_fletching_wood_bronze
+product	9456	xbows_crossbow_unstrung_blurite	4437	65535	0	RuneLite FLETCHING_ATTACH_STOCK_TO_*_LIMBS: xbows_fletching_oak_blurite
+product	9457	xbows_crossbow_unstrung_iron	4438	65535	0	RuneLite FLETCHING_ATTACH_STOCK_TO_*_LIMBS: xbows_fletching_willow_iron
+product	9459	xbows_crossbow_unstrung_steel	4439	65535	0	RuneLite FLETCHING_ATTACH_STOCK_TO_*_LIMBS: xbows_fletching_teak_steel
+product	9461	xbows_crossbow_unstrung_mithril	4440	65535	0	RuneLite FLETCHING_ATTACH_STOCK_TO_*_LIMBS: xbows_fletching_maple_mithril
+product	9463	xbows_crossbow_unstrung_adamantite	4441	65535	0	RuneLite FLETCHING_ATTACH_STOCK_TO_*_LIMBS: xbows_fletching_mahogany_adamantite
+product	9465	xbows_crossbow_unstrung_runite	4442	65535	0	RuneLite FLETCHING_ATTACH_STOCK_TO_*_LIMBS: xbows_fletching_yew_runite
+product	9467	blurite_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	9741	3dosecombat	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	10000	3dosehunting	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	10077	spiked_vambraces	5243	65535	0	OpenRune Crafting pack Needlework recipe seq: human_crafting_spikedvambraces
+product	10142	salamander_tar_green	364	65535	0	OpenRune CrushingEvents: human_herbing_grind
+product	10143	salamander_tar_orange	364	65535	0	OpenRune CrushingEvents: human_herbing_grind
+product	10144	salamander_tar_red	364	65535	0	OpenRune CrushingEvents: human_herbing_grind
+product	10145	salamander_tar_black	364	65535	0	OpenRune CrushingEvents: human_herbing_grind
+product	10158	huntingbow_bolts	11097	65535	0	cache seq name: human_fletching_huntingbolts_chisel
+product	10159	huntingbow_bigbolts	11097	65535	0	cache seq name: human_fletching_huntingbolts_chisel
+product	10822	yak_hide_armour_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	10824	yak_hide_armour_greaves	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	10925	sanfew_salve_4_dose	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	10927	sanfew_salve_3_dose	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	10929	sanfew_salve_2_dose	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	10931	sanfew_salve_1_dose	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	10980	dorgesh_lightbulb_nofilament	884	65535	0	OpenRune Crafting pack Glassblowing section seq: human_glassblowing
+product	11074	jewl_bracelet_of_clay	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	11079	jewl_castlewars_bracelet3	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	11088	jewl_bracelet_of_innoculation	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	11090	jewl_necklace_of_phoenix	719	153	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_1: human_enchantamuletlvl1, enchant_amulet2_lvl4
+product	11095	jewl_runerunning_bracelet_5	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	11113	jewl_necklace_of_skills	720	154	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_2: human_enchantamuletlvl2, enchant_amulet2_lvl5
+product	11126	jewl_bracelet_of_combat	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	11128	jewl_beserker_necklace	721	452	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_3: human_enchantamuletlvl3, enchant_amulet2_lvl6
+product	11133	jewl_bracelet_regen	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	11153	dream_vial_weed	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11194	necklace_of_digsite_5	721	116	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_3: human_enchantamuletlvl3, enchant_amulet_lvl3
+product	11204	grim_shrinking_potion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11212	dragon_arrow	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	11230	dragon_dart	8488	65535	0	cache seq name per dart metal: human_fletching_add_dart_feathers_dragon
+product	11429	brutal_2dose1attack	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11433	brutal_2doseantipoison	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11437	brutal_relicyms_balm2	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11443	brutal_2dose1strength	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11445	brutal_2dosecombat	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11449	brutal_2dosestatrestore	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11453	brutal_2dose1energy	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11457	brutal_2dose1defense	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11461	brutal_2dose1agility	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11465	brutal_2doseprayerrestore	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11469	brutal_2dose2attack	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11473	brutal_2dose2antipoison	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11477	brutal_2dosefisherspotion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11481	brutal_2dose2energy	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11485	brutal_2dose2strength	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11493	brutal_2dose2restore	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11497	brutal_2dose2defense	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11501	brutal_antidote+2	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11505	brutal_2dose1antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11509	brutal_2doserangerspotion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11513	brutal_2dose1magic	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11517	brutal_2dose1hunting	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11521	brutal_2dosepotionofzamorak	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11951	4dose2antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11953	3dose2antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11955	2dose2antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11957	1dose2antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	11960	brutal_2dose2antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12625	4dosestamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12627	3dosestamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12629	2dosestamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12631	1dosestamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12633	brutal_2dosestamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12695	4dose2combat	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12905	antivenom4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12907	antivenom3	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12909	antivenom2	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12911	antivenom1	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	12913	antivenom+4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	13354	lovakite_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	13385	xeric_hat	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	13387	xeric_top	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	13389	xeric_robe	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	19493	zenyte	7185	65535	0	OpenRune Crafting pack Gems recipe seq: human_zenytecutting
+product	19544	zenyte_bracelet_enchanted	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	19547	zenyte_necklace_enchanted	721	65535	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_3: human_enchantamuletlvl3
+product	19550	zenyte_ring_enchanted	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	19553	zenyte_amulet_enchanted	721	65535	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_3: human_enchantamuletlvl3
+product	19584	javelin_shaft	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	20928	raids_vial_twisted_weak_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20932	raids_vial_twisted_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20936	raids_vial_twisted_strong_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20952	raids_vial_revitalisation_weak_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20956	raids_vial_revitalisation_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20960	raids_vial_revitalisation_strong_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20964	raids_vial_prayer_weak_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20968	raids_vial_prayer_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20972	raids_vial_prayer_strong_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20976	raids_vial_xericaid_weak_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20980	raids_vial_xericaid_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	20984	raids_vial_xericaid_strong_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	21126	ring_of_pursuit	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	21129	ring_of_returning_5	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	21140	vampyre_ring	931	238	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring, enchant_ring
+product	21143	dodgy_necklace	719	114	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_1: human_enchantamuletlvl1, enchant_amulet_lvl1
+product	21146	necklace_of_passage_5	720	115	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_2: human_enchantamuletlvl2, enchant_amulet_lvl2
+product	21157	necklace_of_faith	721	116	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_3: human_enchantamuletlvl3, enchant_amulet_lvl3
+product	21160	amulet_of_bounty	719	114	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_1: human_enchantamuletlvl1, enchant_amulet_lvl1
+product	21163	amulet_of_chemistry	720	115	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_2: human_enchantamuletlvl2, enchant_amulet_lvl2
+product	21166	burning_amulet_5	721	116	92	LostCity magic_spells.dbrow convertobj, RuneLite MAGIC_ENCHANTING_AMULET_3: human_enchantamuletlvl3, enchant_amulet_lvl3
+product	21177	expeditious_bracelet	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	21180	flamtaer_bracelet	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	21183	bracelet_of_slaughter	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	21326	amethyst_arrow	8480	65535	0	RuneLite FLETCHING_ATTACH_HEADS: human_fletching_add_arrow_tips
+product	21338	xbows_bolt_tips_amethyst	6295	65535	0	OpenRune Crafting pack Amethyst section seq: human_amethystcutting
+product	21350	amethyst_arrowheads	6295	65535	0	OpenRune Crafting pack Amethyst section seq: human_amethystcutting
+product	21352	amethyst_javelin_head	6295	65535	0	OpenRune Crafting pack Amethyst section seq: human_amethystcutting
+product	21512	birdhouse_normal	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	21515	birdhouse_oak	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	21518	birdhouse_willow	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	21521	birdhouse_teak	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	21902	xbows_crossbow_dragon	7961	65535	0	cache seq name: xbows_stringing_crossbow_dragon
+product	21905	dragon_bolts	8471	65535	0	cache seq name per bolt metal: human_fletching_add_bolt_feathers_dragon
+product	21921	xbows_crossbow_unstrung_dragon	7860	65535	0	RuneLite FLETCHING_ATTACH_STOCK_TO_*_LIMBS: xbows_fletching_yew_dragon
+product	21932	dragon_bolts_enchanted_opal	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21934	dragon_bolts_enchanted_jade	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21936	dragon_bolts_enchanted_pearl	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21940	dragon_bolts_enchanted_sapphire	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21942	dragon_bolts_enchanted_emerald	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21944	dragon_bolts_enchanted_ruby	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21946	dragon_bolts_enchanted_diamond	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21948	dragon_bolts_enchanted_dragonstone	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21950	dragon_bolts_enchanted_onyx	4462	759	92	RuneLite MAGIC_ENCHANTING_BOLTS, cache spotanim name: human_xbow_enchant_arrowtip, xbows_enchanting_tips_spot
+product	21952	xbows_crossbow_stock_magic	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	21955	dragon_bolts_unenchanted_opal	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21957	dragon_bolts_unenchanted_jade	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21959	dragon_bolts_unenchanted_pearl	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21961	dragon_bolts_unenchanted_topaz	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21963	dragon_bolts_unenchanted_sapphire	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21965	dragon_bolts_unenchanted_emerald	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21967	dragon_bolts_unenchanted_ruby	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21969	dragon_bolts_unenchanted_diamond	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21971	dragon_bolts_unenchanted_dragonstone	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21973	dragon_bolts_unenchanted_onyx	8479	65535	0	RuneLite FLETCHING_ATTACH_BOLT_TIPS_TO_*: human_fletching_add_bolt_tips_dragon
+product	21978	4dose3antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	21994	brutal_2dose3antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	22192	birdhouse_maple	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	22195	birdhouse_mahogany	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	22198	birdhouse_yew	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	22201	birdhouse_magic	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	22204	birdhouse_redwood	7057	65535	0	OpenRune Crafting pack Birdhouses section seq: birdhouse_make
+product	22209	4dose4antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	22212	3dose4antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	22215	2dose4antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	22218	1dose4antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	22221	brutal_2dose4antidragon	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	22251	oak_shield	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	22254	willow_shield	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	22257	maple_shield	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	22260	yew_shield	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	22263	magic_shield	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	22266	redwood_shield	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	22269	leather_shield	7386	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_leather
+product	22272	snakeskin_shield	7387	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_snakeskin
+product	22275	green_dhide_shield	7831	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_green_dhide
+product	22278	blue_dhide_shield	7832	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_blue_dhide
+product	22281	red_dhide_shield	7833	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_red_dhide
+product	22284	black_dhide_shield	7834	65535	0	OpenRune Crafting pack Shields recipe seq: human_shield_crafting_black_dhide
+product	22443	cadantine_bloodvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	22452	3dosebattlemage	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	22464	3dosebastion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23685	4dosedivinecombat	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23688	3dosedivinecombat	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23691	2dosedivinecombat	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23694	1dosedivinecombat	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23697	4dosedivineattack	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23700	3dosedivineattack	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23703	2dosedivineattack	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23706	1dosedivineattack	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23709	4dosedivinestrength	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23712	3dosedivinestrength	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23715	2dosedivinestrength	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23718	1dosedivinestrength	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23721	4dosedivinedefence	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23724	3dosedivinedefence	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23727	2dosedivinedefence	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23730	1dosedivinedefence	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23733	4dosedivinerange	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23736	3dosedivinerange	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23739	2dosedivinerange	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23742	1dosedivinerange	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23745	4dosedivinemagic	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23748	3dosedivinemagic	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23751	2dosedivinemagic	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23754	1dosedivinemagic	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23800	elder_cadantine_vial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	23884	gauntlet_potion_3	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24623	4dosedivinebattlemage	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24626	3dosedivinebattlemage	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24629	2dosedivinebattlemage	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24632	1dosedivinebattlemage	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24635	4dosedivinebastion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24638	3dosedivinebastion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24641	2dosedivinebastion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24644	1dosedivinebastion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	24695	silver_sickle_ruby_enchanted	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	24697	blisterwood_sickle	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	25757	raids_vial_antipoison_weak_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	25761	raids_vial_antipoison_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	25765	raids_vial_antipoison_strong_4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	25849	amethyst_dart	9108	65535	0	cache seq name per dart metal: human_fletching_add_dart_feathers_amethyst
+product	25853	amethyst_dart_tip	6295	65535	0	OpenRune Crafting pack Amethyst section seq: human_amethystcutting
+product	26342	3doseancientbrew	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	26350	brutal_2doseancientbrew	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	26583	lotg_3dosegoblin	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	27205	3dosestatrenewal	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	27281	divine_rune_pouch	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	27629	4doseforgottenbrew	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	27632	3doseforgottenbrew	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	27635	2doseforgottenbrew	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	27638	1doseforgottenbrew	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	28616	forestry_pheasant_cape	10534	65535	0	OpenRune Crafting pack PheasantCostume section seq: human_pheasant_feathers_crafting
+product	28618	forestry_pheasant_boots	10534	65535	0	OpenRune Crafting pack PheasantCostume section seq: human_pheasant_feathers_crafting
+product	28620	forestry_pheasant_hat	10534	65535	0	OpenRune Crafting pack PheasantCostume section seq: human_pheasant_feathers_crafting
+product	28622	forestry_pheasant_legs	10534	65535	0	OpenRune Crafting pack PheasantCostume section seq: human_pheasant_feathers_crafting
+product	28794	rat_bone_bow	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	28837	salamander_tar_mountain	364	65535	0	OpenRune CrushingEvents: human_herbing_grind
+product	29080	4dosemoonlightpotion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	29280	hide_top	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	29283	hide_legs	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	29286	hide_boots	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	29289	hide_cape	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	29295	hg_meatpouch_small	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	29297	hg_meatpouch_large	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	29299	hg_furpouch_small	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	29301	hg_furpouch_med	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	29303	hg_furpouch_large	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	29305	hg_hunter_spear	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	29531	wgs_super_truth_serum	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	29631	deadman4doseoverload	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	29801	amulet_of_rancour	11522	2932	0	OpenRune Crafting pack Combining recipe seq, recipe spotanim: human_craft_rancor_start, vfx_human_craft_rancor_start
+product	29824	extended_antivenom+4	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	29827	extended_antivenom+3	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	29830	extended_antivenom+2	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	29833	extended_antivenom+1	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	30073	huey_coif	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	30076	huey_body	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	30079	huey_chaps	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	30082	huey_vambraces	1249	65535	0	OpenRune Crafting pack Needlework section seq: human_leather_crafting
+product	30100	huascavial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	30128	3dose1prayer_regeneration	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	30140	3dosegoading	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	30878	3dosesurge	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	30964	vmq4_root_kindling	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	31004	atlatl_dart_shaft	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	31027	greenman_statue	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	31049	redwood_hiking_staff	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	31577	camphor_blowpipe_empty	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	31581	ironwood_blowpipe_empty	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	31585	rosewood_blowpipe_empty	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	31587	haemostatic_poultice	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31593	3dosehaemostaticdressing	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31605	3dose2fisherspotion	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31614	4dose3energy	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31617	3dose3energy	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31620	2dose3energy	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31623	1dose3energy	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31629	3dose2hunting	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31638	4dose2stamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31641	3dose2stamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31644	2dose2stamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31647	1dose2stamina	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31653	3dosearmadylbrew	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31662	elkhornvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31665	pillarvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31668	umbralvial	363	65535	0	OpenRune UnfinishedPotionsEvents, FinishedPotionsEvents: human_herbing_vial
+product	31712	anti_odour_salt	364	65535	0	OpenRune CrushingEvents: human_herbing_grind
+product	32889	lead_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	32892	cupronickel_bar	725	148	92	LostCity superheat.rs2: human_castsuperheatitem, superheatitem_casting
+product	33384	gem_pouch	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	33387	gem_satchel	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	33390	gem_tote	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	33393	gem_sack	1249	65535	0	OpenRune CraftingSection Needlework: human_leather_crafting
+product	33541	seeking_arrow_shaft	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+product	33639	necklace_of_rupture	13945	3802	0	OpenRune Crafting pack Combining recipe seq, recipe spotanim: human_craft_rupture_start, vfx_human_craft_rupture_start
+product	33711	silver_sickle_diamond_enchanted	931	65535	92	LostCity magic_spells.dbrow convertobj (rings), RuneLite MAGIC_ENCHANTING_JEWELRY: human_cast_enchantring
+product	33713	blisterwood_sickle_enhanced	1248	65535	0	RuneLite FLETCHING_BOW_CUTTING: human_fletching
+named	881	human_pickpocket	881	-1	0	OpenRune ThievingScript PICKPOCKET_SEQ
+named	424	human_unarmedblock	424	-1	0	OpenRune ThievingScript STUN_BLOCK_SEQ
+named	832	human_pickuptable	832	-1	0	OpenRune ThievingScript STALL_SEQ
+named	537	human_lockedchest	537	-1	0	LostCity trapped_chest.rs2 search
+named	536	human_openchest	536	-1	0	LostCity trapped_chest.rs2 loot
+named	827	human_pickupfloor	827	-1	0	OpenRune PrayerBuryEvents bones
+named	2295	farming_ingredient_sprinkle	2295	-1	0	OpenRune PrayerBuryEvents ashes
+named	3705	human_bone_sacrifice	3705	-1	0	OpenRune GildedAltarEvents performSacrifice
+named	645	human_pray	645	-1	0	LostCity altar.rs2 pray_at_altar
+named	791	human_runecraft	791	-1	0	OpenRune RunecraftAction
+named	733	human_createfire	733	-1	0	LostCity firemaking.rs2 light_logs_ground
+named	712	human_castlowlvlalchemy	712	-1	0	OpenRune AlchemyScript Low castingAnim 712
+named	713	human_casthighlvlalchemy	713	-1	0	OpenRune AlchemyScript High castingAnim 713
+named	725	human_castsuperheatitem	725	-1	0	cache seq name, RuneLite gameval
+named	931	human_cast_enchantring	931	-1	0	RuneLite MAGIC_ENCHANTING_JEWELRY
+named	719	human_enchantamuletlvl1	719	-1	0	RuneLite MAGIC_ENCHANTING_AMULET_1 (sapphire, opal, diamond)
+named	720	human_enchantamuletlvl2	720	-1	0	RuneLite MAGIC_ENCHANTING_AMULET_2 (emerald, jade, dragonstone)
+named	721	human_enchantamuletlvl3	721	-1	0	RuneLite MAGIC_ENCHANTING_AMULET_3 (ruby, topaz, onyx, zenyte)
+named	4462	human_xbow_enchant_arrowtip	4462	-1	0	RuneLite MAGIC_ENCHANTING_BOLTS
+named	714	human_castteleport	714	-1	0	OpenRune SpellTeleportScript Standard startAnim 714
+named	715	human_castteleport_reverse	715	-1	0	OpenRune SpellTeleportScript Standard endAnim 715
+named	1979	zaros_vertical_casting	1979	-1	0	OpenRune SpellTeleportScript TeleportStyle.Ancient startAnim (no endAnim)
+named	2273	farming_raking	2273	-1	0	cache seq name
+named	2291	farming_seed_dibbing	2291	-1	0	RuneLite FARMING_PLANT_SEED
+named	2283	farming_pour_water	2283	-1	0	RuneLite FARMING_USE_COMPOST
+named	2293	farming_watering	2293	-1	0	cache seq name
+named	2288	farming_plant_cure	2288	-1	0	RuneLite FARMING_CURE_WITH_POTION
+named	2278	pruning_mid	2278	-1	0	cache seq name (bush)
+named	2277	pruning_high	2277	-1	0	cache seq name (trees)
+named	830	human_dig	830	-1	0	RuneLite DIG, FARMING_HARVEST_ALLOTMENT
+named	2282	picking_low	2282	-1	0	RuneLite FARMING_HARVEST_HERB
+named	2281	picking_mid	2281	-1	0	RuneLite FARMING_HARVEST_BUSH
+named	2280	picking_high	2280	-1	0	RuneLite FARMING_HARVEST_FRUIT_TREE
+named	2292	farming_pick_mushroom	2292	-1	0	RuneLite FARMING_HARVEST_FLOWER
+named	5208	human_laytrap	5208	-1	0	RuneLite HUNTER_LAY_BOXTRAP_BIRDSNARE
+named	5207	human_hunting_dismantle_net	5207	-1	0	RuneLite HUNTER_CHECK_BIRD_SNARE
+named	5209	human_butterflynet_swing	5209	-1	0	cache seq name
+named	726	human_castchargeorb	726	-1	0	LostCity charge_orb.rs2 magic_spell_search_convertobj (magic_spells.dbrow convertobj)
+spot	186	runecrafting	186	0	100	OpenRune RunecraftAction preCraft
+spot	245	stunned_thieving	245	30	124	OpenRune ThievingScript failPickpocket: delay(1) after the stun, one tick of 30 client cycles
+spot	112	lowlvlalchemy_casting	112	0	92	OpenRune AlchemyScript, LostCity alchemy.rs2
+spot	113	highlvlalchemy_casting	113	0	92	OpenRune AlchemyScript, LostCity alchemy.rs2
+spot	111	teleport_casting	111	0	92	OpenRune SpellTeleportScript Standard, LostCity teleport.rs2
+spot	392	zaros_teleport	392	0	0	OpenRune SpellTeleportScript TeleportStyle.Ancient spotanim, height 0
+spot	149	chargewaterorb_casting	149	0	92	LostCity charge_orb.rs2 spotanim_pl($spotanim, 92, 0) (magic_spells.dbrow convertobj)
+spot	150	chargewindorb_casting	150	0	92	LostCity charge_orb.rs2 spotanim_pl($spotanim, 92, 0) (magic_spells.dbrow convertobj)
+spot	151	chargeearthorb_casting	151	0	92	LostCity charge_orb.rs2 spotanim_pl($spotanim, 92, 0) (magic_spells.dbrow convertobj)
+spot	152	chargefireorb_casting	152	0	92	LostCity charge_orb.rs2 spotanim_pl($spotanim, 92, 0) (magic_spells.dbrow convertobj)

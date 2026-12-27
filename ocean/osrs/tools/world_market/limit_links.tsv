@@ -1,0 +1,8 @@
+# Connected GE buy limits: wiki Grand Exchange/Buying limits == Known Limit == (read 2026-11-02): "Some items have a connected limit, meaning
+# that you can only buy a certain amount of either item, or a mix of the two up to a particular point. For example, if the player has reached
+# the limit on 4-dose Prayer potions, they cannot buy Prayer potions of fewer doses." The page names no other group. Each member counts
+# against the window of the key item; members and key share one limit (the generator fails otherwise).
+# member	key
+Prayer potion(3)	Prayer potion(4)
+Prayer potion(2)	Prayer potion(4)
+Prayer potion(1)	Prayer potion(4)

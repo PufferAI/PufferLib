@@ -1,0 +1,643 @@
+# Song of the Elves. Cache dbrow quest_songoftheelves (varbit sote 0..200, endstate 200, 4 QP,
+# 40,000 XP in Agility, Construction, Farming, Herblore, Hunter, Mining, Smithing, and Woodcutting;
+# unlocks Prifddinas, Singing Bowl Crystal armour / Bow of Faerdhinen / Blade of Saeldor crafting,
+# Zalcano, and The Gauntlet).
+# Prereqs: Mourning's End Part II, Making History, Druidic Ritual; 70 in all 8 skills.
+# Cache varbits: sote, sote_trah/vis, sote_amlodd/vis, sote_crwys/vis, sote_hefin/vis,
+# sote_ithell/vis, sote_meilyr/vis.
+# Sources: OSRS Wiki Song of the Elves / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_songoftheelves
+
+unlock prifddinas quest_songoftheelves
+unlock singing_bowl quest_songoftheelves
+unlock zalcano quest_songoftheelves
+unlock the_gauntlet quest_songoftheelves
+wear singing_bowl crystal_helmet crystal_chestplate crystal_platelegs bow_of_faerdhinen bow_of_faerdhinen_infinite blade_of_saeldor blade_of_saeldor_infinite
+
+world prif_armour_seed prif_weapon_seed_enhanced prif_crystal_shard hammer poh_saw plank_oak steel_bar
+
+var sote_lib_p1 1
+var sote_lib_p2 1
+var sote_lib_p3 1
+var sote_seren_spec 2
+
+area sote_seren_arena 3275 5900 3315 5940 0
+
+# ---------- Triggers ----------
+
+on talk sote_elena_prison -> sote_elena_cell
+on talk sote_elena -> sote_elena_talk
+on opheld sote_baxtorian_book "Read" -> sote_read_bax_book
+on talk sote_baxtorian_vis -> sote_baxtorian
+on talk sote_baxtorian_upass -> sote_baxtorian_battle
+
+on opnpc sote_lady_trahaearn_vis_sleep "Investigate" -> sote_clan_trahaearn
+on talk sote_lord_amlodd_vis_unknown -> sote_clan_amlodd
+on opnpc sote_lord_crwys_vis_tree "Chop down" -> sote_clan_crwys
+on talk sote_lady_hefin_vis_unknown -> sote_clan_hefin
+on talk mourning_town_elf_5_vis -> sote_clan_ithell
+on talk sote_lady_meilyr_vis -> sote_clan_meilyr
+
+on oploc sote_library_dispenser "Collect" -> sote_lib_dispenser
+on oploc sote_pillar_2_a_2 "Search" -> sote_lib_pillar
+on useloc sote_mirror sote_pillar_2_a_2 -> sote_lib_pillar
+on useloc sote_crystal_fractured sote_pillar_2_a_2 -> sote_lib_pillar
+on oploc sote_library_exit "Use" -> sote_lib_exit
+
+on kill sote_essyllt_combat -> sote_essyllt_killed
+on hitnpc dark_seren -> sote_seren_hit
+on kill dark_seren_healer -> sote_healer_killed
+on kill dark_seren -> sote_seren_killed
+
+on oploc prif_singing_bowl "Sing-crystal" -> sote_singing_bowl
+on useloc prif_armour_seed prif_singing_bowl -> sote_singing_bowl
+on useloc prif_weapon_seed_enhanced prif_singing_bowl -> sote_singing_bowl
+on useloc prif_crystal_shard prif_singing_bowl -> sote_singing_bowl
+
+# ---------- Act 1: Edmond, Elena, King Lathas Overthrown ----------
+
+sote_edmond_offer:
+  player "Edmond! You look frantic — what happened?"
+  npc "It's Elena! King Lathas's Mourners arrested her after she tried to tell East Ardougne the truth about the fake plague! Please, you're the only one who can help!"
+  ifnot status quest_mourningsendpart2 done -> sote_noreq
+  ifnot status quest_makinghistory done -> sote_noreq
+  ifnot status quest_druidicritual done -> sote_noreq
+  ifnot stat agility >= 70 -> sote_noreq
+  ifnot stat construction >= 70 -> sote_noreq
+  ifnot stat farming >= 70 -> sote_noreq
+  ifnot stat herblore >= 70 -> sote_noreq
+  ifnot stat hunter >= 70 -> sote_noreq
+  ifnot stat mining >= 70 -> sote_noreq
+  ifnot stat smithing >= 70 -> sote_noreq
+  ifnot stat woodcutting >= 70 -> sote_noreq
+  menu "Start Song of the Elves?"
+    "Yes, I'll save Elena and stop Lathas!" -> sote_start_yes
+    "Not right now." -> end
+
+sote_noreq:
+  npc "This will be our greatest test yet. You need Mourning's End Part II, Making History, Druidic Ritual, and level 70 in Agility, Construction, Farming, Herblore, Hunter, Mining, Smithing, and Woodcutting."
+  end
+
+sote_start_yes:
+  player "Yes, I'll save Elena and stop Lathas!"
+  set progress 10
+  npc "Thank Saradomin! Elena is being held in the prison cells beneath East Ardougne Castle. Go free her and expose Lathas's treachery!"
+  end
+
+sote_edmond_remind:
+  npc "Hurry to the prison beneath East Ardougne Castle and rescue Elena!"
+  end
+
+sote_elena_cell:
+  ifnot var progress == 10 -> sote_elena_cell_wait
+  player "Elena! Are you alright? Edmond sent me!"
+  npc "I'm fine, but we have no time to lose! King Lathas and Lord Iorwerth are marching on Lletya to break the final seal and summon the Dark Lord!"
+  npc "Go upstairs to East Ardougne Castle and confront King Lathas before the city council — the people of Ardougne will back you once they hear the truth!"
+  set progress 32
+  mes "You free Elena from the castle dungeon! Confront King Lathas upstairs in East Ardougne Castle."
+  end
+
+sote_elena_cell_wait:
+  npc "Speak to my father Edmond first — we need a plan before confronting King Lathas."
+  end
+
+sote_lathas_confront:
+  player "King Lathas! Your lies are finished! The plague was a hoax, and you conspired with Lord Iorwerth to summon the Dark Lord!"
+  npc "Silence, fool! Guards — seize this traitor!"
+  mesbox "The citizens and knights of Ardougne turn against Lathas! King Lathas is overthrown and placed under arrest by his own council."
+  set progress 56
+  mes "East Ardougne is free! Hurry to Lletya and speak with Arianwyn."
+  end
+
+# ---------- Act 2: Arianwyn, Elena & Awakening Lord Baxtorian (Clan Cadarn) ----------
+
+sote_arianwyn_lletya:
+  player "Arianwyn! King Lathas has been overthrown, and Ardougne stands with us!"
+  npc "Well done, adventurer! Yet Lord Iorwerth still commands the dark elves and aims straight for the Fragment of Seren. Only one elf can unite the eight clans against him — Lord Baxtorian, sleeping beneath Baxtorian Falls!"
+  npc "Speak with Elena here in Lletya; she has studied Baxtorian's notes on how to awaken him."
+  set progress 60
+  end
+
+sote_elena_talk:
+  if var progress == 60 -> sote_elena_lletya_notes
+  if var progress >= 66 -> sote_elena_remind
+  npc "Confront King Lathas upstairs in East Ardougne Castle — the people are ready to rise!"
+  end
+
+sote_elena_lletya_notes:
+  player "Elena, Arianwyn says you know how to awaken Lord Baxtorian beneath Waterfall Dungeon."
+  npc "Yes! Take Baxtorian's notes — Arianwyn is already heading to Waterfall Dungeon to chant the awakening verse. Meet him inside the Waterfall Dungeon chalice chamber!"
+  ifnot slots >= 1 -> sote_inv_full
+  give sote_baxtorian_book 1
+  set progress 66
+  objbox sote_baxtorian_book "Elena hands you Baxtorian's notes."
+  end
+
+sote_elena_remind:
+  npc "Meet Arianwyn inside Waterfall Dungeon to awaken Lord Baxtorian, then rally the eight elven clans!"
+  end
+
+sote_read_bax_book:
+  mesbox "Baxtorian's Notes: Eight clans forged Prifddinas in crystal song — Cadarn, Trahaearn, Amlodd, Crwys, Hefin, Ithell, Meilyr, and Iorwerth. Reunite the clans to sing the city back from seed."
+  end
+
+sote_arianwyn_waterfall_talk:
+  player "I'm here, Arianwyn, and I brought Elena's notes on Baxtorian."
+  npc "Then let us sing the harmonic of Clan Cadarn together!"
+  mesbox "Crystal light shimmers across the Waterfall chamber as Lord Baxtorian awakens from his centuries-long slumber!"
+  set progress 70
+  mes "Speak with Lord Baxtorian here in the Waterfall chamber."
+  end
+
+# ---------- Act 3: Lord Baxtorian & Reuniting the 8 Elven Clans ----------
+
+sote_baxtorian:
+  if status quest_songoftheelves done -> sote_bax_done
+  if var progress == 70 -> sote_bax_awake
+  if var progress == 74 -> sote_bax_clans_check
+  if var progress == 124 -> sote_bax_library_info
+  if var progress == 150 -> sote_bax_battle_start
+  if var progress == 160 -> sote_bax_battle_reenter
+  if var progress == 175 -> sote_bax_seren_enter
+  if var progress == 190 -> sote_bax_finish
+  npc "Stay strong, adventurer. Prifddinas will rise again."
+  end
+
+sote_bax_awake:
+  player "Lord Baxtorian! Lord Iorwerth seeks to summon the Dark Lord and destroy Tirannwn!"
+  npc "My grandson Islwyn's faith in you was well placed. Clan Cadarn stands with you! Return to Lletya — we must reunite the scattered leaders of all eight Elven Clans."
+  npc "Seek Lady Trahaearn beneath the Well of Voyage, Lord Amlodd in the Enchanted Valley, Lord Crwys in Isafdar, Lady Hefin on the southern isle, Lady Ithell here in Lletya, and Lady Meilyr in the Underground Pass!"
+  set progress 74
+  set sote_trah 1
+  set sote_amlodd 2
+  set sote_crwys 1
+  set sote_hefin 1
+  set sote_ithell 1
+  set sote_meilyr 1
+  set sote_meilyr_vis 1
+  end
+
+sote_clan_trahaearn:
+  ifnot var progress == 74 -> end
+  if var sote_trah == 5 -> sote_trah_done
+  ifnot stat mining >= 70 & stat smithing >= 70 -> sote_trah_stat
+  ifnot has hammer 1 & has steel_bar 1 -> sote_trah_mats
+  take steel_bar 1
+  set sote_trah 5
+  set sote_trah_vis 2
+  npc "Ah... my crystal exosuit moves again! Thank you, human. Tell Lord Baxtorian that Lady Tangwen and Clan Trahaearn will forge our victory!"
+  mes "Clan Trahaearn has joined the alliance!"
+  end
+
+sote_trah_stat:
+  mes "You need 70 Mining and 70 Smithing to repair Lady Trahaearn's exosuit."
+  end
+
+sote_trah_mats:
+  mes "You need a hammer and a steel bar to repair Lady Trahaearn's exosuit."
+  end
+
+sote_trah_done:
+  npc "Clan Trahaearn stands ready in Lletya!"
+  end
+
+sote_clan_amlodd:
+  ifnot var progress == 74 -> end
+  if var sote_amlodd == 3 -> sote_amlodd_done
+  ifnot stat farming >= 70 -> sote_amlodd_stat
+  player "Lord Ieuan Amlodd! Lord Baxtorian has awakened and calls the eight clans to defend Prifddinas!"
+  npc "Baxtorian walks again?! Then the spirits of the valley sing true! Clan Amlodd answers the call!"
+  set sote_amlodd 3
+  set sote_amlodd_vis 2
+  mes "Clan Amlodd has joined the alliance!"
+  end
+
+sote_amlodd_stat:
+  npc "Only one attuned to nature's rhythm with 70 Farming can hear the Enchanted Valley's song."
+  end
+
+sote_amlodd_done:
+  npc "Clan Amlodd stands ready in Lletya!"
+  end
+
+sote_clan_crwys:
+  ifnot var progress == 74 -> end
+  if var sote_crwys == 2 -> sote_crwys_done
+  ifnot stat woodcutting >= 70 -> sote_crwys_stat
+  player "Wait — this tree is Lord Piquan Crwys in elder disguise! Baxtorian needs Clan Crwys!"
+  npc "Sharp eyes for a human! If Baxtorian leads us against Iorwerth, Clan Crwys will stand beside him once more."
+  set sote_crwys 2
+  set sote_crwys_vis 2
+  mes "Clan Crwys has joined the alliance!"
+  end
+
+sote_crwys_stat:
+  mes "You need 70 Woodcutting to spot Lord Crwys's ancient arboreal camouflage."
+  end
+
+sote_crwys_done:
+  npc "Clan Crwys stands ready in Lletya!"
+  end
+
+sote_clan_hefin:
+  ifnot var progress == 74 -> end
+  if var sote_hefin == 2 -> sote_hefin_done
+  ifnot stat agility >= 70 -> sote_hefin_stat
+  player "Lady Carys Hefin! Lord Baxtorian has awakened and summons the clans to stop Lord Iorwerth!"
+  npc "Your agility and discipline do you credit, mortal. Clan Hefin pledges its speed and spirit to Baxtorian's banner!"
+  set sote_hefin 2
+  set sote_hefin_vis 2
+  mes "Clan Hefin has joined the alliance!"
+  end
+
+sote_hefin_stat:
+  npc "Return when you have mastered 70 Agility to walk the path of Clan Hefin."
+  end
+
+sote_hefin_done:
+  npc "Clan Hefin stands ready in Lletya!"
+  end
+
+sote_clan_ithell:
+  ifnot var progress == 74 -> sote_ithell_idle
+  if var sote_ithell == 2 -> sote_ithell_done
+  ifnot stat construction >= 70 -> sote_ithell_stat
+  ifnot has plank_oak 1 & has poh_saw 1 & has hammer 1 -> sote_ithell_mats
+  take plank_oak 1
+  player "Kelyn — Lady Kelyn Ithell! Lord Baxtorian needs Clan Ithell's master builders to sing Prifddinas back into being!"
+  npc "You saw through my disguise and helped fortify Lletya! Clan Ithell will gladly sing the crystal towers back to life!"
+  set sote_ithell 2
+  set sote_ithell_vis 1
+  mes "Clan Ithell has joined the alliance!"
+  end
+
+sote_ithell_stat:
+  npc "Bring 70 Construction, an oak plank, a saw, and a hammer if you wish to talk architecture with Clan Ithell."
+  end
+
+sote_ithell_mats:
+  npc "Bring an oak plank, a saw, and a hammer to help me reinforce Lletya's defences."
+  end
+
+sote_ithell_done:
+  npc "Clan Ithell stands ready to rebuild Prifddinas!"
+  end
+
+sote_ithell_idle:
+  npc "Good day, traveller. Lletya has stood strong through dark times."
+  end
+
+sote_clan_meilyr:
+  ifnot var progress == 74 -> sote_meilyr_idle
+  if var sote_meilyr == 5 -> sote_meilyr_done
+  ifnot stat herblore >= 70 & stat hunter >= 70 -> sote_meilyr_stat
+  player "Lady Ffion Meilyr! I tracked you through the Underground Pass — Lord Baxtorian is uniting all eight clans!"
+  npc "Impressive tracking and herbal craft! Tell Baxtorian that Clan Meilyr joins the alliance!"
+  set sote_meilyr 5
+  mes "Clan Meilyr has joined the alliance!"
+  end
+
+sote_meilyr_stat:
+  npc "You need 70 Herblore and 70 Hunter to track and brew with Clan Meilyr."
+  end
+
+sote_meilyr_done:
+  npc "Clan Meilyr stands ready with the other clans!"
+  end
+
+sote_meilyr_idle:
+  npc "The subterranean herbs of the Underground Pass hold many secrets."
+  end
+
+sote_bax_clans_check:
+  ifnot var sote_trah == 5 -> sote_bax_need_clans
+  ifnot var sote_amlodd == 3 -> sote_bax_need_clans
+  ifnot var sote_crwys == 2 -> sote_bax_need_clans
+  ifnot var sote_hefin == 2 -> sote_bax_need_clans
+  ifnot var sote_ithell == 2 -> sote_bax_need_clans
+  ifnot var sote_meilyr == 5 -> sote_bax_need_clans
+  player "Lord Baxtorian! Trahaearn, Amlodd, Crwys, Hefin, Ithell, and Meilyr have all pledged to join Clan Cadarn!"
+  npc "And Iestin Iorwerth has just arrived with Clan Iorwerth's loyalists who refuse to serve the Dark Lord! All eight Elven Clans stand united at last!"
+  npc "Before we march on Prifddinas, we must break the eight crystal seals inside the Grand Library beneath the Underground Pass. Head into the Grand Library and align the light beams!"
+  set progress 124
+  end
+
+sote_bax_need_clans:
+  npc "Continue uniting the clans: Trahaearn (Well of Voyage cave), Amlodd (Enchanted Valley), Crwys (Isafdar), Hefin (southern isle), Ithell (Kelyn in Lletya), and Meilyr (Underground Pass)."
+  end
+
+# ---------- Act 4: Underground Pass Grand Library Light Puzzle ----------
+
+sote_bax_library_info:
+  npc "Enter the Grand Library light puzzle, collect mirrors and crystals from the Crystal Dispenser, and align the Pillars of Light to unseal all eight clan seals!"
+  end
+
+sote_lib_dispenser:
+  ifnot var progress >= 124 -> sote_lib_locked
+  if has sote_mirror & has sote_crystal_fractured -> sote_lib_disp_have
+  ifnot slots >= 2 -> sote_inv_full
+  ifnot has sote_mirror -> sote_lib_give_mirror
+  goto sote_lib_give_frac_chk
+
+sote_lib_give_mirror:
+  give sote_mirror 1
+  goto sote_lib_give_frac_chk
+
+sote_lib_give_frac_chk:
+  ifnot has sote_crystal_fractured -> sote_lib_give_frac
+  mes "You collect mirrors and crystals from the Grand Library dispenser."
+  end
+
+sote_lib_give_frac:
+  give sote_crystal_fractured 1
+  mes "You collect a Hand mirror and Fractured crystal from the Grand Library Crystal Dispenser!"
+  end
+
+sote_lib_disp_have:
+  mes "You already hold the Hand mirror and Fractured crystal from the dispenser."
+  end
+
+sote_lib_locked:
+  mes "The Grand Library dispenser is sealed."
+  end
+
+sote_lib_pillar:
+  ifnot var progress >= 124 -> sote_lib_locked
+  if var progress >= 150 -> sote_lib_solved
+  ifnot has sote_mirror & has sote_crystal_fractured -> sote_lib_need_items
+  menu "Grand Library Pillar of Light"
+    "Align beam 1 (Cadarn & Crwys seals)" -> sote_lib_step1
+    "Align beam 2 (Amlodd, Hefin, Trahaearn, Ithell & Meilyr seals)" -> sote_lib_step2
+    "Split final beam with Fractured crystal (Iorwerth seal)" -> sote_lib_step3
+    "Step back." -> end
+
+sote_lib_need_items:
+  mes "Collect a Hand mirror and Fractured crystal from the Crystal Dispenser first."
+  end
+
+sote_lib_step1:
+  set sote_lib_p1 1
+  mes "Brilliant crystal light floods the Cadarn and Crwys archives — their seals shatter!"
+  end
+
+sote_lib_step2:
+  ifnot var sote_lib_p1 == 1 -> sote_lib_order1
+  set sote_lib_p2 1
+  mes "Cyan and magenta beams cascade across the upper tiers — five more clan seals break open!"
+  end
+
+sote_lib_order1:
+  mes "Align beam 1 first to energize the upper library conduits."
+  end
+
+sote_lib_step3:
+  ifnot var sote_lib_p2 == 1 -> sote_lib_order2
+  set sote_lib_p3 1
+  set progress 150
+  mesbox "The Fractured crystal splits the final white beam straight through the Iorwerth seal! All eight seals are broken — return to Lord Baxtorian for the Battle of Prifddinas!"
+  end
+
+sote_lib_order2:
+  mes "Align beam 2 before channeling the final beam through the Fractured crystal."
+  end
+
+sote_lib_solved:
+  mes "All eight clan seals in the Grand Library have been unsealed!"
+  end
+
+sote_lib_exit:
+  tele 2352 3169 0
+  mes "You step through the portal back to Lletya."
+  end
+
+# ---------- Act 5: Battle of Prifddinas (Essyllt + Fragment of Seren) ----------
+
+sote_bax_battle_start:
+  player "All eight seals in the Grand Library are broken! What now?"
+  npc "Lord Iorwerth has already breached the Underground Pass with Head Mourner Essyllt leading his vanguard! We march at once — prepare for the Battle of Prifddinas!"
+  menu "Begin the Battle of Prifddinas?"
+    "I am ready — to battle!" -> sote_launch_essyllt
+    "Give me a moment to prepare." -> end
+
+sote_bax_battle_reenter:
+  npc "Essyllt still holds the vanguard in the Underground Pass! Ready to confront him?"
+  menu "Battle Essyllt?"
+    "Yes, send me back in!" -> sote_launch_essyllt
+    "Not yet." -> end
+
+sote_launch_essyllt:
+  set progress 160
+  tele 2444 6090 0
+  spawn sote_essyllt_combat 2444 6095 0
+  mes "Essyllt charges forward wielding a crystal halberd! Defeat him to break Iorwerth's vanguard!"
+  end
+
+sote_essyllt_killed:
+  ifnot var progress == 160 -> end
+  set progress 175
+  mesbox "Essyllt falls in defeat! Lord Iorwerth flees into Seren's Sanctum and awakens the Fragment of Seren! Speak with Lord Baxtorian right beside you to enter Seren's Sanctum!"
+  end
+
+sote_baxtorian_battle:
+  if var progress == 175 -> sote_bax_seren_enter
+  if var progress == 160 -> sote_bax_battle_reenter
+  npc "The battle rages on! Stand fast with the eight clans!"
+  end
+
+sote_bax_seren_enter:
+  npc "Lord Iorwerth has summoned the Fragment of Seren! Beware her crystal illusions, her healing whirlwinds, and her devastating crystal shockwave that strips nearly all your health!"
+  menu "Enter Seren's Sanctum?"
+    "Face the Fragment of Seren!" -> sote_launch_seren
+    "I need to prepare first." -> end
+
+sote_launch_seren:
+  tele 3294 5912 0
+  set sote_seren_spec 0
+  spawn dark_seren 3294 5918 0
+  mes "The Fragment of Seren rises in a maelstrom of dark crystal!"
+  end
+
+sote_seren_hit:
+  if var sote_seren_spec == 0 -> sote_seren_s0
+  if var sote_seren_spec == 1 -> sote_seren_s1
+  if var sote_seren_spec == 2 -> sote_seren_s2
+  set sote_seren_spec 0
+  end
+
+sote_seren_s0:
+  set sote_seren_spec 1
+  mes "The Fragment of Seren splits into blinding crystal illusions!"
+  end
+
+sote_seren_s1:
+  set sote_seren_spec 2
+  spawn dark_seren_healer 3291 5918 0
+  mes "The Fragment of Seren summons healing Crystal Whirlwinds! Destroy them quickly!"
+  end
+
+sote_seren_s2:
+  set sote_seren_spec 3
+  mes "The Fragment of Seren gathers devastating dark crystal energy! Heal up!"
+  queue 4 sote_seren_nuke
+  end
+
+sote_seren_nuke:
+  ifnot in sote_seren_arena -> end
+  ifnot var progress == 175 -> end
+  damage 0 99
+  mes "The Fragment of Seren unleashes a catastrophic 99%-HP crystal shockwave!"
+  end
+
+sote_healer_killed:
+  mes "You shatter the Crystal Whirlwind, severing Seren's healing tether!"
+  end
+
+sote_seren_killed:
+  ifnot var progress == 175 -> end
+  despawn dark_seren_healer
+  set progress 190
+  tele 2240 3263 0
+  mesbox "The Fragment of Seren shatters into pure crystal light, ending the Dark Lord's threat forever! Speak to Lord Baxtorian outside the South Gate of Prifddinas."
+  end
+
+# ---------- Finale: Prifddinas Rebuilt ----------
+
+sote_bax_finish:
+  player "Lord Baxtorian! The Fragment of Seren has been defeated!"
+  npc "You have done what seemed impossible, hero of Tirannwn! Now let the eight united Elven Clans sing the Song of the Elves together!"
+  mesbox "Eight voices rise in harmony. Before your eyes, the crystal seed blooms into gleaming towers, gardens, and spires — the Crystal City of Prifddinas stands restored!"
+  npc "Prifddinas is forever open to you! You now have full access to the Crystal Singing Bowl, Zalcano's cavern, and The Gauntlet."
+  complete
+  end
+
+sote_bax_done:
+  npc "Welcome to Prifddinas, saviour of the elves! The Singing Bowl, Zalcano, and The Gauntlet await you within our crystal walls."
+  end
+
+# ---------- Post-Quest: Prifddinas Singing Bowl (Crystal Armour, Bowfa, Blade of Saeldor) ----------
+
+sote_singing_bowl:
+  ifnot status quest_songoftheelves done -> sote_bowl_locked
+  menu "Prifddinas Singing Bowl"
+    "Crystal helm (1 armour seed, 50 shards)" -> sote_sing_helm
+    "Crystal body (3 armour seeds, 150 shards)" -> sote_sing_body
+    "Crystal legs (2 armour seeds, 100 shards)" -> sote_sing_legs
+    "Bow of Faerdhinen / Corrupted" -> sote_sing_bowfa_menu
+    "Blade of Saeldor / Corrupted" -> sote_sing_saeldor_menu
+
+sote_bowl_locked:
+  mes "You must complete Song of the Elves before using the Prifddinas Singing Bowl."
+  end
+
+sote_sing_helm:
+  ifnot stat smithing >= 70 & stat crafting >= 70 -> sote_sing_need_70
+  ifnot has prif_armour_seed 1 & has prif_crystal_shard 50 -> sote_sing_need_mats
+  ifnot slots >= 1 -> sote_inv_full
+  take prif_armour_seed 1
+  take prif_crystal_shard 50
+  give crystal_helmet 1
+  xp smithing 2500
+  xp crafting 2500
+  mes "You sing the crystal armour seed into a gleaming Crystal helm!"
+  end
+
+sote_sing_body:
+  ifnot stat smithing >= 74 & stat crafting >= 74 -> sote_sing_need_74
+  ifnot has prif_armour_seed 3 & has prif_crystal_shard 150 -> sote_sing_need_mats
+  ifnot slots >= 1 -> sote_inv_full
+  take prif_armour_seed 3
+  take prif_crystal_shard 150
+  give crystal_chestplate 1
+  xp smithing 7500
+  xp crafting 7500
+  mes "You sing three crystal armour seeds into a Crystal body!"
+  end
+
+sote_sing_legs:
+  ifnot stat smithing >= 72 & stat crafting >= 72 -> sote_sing_need_72
+  ifnot has prif_armour_seed 2 & has prif_crystal_shard 100 -> sote_sing_need_mats
+  ifnot slots >= 1 -> sote_inv_full
+  take prif_armour_seed 2
+  take prif_crystal_shard 100
+  give crystal_platelegs 1
+  xp smithing 5000
+  xp crafting 5000
+  mes "You sing two crystal armour seeds into Crystal legs!"
+  end
+
+sote_sing_bowfa_menu:
+  menu "Bow of Faerdhinen"
+    "Sing Bow of Faerdhinen (1 enhanced seed, 100 shards)" -> sote_sing_bowfa
+    "Corrupt Bow of Faerdhinen (2,000 shards)" -> sote_corrupt_bowfa
+    "Back." -> sote_singing_bowl
+
+sote_sing_bowfa:
+  ifnot stat smithing >= 82 & stat crafting >= 82 -> sote_sing_need_82
+  ifnot has prif_weapon_seed_enhanced 1 & has prif_crystal_shard 100 -> sote_sing_need_mats
+  ifnot slots >= 1 -> sote_inv_full
+  take prif_weapon_seed_enhanced 1
+  take prif_crystal_shard 100
+  give bow_of_faerdhinen 1
+  xp smithing 5000
+  xp crafting 5000
+  mes "You sing the enhanced crystal weapon seed into a Bow of Faerdhinen!"
+  end
+
+sote_corrupt_bowfa:
+  ifnot stat smithing >= 82 & stat crafting >= 82 -> sote_sing_need_82
+  ifnot has bow_of_faerdhinen 1 & has prif_crystal_shard 2000 -> sote_sing_need_mats
+  take prif_crystal_shard 2000
+  swap bow_of_faerdhinen bow_of_faerdhinen_infinite
+  mes "You infuse 2,000 crystal shards into your Bow of Faerdhinen, permanently corrupting it!"
+  end
+
+sote_sing_saeldor_menu:
+  menu "Blade of Saeldor"
+    "Sing Blade of Saeldor (1 enhanced seed, 100 shards)" -> sote_sing_saeldor
+    "Corrupt Blade of Saeldor (1,000 shards)" -> sote_corrupt_saeldor
+    "Back." -> sote_singing_bowl
+
+sote_sing_saeldor:
+  ifnot stat smithing >= 82 & stat crafting >= 82 -> sote_sing_need_82
+  ifnot has prif_weapon_seed_enhanced 1 & has prif_crystal_shard 100 -> sote_sing_need_mats
+  ifnot slots >= 1 -> sote_inv_full
+  take prif_weapon_seed_enhanced 1
+  take prif_crystal_shard 100
+  give blade_of_saeldor 1
+  xp smithing 5000
+  xp crafting 5000
+  mes "You sing the enhanced crystal weapon seed into a Blade of Saeldor!"
+  end
+
+sote_corrupt_saeldor:
+  ifnot stat smithing >= 82 & stat crafting >= 82 -> sote_sing_need_82
+  ifnot has blade_of_saeldor 1 & has prif_crystal_shard 1000 -> sote_sing_need_mats
+  take prif_crystal_shard 1000
+  swap blade_of_saeldor blade_of_saeldor_infinite
+  mes "You infuse 1,000 crystal shards into your Blade of Saeldor, permanently corrupting it!"
+  end
+
+sote_sing_need_70:
+  mes "You need 70 Smithing and 70 Crafting to sing a Crystal helm."
+  end
+
+sote_sing_need_72:
+  mes "You need 72 Smithing and 72 Crafting to sing Crystal legs."
+  end
+
+sote_sing_need_74:
+  mes "You need 74 Smithing and 74 Crafting to sing a Crystal body."
+  end
+
+sote_sing_need_82:
+  mes "You need 82 Smithing and 82 Crafting to sing or corrupt a Bow of Faerdhinen or Blade of Saeldor."
+  end
+
+sote_sing_need_mats:
+  mes "You do not have the required crystal seeds and crystal shards."
+  end
+
+sote_inv_full:
+  mes "You don't have enough free inventory space."
+  end

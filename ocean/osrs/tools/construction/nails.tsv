@@ -1,0 +1,10 @@
+# Nails a build may use, best first (wiki Nails: the higher tier is used first). bend: a used nail bends with chance 1/bend.
+# Wiki Nails gives no bend chances; values from 2009scape content/global/skill/construction/NailType.java (no other server has
+# Construction). Black nails have no source and are not used.
+nails	bend
+nails_rune	20
+nails_adamant	15
+nails_mithril	13
+nails	10
+nails_iron	7
+nails_bronze	5

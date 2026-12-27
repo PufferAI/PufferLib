@@ -7,6 +7,50 @@
 #include <math.h>
 #include <stdio.h>
 #include "osrs_interaction.h"
+#include "osrs_granite_maul.h"
+#include "osrs_ancient_magicks.h"
+
+typedef enum {
+    OSRS_SKILL_ATTACK = 0,
+    OSRS_SKILL_DEFENCE,
+    OSRS_SKILL_STRENGTH,
+    OSRS_SKILL_HITPOINTS,
+    OSRS_SKILL_RANGED,
+    OSRS_SKILL_PRAYER,
+    OSRS_SKILL_MAGIC,
+    OSRS_SKILL_COOKING,
+    OSRS_SKILL_WOODCUTTING,
+    OSRS_SKILL_FLETCHING,
+    OSRS_SKILL_FISHING,
+    OSRS_SKILL_FIREMAKING,
+    OSRS_SKILL_CRAFTING,
+    OSRS_SKILL_SMITHING,
+    OSRS_SKILL_MINING,
+    OSRS_SKILL_HERBLORE,
+    OSRS_SKILL_AGILITY,
+    OSRS_SKILL_THIEVING,
+    OSRS_SKILL_SLAYER,
+    OSRS_SKILL_FARMING,
+    OSRS_SKILL_RUNECRAFT,
+    OSRS_SKILL_HUNTER,
+    OSRS_SKILL_CONSTRUCTION,
+    OSRS_SKILL_SAILING,
+    OSRS_SKILL_COUNT,
+} OsrsSkill;
+
+/* Three stat clocks, ticks since each last moved (wiki Temporary skill boost: boosts fall 1 per minute, Preserve 50% longer; wiki
+   Hitpoints: 1 hitpoint per minute, Rapid Heal twice as fast; drained levels rise 1 per minute, Rapid Restore twice as fast). */
+typedef struct {
+    uint16_t boost, restore, heal;
+} EncounterStatClocks;
+
+/* An anglerfish overheals (above max hitpoints) only when the eater was not attacked or damaged by the other player inside a PvP area within the
+ * last 16 ticks (oldschool.runescape.wiki/w/Anglerfish): a hit landing at tick H blocks it for eats at ticks H .. H+15. */
+enum { OSRS_PVP_OVERHEAL_BLOCK_TICKS = 16 };
+
+/* wiki Freeze: a freeze is followed by 5 ticks of immunity; a player's freeze on a player holds only while both stand within 10 tiles
+   of each other on x and y. */
+enum { OSRS_FREEZE_IMMUNE_TICKS = 5, OSRS_PVP_FREEZE_RANGE = 10 };
 
 #define NUM_AGENTS 2
 #define MAX_PENDING_HITS 8

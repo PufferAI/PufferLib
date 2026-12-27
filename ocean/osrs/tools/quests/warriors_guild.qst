@@ -1,0 +1,20 @@
+# Warriors' Guild front door (warguild_door_front at 2877,3546, its west wall: the guild lies west). Entry needs a combined Attack and
+# Strength level of at least 130 or 99 in either, base levels (wiki Warriors' Guild: "Temporary boosts cannot be used"); leaving is
+# free. Before this the door was a shortest-path transport with no requirement. The refusal line is unsourced (mes); Ghommal's
+# dialogue is not modelled. The door is the west wall of 2877,3546, so the outside is that tile and east of it.
+
+area wg_outside 2877 3540 2885 3552 0
+
+on oploc warguild_door_front "Open" -> wg_door
+
+wg_door:
+  ifnot in wg_outside -> wg_pass
+  if stat attack >= 99 -> wg_pass
+  if stat strength >= 99 -> wg_pass
+  if statsum attack strength >= 130 -> wg_pass
+  mes "You need a combined Attack and Strength level of at least 130 to enter the Warriors' Guild."
+  end
+
+wg_pass:
+  pass
+  end

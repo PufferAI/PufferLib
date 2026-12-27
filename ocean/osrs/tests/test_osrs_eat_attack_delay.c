@@ -58,6 +58,20 @@ static void test_engine_contract(void) {
     CHECK("eating still heals from ready", p.current_hitpoints > 50);
 }
 
+static void test_food_caps(void) {
+    EatResult bite = osrs_eat_food(FOOD_SHARK, 96, 99, 0);
+    CHECK("a shark heals only the missing hitpoints", bite.consumed && bite.hp_healed == 3);
+    CHECK("encounters keep capped food at full hitpoints", !osrs_eat_food(FOOD_SHARK, 99, 99, 0).consumed);
+    bite = osrs_eat_food(FOOD_ANGLERFISH, 110, 99, 0);
+    CHECK("encounter anglerfish still grants its full heal", bite.consumed && bite.hp_healed == 22);
+
+    int heal = osrs_anglerfish_heal_amount(99);
+    bite = osrs_eat_heal(heal, OSRS_FOOD_HEAL_OVERHEAL, 1, 110, 99, 0, 0);
+    CHECK("a second world anglerfish stops at 121 HP", bite.consumed && bite.hp_healed == 11);
+    bite = osrs_eat_heal(heal, OSRS_FOOD_HEAL_OVERHEAL, 1, 110, 99, 0, 1);
+    CHECK("blocked overheal consumes the bite without reducing HP", bite.consumed && bite.hp_healed == 0);
+}
+
 static void test_colosseum_charges_the_cooldown(void) {
     ColosseumContext ctx;
     static ColosseumState s;
@@ -85,6 +99,7 @@ static void test_colosseum_charges_the_cooldown(void) {
 
 int main(void) {
     test_engine_contract();
+    test_food_caps();
     test_colosseum_charges_the_cooldown();
     return osrs_test_summary();
 }

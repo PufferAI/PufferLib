@@ -1,0 +1,25 @@
+# Fresh post-tutorial account. obj rows: the wiki Learning the Ropes ==Rewards== list (quest number 0, 1 QP), in its order.
+# kind	key	qty	source
+# shrimp: "one couple of shrimps" read as 1 (the tutorial catches and cooks one). bronze_arrow: 25 per ==Rewards== (the walkthrough says 50).
+# bank rows: objs the account starts with in its bank. Stats stay at the empty save (every skill 1, Hitpoints 10): the tutorial xp is not sourced.
+obj	bronze_axe	1	wiki Learning the Ropes ==Rewards==
+obj	bronze_pickaxe	1	wiki Learning the Ropes ==Rewards==
+obj	tinderbox	1	wiki Learning the Ropes ==Rewards==
+obj	net	1	wiki Learning the Ropes ==Rewards== small fishing net
+obj	shrimp	1	wiki Learning the Ropes ==Rewards==
+obj	bronze_dagger	1	wiki Learning the Ropes ==Rewards==
+obj	bronze_sword	1	wiki Learning the Ropes ==Rewards==
+obj	wooden_shield	1	wiki Learning the Ropes ==Rewards==
+obj	shortbow	1	wiki Learning the Ropes ==Rewards==
+obj	bronze_arrow	25	wiki Learning the Ropes ==Rewards==
+obj	airrune	25	wiki Learning the Ropes ==Rewards==
+obj	mindrune	15	wiki Learning the Ropes ==Rewards==
+obj	bucket_empty	1	wiki Learning the Ropes ==Rewards==
+obj	pot_empty	1	wiki Learning the Ropes ==Rewards==
+obj	bread	1	wiki Learning the Ropes ==Rewards==
+obj	waterrune	6	wiki Learning the Ropes ==Rewards==
+obj	earthrune	4	wiki Learning the Ropes ==Rewards==
+obj	bodyrune	2	wiki Learning the Ropes ==Rewards==
+bank	coins	25	wiki Learning the Ropes ==Rewards== "25 coins in the player's bank account"; ==Walkthrough== Account Guide: the bank booth displays your bank containing 25 coins
+coins	coins	1	the wealth W of multiagent-lifecycle 2.6 counts coins at face value
+spawn	0_50_50_21_18	1	rsmod api/db V3__add_realm_config_columns.sql spawn_coord and respawn_coord default (Lumbridge 3221 3218)

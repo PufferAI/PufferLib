@@ -1,0 +1,78 @@
+# How each obstacle moves the agent. course#step	move	from	dx/x	dy/y	dplane/plane	pre	post	side	arrive	anim gameval	fail low/high	fail ticks	fail x	fail y	fail plane	fail damage permille of hp (+1)	source
+# move WALK: one tile per tick toward the destination (w_force_walk), resumes the tick after the last step. move JUMP: busy pre
+# ticks, then on the destination, then busy post more ticks (pre 0 lands at once). move EDGE: the AGILITY_SHORTCUTS edge of the
+# clicked placement whose origin is nearest the agent, pre = the edge's duration column, post 0.
+# from agent/loc: dx dy dplane relative to the agent or the loc's south-west tile; abs: x y plane. side: the agent must stand
+# strictly north/south/east/west of the loc tile, or at/south (atsouth), at/west (atwest). fail - : never fails. Fail plane abs:P or loc:P (x y relative to the loc). Fail: rolled when the obstacle
+# starts (low/high on the SkillingSuccessRate scale), the agent lands on the fail tile after fail ticks and takes hp*permille/1000+1.
+Gnome Stronghold Agility Course#1	WALK	agent	0	-7	0	0	0	-	1	human_walk_logbalance	-	0	0	0	0	0	lostcity gnome_course.rs2 [oploc1,gnome_log_balance1] p_arrivedelay, ~agility_force_move(movecoord(coord,0,0,-7))
+Gnome Stronghold Agility Course#2	JUMP	agent	0	-2	1	1	0	north	1	human_reachforladder	-	0	0	0	0	0	lostcity gnome_course.rs2 [oploc1,obstical_net2] coordz(coord) > coordz(loc_coord), ~agility_climb_up(movecoord(coord,0,1,-2)): p_delay(0) then p_telejump
+Gnome Stronghold Agility Course#3	JUMP	loc	0	-2	1	1	0	-	1	human_reachforladder	-	0	0	0	0	0	lostcity gnome_course.rs2 [oploc1,gnome_tree_branch_1] ~agility_climb_up(movecoord(loc_coord,0,1,-2))
+Gnome Stronghold Agility Course#4	WALK	agent	6	0	0	0	0	-	1	human_walk_logbalance	-	0	0	0	0	0	lostcity gnome_course.rs2 [oploc1,balancing_rope] ~agility_force_move(movecoord(coord,6,0,0))
+Gnome Stronghold Agility Course#5	JUMP	abs	2487	3420	0	1	0	-	1	human_reachforladder	-	0	0	0	0	0	lostcity gnome_course.rs2 [label,climbdown_gnome_tree_branch] ~agility_climb_up(0_38_53_55_28)
+Gnome Stronghold Agility Course#6	JUMP	agent	0	2	0	1	0	south	1	human_reachforladder	-	0	0	0	0	0	lostcity gnome_course.rs2 [oploc1,obstical_net3] coordz(coord) < coordz(loc_coord), ~agility_climb_up(movecoord(coord,0,0,2))
+Gnome Stronghold Agility Course#7	JUMP	loc	0	6	0	9	4	atsouth	0	human_doublepipesqueeze	-	0	0	0	0	0	lostcity gnome_course.rs2 [label,enter_gnome_obstacle_pipe]: p_delay(0), exactmove to loc+2 p_delay(3), p_delay(2), p_teleport loc+3, p_delay(0), exactmove to loc+6 p_delay(3), stat_advance: on loc+6 from the 9th tick, done on the 13th
+Wilderness Agility Course#1	JUMP	loc	0	12	0	7	4	south	0	human_doublepipesqueeze	-	0	0	0	0	0	lostcity wilderness_course.rs2 [oploc1,obstical_pipe2] coordz(coord) < 3939: p_delay(0), exactmove loc-1 to loc+2 p_delay(3), p_delay(0), p_telejump loc+9, p_delay(0), exactmove to loc+12 p_delay(3), stat_advance
+Wilderness Agility Course#2	JUMP	loc	0	6	0	1	1	atsouth	0	human_ropeswing_long	200/250	0	3004	10357	abs:0	150	lostcity wilderness_course.rs2 [oploc1,obstical_ropeswing2]: p_delay(0), p_teleport(loc+1), stat_random(agility,200,250) else ~agility_instant_fail(0_46_161_60_53, hp*15/100+1), exactmove to loc+6 p_delay(0)
+Wilderness Agility Course#3	JUMP	loc	-5	0	0	10	2	-	0	human_spot_jump	180/250	8	1	3	loc:0	200	fail damage wiki Wilderness Agility Course stepping stone note: floor(hp x 0.2) + 1 (LostCity hp*216/1000+1); lostcity wilderness_course.rs2 [oploc1,wilderness_stepping_stone]: six exactmoves of p_delay(1) west from loc+1 to loc-5; stat_random(agility,180,250) after the third else ~agility_delay_fail(loc+(1,3), hp*216/1000+1) (p_delay(1) then p_telejump); fail tile relative to the loc
+Wilderness Agility Course#4	WALK	loc	-7	0	0	0	0	-	1	human_walk_logbalance	200/250	6	2998	10346	abs:0	150	lostcity wilderness_course.rs2 [oploc1,wilderness_log_balance1]: p_teleport(loc+1), p_arrivedelay, ~forcemove -4, stat_random(agility,200,250) else ~agility_delay_fail(0_46_161_54_42, hp*15/100+1), ~forcemove -3, ~forcemove -1
+Wilderness Agility Course#5	WALK	loc	0	-3	0	0	0	-	1	human_climbing	-	0	0	0	0	0	lostcity wilderness_course.rs2 [oploc1,wilderness_rocks]: p_arrivedelay, ~forcemove(loc_coord), ~forcemove(movecoord(coord,0,0,-3))
+Draynor Village Rooftop Course#1	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv (Skretzo 4fd7d4a220c0) origin, destination, duration
+Draynor Village Rooftop Course#2	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Draynor Village Rooftop Course#3	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Draynor Village Rooftop Course#4	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Draynor Village Rooftop Course#5	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Draynor Village Rooftop Course#6	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Draynor Village Rooftop Course#7	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Al Kharid Rooftop Course#1	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Al Kharid Rooftop Course#2	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Al Kharid Rooftop Course#3	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Al Kharid Rooftop Course#4	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Al Kharid Rooftop Course#5	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Al Kharid Rooftop Course#6	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Al Kharid Rooftop Course#7	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Al Kharid Rooftop Course#8	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#1	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#2	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#3	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#4	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#5	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#6	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#7	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#8	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Varrock Rooftop Course#9	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Canifis Rooftop Course#1	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Canifis Rooftop Course#2	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Canifis Rooftop Course#3	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Canifis Rooftop Course#4	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Canifis Rooftop Course#5	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Canifis Rooftop Course#6	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Canifis Rooftop Course#7	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Canifis Rooftop Course#8	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#1	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#2	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#3	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#4	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#5	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#6	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#7	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#8	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#9	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#10	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#11	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#12	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Falador Rooftop Course#13	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Seers' Village Rooftop Course#1	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Seers' Village Rooftop Course#2	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Seers' Village Rooftop Course#3	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Seers' Village Rooftop Course#4	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Seers' Village Rooftop Course#5	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Seers' Village Rooftop Course#6	EDGE	-	0	0	0	0	0	-	0	-	-	0	0	0	0	0	shortest-path agility_shortcuts.tsv
+Barbarian Outpost Agility Course#1	JUMP	loc	0	-1	0	1	1	north	0	human_ropeswing_long	200/280	0	2551	9948	abs:0	150	lostcity barbarian_course.rs2 [oploc1,barbarian_rope_swing]: from loc+4 or north, p_delay(0), stat_random(agility,200,280) else ~agility_instant_fail(0_39_155_54_29, hp*15/100+1) then p_teleport +1,-1, exactmove loc+4 to loc-1
+Barbarian Outpost Agility Course#2	WALK	loc	-9	0	0	0	0	-	1	human_walk_logbalance	180/260	8	-5	-4	loc:0	90	lostcity barbarian_course.rs2 [oploc1,barbarian_log_balance]: p_teleport(loc+1), p_arrivedelay, ~forcemove -2, -4, stat_random(agility,180,260) else into the river (exactmove, p_teleport 0,-2, ~forcemove 0,-1: loc-5,-4) with hp*9/100+1, ~forcemove -3, -1
+Barbarian Outpost Agility Course#3	JUMP	loc	-1	1	1	1	0	east	1	human_reachforladder	-	0	0	0	0	0	lostcity barbarian_course.rs2 [oploc1,barbarian_obstacle_net] coordx(coord) > coordx(loc_coord), ~agility_climb_up(movecoord(loc_coord,-1,1,1))
+Barbarian Outpost Agility Course#4	JUMP	loc	-3	-1	0	5	1	-	0	human_walk_sidestepl	200/280	3	2534	3545	abs:0	150	lostcity barbarian_course.rs2 [oploc1,balancing_ledge1]: p_delay(0), ~forcemove -1, -1, stat_random(agility,200,280) else onto the spikes (exactmove 0,-1, p_telejump plane -1 z -1) with hp*15/100+1, ~forcemove -2, p_teleport 0,-1, p_delay(0)
+Barbarian Outpost Agility Course#5	JUMP	agent	0	0	-1	1	0	-	0	human_reachforladder	-	0	0	0	0	0	the course's ladder down: lostcity ~climb_ladder (anim, p_delay(0), p_telejump keeping x and y)
+Barbarian Outpost Agility Course#6	JUMP	loc	1	0	0	3	0	atwest	0	human_walk_crumbledwall	-	0	0	0	0	0	lostcity barbarian_course.rs2 [oploc1,castlecrumbly1] coordx(coord) <= coordx(loc_coord): ~forcewalk2(loc-1), exactmove to loc+1 p_delay(2)
+Barbarian Outpost Agility Course#7	JUMP	loc	1	0	0	3	0	atwest	0	human_walk_crumbledwall	-	0	0	0	0	0	as #6
+Barbarian Outpost Agility Course#8	JUMP	loc	1	0	0	3	0	atwest	0	human_walk_crumbledwall	-	0	0	0	0	0	as #6

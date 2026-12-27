@@ -1,0 +1,138 @@
+# Recipe for Disaster - Freeing the Mountain Dwarf.
+# Cache dbrow subquest_rfd_dwarf (varbit hundred_dwarf_quest 0..10, endstate 60, 1 QP, 1,000 Slayer XP, 1,000 Cooking XP).
+# Prereqs: subquest_rfd_intro, quest_fishingcontest.
+# Sources: OSRS Wiki Recipe for Disaster/Freeing the Mountain Dwarf, osrs-dumps rev 241.
+
+quest subquest_rfd_dwarf
+
+world asgarnian_ale coins egg bucket_milk pot_flour bowl_water ice_gloves
+
+on oploc hundred_dwarf_ambassador_base "Inspect" -> rfdd_inspect
+on useloc hundred_dwarf_hot_rockcake hundred_dwarf_ambassador_base -> rfdd_feed
+on useloc hundred_dwarf_cool_rockcake hundred_dwarf_ambassador_base -> rfdd_feed
+on useheld coins asgarnian_ale -> rfdd_asgoldian
+on talk hundred_dwarf_dad -> rfdd_rohak
+on talk hundred_dwarf_dad_rohak -> rfdd_rohak
+on talk hundred_dwarf_dad_drunk -> rfdd_rohak
+on useheld ice_gloves hundred_dwarf_hot_rockcake -> rfdd_cool_cake
+
+rfdd_inspect:
+  if status subquest_rfd_dwarf done -> rfdd_already_done
+  if has hundred_dwarf_cool_rockcake -> rfdd_feed
+  if has hundred_dwarf_hot_rockcake -> rfdd_feed
+  ifnot status subquest_rfd_intro done -> rfdd_need_intro
+  ifnot status quest_fishingcontest done -> rfdd_need_fc
+  if var progress >= 10 -> rfdd_remind
+  npc hundred_aris_base "The Mountain Dwarf is frozen in time! Only a genuine Dwarven rock cake will bring him back."
+  npc hundred_aris_base "Seek out his father, the old dwarf Rohak, in the tunnel beneath White Wolf Mountain. He'll want Asgoldian ale — made by dropping a coin into Asgarnian ale!"
+  set progress 10
+  end
+
+rfdd_need_intro:
+  mes "Speak to the Lumbridge Cook first."
+  end
+
+rfdd_need_fc:
+  npc hundred_aris_base "You must complete Fishing Contest before helping the Mountain Dwarf."
+  end
+
+rfdd_remind:
+  npc hundred_aris_base "Bring Rohak in the White Wolf Mountain tunnel four Asgoldian ales and rock cake ingredients, then return with a Dwarven rock cake."
+  end
+
+rfdd_asgoldian:
+  ifnot has coins 1 -> rfdd_need_coin
+  take coins 1
+  take asgarnian_ale 1
+  give hundred_dwarf_asgarnian_ale 1
+  mes "You drop a gold coin into the Asgarnian ale, turning it into Asgoldian ale."
+  end
+
+rfdd_need_coin:
+  mes "You need a coin to make Asgoldian ale."
+  end
+
+rfdd_rohak:
+  if var progress >= 40 -> rfdd_rohak_done
+  if var progress == 20 -> rfdd_rohak_bake
+  if var progress == 10 -> rfdd_rohak_drinks
+  npc "Hic! Leave an old dwarf to his thoughts under White Wolf Mountain."
+  end
+
+rfdd_rohak_drinks:
+  if has hundred_dwarf_asgarnian_ale 4 -> rfdd_rohak_give_ales
+  npc "My son is frozen at Lumbridge Castle? Hah! Bring me four mugs of Asgoldian ale — Asgarnian ale with a coin dropped in — and I'll bake ye a proper rock cake!"
+  end
+
+rfdd_rohak_give_ales:
+  player "Here are four mugs of Asgoldian ale, Rohak!"
+  take hundred_dwarf_asgarnian_ale 4
+  set hundred_dwarf_multi_dad 1
+  set progress 20
+  npc "Glug glug! Now THAT'S proper dwarven gold-brew! Bring me an egg, a bucket of milk, a pot of flour, a bowl of water, and 100 coins for the oven!"
+  end
+
+rfdd_rohak_bake:
+  if has egg & has bucket_milk & has pot_flour & has bowl_water & has coins 100 -> rfdd_rohak_make_cake
+  npc "Bring me an egg, a bucket of milk, a pot of flour, a bowl of water, and 100 coins and I'll bake ye a Dwarven rock cake."
+  end
+
+rfdd_rohak_make_cake:
+  ifnot slots >= 1 -> rfdd_inv_full
+  take egg 1
+  take bucket_milk 1
+  take pot_flour 1
+  take bowl_water 1
+  take coins 100
+  give hundred_dwarf_hot_rockcake 1
+  set progress 40
+  objbox hundred_dwarf_hot_rockcake "Rohak pulls a piping-hot Dwarven rock cake from his oven! Cool it with ice gloves or hurry back to the Mountain Dwarf."
+  end
+
+rfdd_rohak_done:
+  if owns hundred_dwarf_hot_rockcake -> rfdd_rohak_cheers
+  if owns hundred_dwarf_cool_rockcake -> rfdd_rohak_cheers
+  ifnot slots >= 1 -> rfdd_inv_full
+  give hundred_dwarf_cool_rockcake 1
+  objbox hundred_dwarf_cool_rockcake "Rohak hands you another Dwarven rock cake."
+  end
+
+rfdd_rohak_cheers:
+  npc "Cheers, lad! Take that Dwarven rock cake to my son in Lumbridge!"
+  end
+
+rfdd_cool_cake:
+  take hundred_dwarf_hot_rockcake 1
+  give hundred_dwarf_cool_rockcake 1
+  mes "You cool the piping-hot Dwarven rock cake down with your ice gloves."
+  end
+
+rfdd_feed:
+  if status subquest_rfd_dwarf done -> rfdd_already_done
+  if var progress < 40 -> rfdd_remind
+  if has hundred_dwarf_cool_rockcake -> rfdd_feed_cool
+  if has hundred_dwarf_hot_rockcake -> rfdd_feed_hot
+  goto rfdd_remind
+
+rfdd_feed_cool:
+  take hundred_dwarf_cool_rockcake 1
+  goto rfdd_finish
+
+rfdd_feed_hot:
+  take hundred_dwarf_hot_rockcake 1
+  goto rfdd_finish
+
+rfdd_finish:
+  set 100dwarfvisible 0
+  add hundred_subquest_tally 1
+  complete
+  npc hundred_aris_base "The Mountain Dwarf devours the rock cake and breaks free from the Culinaromancer's spell!"
+  end
+
+rfdd_already_done:
+  mes "You have already freed the Mountain Dwarf."
+  end
+
+rfdd_inv_full:
+  mes "You don't have enough inventory space."
+  end

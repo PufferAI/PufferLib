@@ -1,0 +1,574 @@
+# Ernest the Chicken. Dialogue: wiki Transcript:Ernest the Chicken (truth). Mechanics: lostcity-content quest_haunted (quest_haunted.rs2):
+# fountain gives the gauge only once poisoned (server var et_fountain_poisoned), the spade on the compost heap gives the closet key, the key
+# opens closet_door, poison on fish food. Basement: each lever toggles its cache varbit ernestlever_a..f (1 = down), and every pull
+# recomputes the nine ernestdoor_* varbits from the lostcity _haunted_door rule, so the cache multiloc shows ernest_doorajar (op Open) on
+# exactly the doors that rule opens. Levers do not reset on leaving the basement (live: the ladder and teleports reset them).
+# Progress: 1 started, 2 spoken to Oddenstein, 3 done (cache endstate). Searching the unpoisoned fountain bites for 1 (lostcity damage_self).
+# Ernest's thanks names no title here (live: sir or m'lady by gender). Completion sets slayer_killerwatt_portal_check, the var of the top
+# floor's Killerwatt portal multiloc (wiki Killerwatt plane: Oddenstein's portal machine, after Ernest the Chicken).
+# Rewards: wiki Ernest the Chicken, Rewards: 4 QP (cache row), 300 coins.
+quest quest_ernestthechicken
+var et_fountain_poisoned 1
+world spade poison fish_food rubber_tube oil_can
+reward coins 300
+area et_gate_3105_9765_across 3104 9765 3104 9765 0
+area et_gate_3100_9765_across 3099 9765 3099 9765 0
+area et_gate_3105_9760_across 3104 9760 3104 9760 0
+area et_gate_3100_9760_across 3099 9760 3099 9760 0
+area et_gate_3100_9755_across 3099 9755 3099 9755 0
+area et_gate_3102_9763_across 3102 9762 3102 9762 0
+area et_gate_3097_9763_across 3097 9762 3097 9762 0
+area et_gate_3108_9758_across 3108 9757 3108 9757 0
+area et_gate_3102_9758_across 3102 9757 3102 9757 0
+
+on talk veronica -> et_veronica
+on talk professor_oddenstein -> et_prof
+on oploc hauntedfountain "Search" -> et_fountain
+on useloc poisoned_fish_food hauntedfountain -> et_fountain_poison
+on useloc fish_food hauntedfountain -> et_fountain_food
+on useheld poison fish_food -> et_poison_food
+on oploc hauntedcompostheap "Search" -> et_compost_hands
+on useloc spade hauntedcompostheap -> et_compost
+on oploc closet_door "Open" -> et_closet_locked
+on useloc closet_key closet_door -> et_closet
+
+et_veronica:
+  if status quest_ernestthechicken done -> end
+  if var progress == 2 -> et_veronica_chicken
+  if var progress == 1 -> et_veronica_wait
+  npc "Can you please help me? I'm in a terrible spot of trouble."
+  menu "Select an Option"
+    "Aha, sounds like a quest. I'll help." -> et_veronica_yes
+    "No, I'm looking for something to kill." -> et_veronica_kill
+
+et_veronica_yes:
+  player "Aha, sounds like a quest. I'll help."
+  npc "Yes yes, I suppose it is a quest. My fiance Ernest and I came upon this house."
+  npc "Seeing as we were a little lost Ernest decided to go in and ask for directions."
+  npc "That was an hour ago. That house looks spooky, can you go and see if you can find him for me?"
+  player "Ok, I'll see what I can do."
+  set progress 1
+  npc "Thank you, thank you. I'm very grateful."
+  end
+
+et_veronica_kill:
+  player "No, I'm looking for something to kill."
+  npc "Oooh, you violent person you."
+  end
+
+et_veronica_wait:
+  npc "Have you found my sweetheart yet?"
+  player "No, not yet."
+  end
+
+et_veronica_chicken:
+  npc "Have you found my sweetheart yet?"
+  player "Yes, he's a chicken."
+  npc "I know he's not exactly brave but I think you're being a bit harsh."
+  player "No no, he's been turned into an actual chicken by a mad scientist."
+  npc "Eeeeeek!"
+  npc "My poor darling, why must these things happen to us."
+  player "Well I'm doing my best to turn him back."
+  npc "Well be quick, I'm sure being a chicken can't be good for him."
+  end
+
+et_prof:
+  if status quest_ernestthechicken done -> end
+  if var progress == 2 -> et_prof_parts
+  npc "Be careful in here, there's lots of dangerous equipment."
+  ifnot var progress == 1 -> et_prof_idle
+  menu "Select an Option"
+    "I'm looking for a guy called Ernest." -> et_prof_ernest
+    "What does this machine do?" -> et_prof_machine
+    "Is this your house?" -> et_prof_house
+
+et_prof_idle:
+  menu "Select an Option"
+    "What does this machine do?" -> et_prof_machine
+    "Is this your house?" -> et_prof_house
+
+# Non-quest options: lostcity professor_oddenstein.rs2 (the transcript lists them without text).
+et_prof_machine:
+  player "What does this machine do?"
+  npc "Nothing at the moment, as it's broken. It's meant to be a transmutation machine."
+  npc "It has also spent time as a time travel machine, and a dramatic lightning generator, and a thing for generating monsters."
+  end
+
+et_prof_house:
+  player "Is this your house?"
+  npc "No, I'm just one of the tenants. It belongs to the count who lives in the basement."
+  end
+
+et_prof_ernest:
+  player "I'm looking for a guy called Ernest."
+  npc "Ah Ernest, top notch bloke. He's helping me with my experiments."
+  player "So you know where he is then?"
+  npc "He's that chicken over there."
+  player "Ernest is a chicken...? Are you sure?"
+  npc "Oh, he isn't normally a chicken, or at least he wasn't until he helped me test my pouletmorph machine."
+  npc "It was originally going to be called a transmutation machine. But after testing pouletmorph seems more appropriate."
+  menu "Select an Option"
+    "I'm glad Veronica didn't actually get engaged to a chicken." -> et_prof_glad
+    "Change him back this instant!" -> et_prof_change
+
+et_prof_glad:
+  player "I'm glad Veronica didn't actually get engaged to a chicken."
+  npc "Who's Veronica?"
+  player "Ernest's fiancee. She probably doesn't want to marry a chicken."
+  npc "Ooh I dunno. She could have free eggs for breakfast."
+  player "I think you'd better change him back."
+  goto et_prof_broken
+
+et_prof_change:
+  player "Change him back this instant!"
+  goto et_prof_broken
+
+et_prof_broken:
+  npc "Umm... It's not so easy..."
+  npc "My machine is broken, and the house gremlins have run off with some vital bits."
+  player "Well I can look for them."
+  set progress 2
+  npc "That would be a help. They'll be somewhere in the manor house or its grounds, the gremlins never get further than the entrance gate."
+  npc "I'm missing the pressure gauge and a rubber tube. They've also taken my oil can, which I'm going to need to get this thing started again."
+  end
+
+et_prof_parts:
+  npc "Have you found anything yet?"
+  if has rubber_tube & has pressure_gauge & has oil_can -> et_prof_all
+  if has rubber_tube & has pressure_gauge -> et_prof_tube_gauge
+  if has rubber_tube & has oil_can -> et_prof_tube_oil
+  if has pressure_gauge & has oil_can -> et_prof_gauge_oil
+  if has rubber_tube -> et_prof_tube
+  if has pressure_gauge -> et_prof_gauge
+  if has oil_can -> et_prof_oil
+  player "I'm afraid I don't have any of them yet!"
+  npc "I need a rubber tube, a pressure gauge and a can of oil. Then your friend can stop being a chicken."
+  end
+
+et_prof_tube:
+  player "I've only got the rubber tube so far."
+  npc "It's a good start, but I'll need my pressure gauge and oil can too."
+  player "Ok, I'll go and look for them."
+  end
+
+et_prof_gauge:
+  player "I've only got the pressure gauge so far."
+  npc "It's a good start, but I'll need my oil can and rubber tube too."
+  player "Ok, I'll go and look for them."
+  end
+
+et_prof_oil:
+  player "I've only got the oil can so far."
+  npc "It's a good start, but I'll need my pressure gauge and rubber tube too."
+  player "Ok, I'll go and look for them."
+  end
+
+et_prof_tube_gauge:
+  player "I've got the rubber tube and the pressure gauge."
+  npc "That's good, but I still need my oil can."
+  player "Ok, I'll go and look for it."
+  end
+
+et_prof_tube_oil:
+  player "I've got the oil can and the rubber tube."
+  npc "That's good, but I still need my pressure gauge."
+  player "Ok, I'll go and look for it."
+  end
+
+et_prof_gauge_oil:
+  player "I've got the oil can and the pressure gauge."
+  npc "That's good, but I still need my rubber tube."
+  player "Ok, I'll go and look for it."
+  end
+
+et_prof_all:
+  player "I have everything!"
+  npc "Give 'em here then."
+  take rubber_tube 1
+  take pressure_gauge 1
+  take oil_can 1
+  mes "You give the rubber tube, a pressure gauge,"
+  mes "and a can of oil to the professor."
+  npc "Let's get this fixed then."
+  mes "Oddenstein starts up the machine."
+  mes "The machine hums and shakes."
+  npc ernest "Thank you. It was dreadfully irritating being a chicken. How can I ever thank you?"
+  player "Well a cash reward is always nice..."
+  npc ernest "Of course, of course."
+  set slayer_killerwatt_portal_check 1
+  complete
+  end
+
+et_fountain:
+  if status quest_ernestthechicken done -> et_fountain_dead
+  if has pressure_gauge -> et_fountain_dead
+  player "There seems to be a pressure gauge in here..."
+  if var et_fountain_poisoned == 1 -> et_fountain_gauge
+  mes "Something in the water bites you."
+  damage 1
+  player "... and a lot of piranhas! I can't get the gauge out."
+  end
+
+et_fountain_gauge:
+  player "... and a lot of dead fish."
+  give pressure_gauge 1
+  mes "You get the pressure gauge from the fountain."
+  end
+
+et_fountain_dead:
+  player "It's full of dead fish!"
+  end
+
+et_fountain_poison:
+  take poisoned_fish_food 1
+  mes "You pour the poisoned fish food into the fountain."
+  mes "The piranhas start eating the food..."
+  mes "... then die and float to the surface."
+  set et_fountain_poisoned 1
+  end
+
+et_fountain_food:
+  take fish_food 1
+  mes "You pour the fish food into the fountain."
+  mes "The piranhas start eating the food..."
+  mes "Now they seem hungrier than ever!"
+  end
+
+et_poison_food:
+  take fish_food 1
+  take poison 1
+  give poisoned_fish_food 1
+  mes "You poison the fish food."
+  end
+
+# lostcity quest_haunted.rs2 oploc1,hauntedcompostheap.
+et_compost_hands:
+  mesbox "I'm not looking through that with my hands!"
+  end
+
+et_compost:
+  mes "You dig through the compost..."
+  if has closet_key -> et_compost_nothing
+  if status quest_ernestthechicken done -> et_compost_nothing
+  give closet_key 1
+  mes "... and find a small key."
+  end
+
+et_compost_nothing:
+  mes "You find nothing of interest."
+  end
+
+# lostcity quest_haunted.rs2 closet_door.
+et_closet_locked:
+  mes "The door is locked."
+  end
+
+et_closet:
+  mes "You unlock the door."
+  mes "You go through the door."
+  pass
+  end
+
+# The gates are centrepieces crossed along their angle's axis (OpenRune ManorDoorCrossing): from the tile across to the tile behind,
+# from anywhere else to the tile across (angle 0 west, 3 south).
+et_gate_3105_9765:
+  if in et_gate_3105_9765_across -> et_gate_3105_9765_behind
+  tele 3104 9765 0
+  end
+
+et_gate_3105_9765_behind:
+  tele 3106 9765 0
+  end
+
+et_gate_3100_9765:
+  if in et_gate_3100_9765_across -> et_gate_3100_9765_behind
+  tele 3099 9765 0
+  end
+
+et_gate_3100_9765_behind:
+  tele 3101 9765 0
+  end
+
+et_gate_3105_9760:
+  if in et_gate_3105_9760_across -> et_gate_3105_9760_behind
+  tele 3104 9760 0
+  end
+
+et_gate_3105_9760_behind:
+  tele 3106 9760 0
+  end
+
+et_gate_3100_9760:
+  if in et_gate_3100_9760_across -> et_gate_3100_9760_behind
+  tele 3099 9760 0
+  end
+
+et_gate_3100_9760_behind:
+  tele 3101 9760 0
+  end
+
+et_gate_3100_9755:
+  if in et_gate_3100_9755_across -> et_gate_3100_9755_behind
+  tele 3099 9755 0
+  end
+
+et_gate_3100_9755_behind:
+  tele 3101 9755 0
+  end
+
+et_gate_3102_9763:
+  if in et_gate_3102_9763_across -> et_gate_3102_9763_behind
+  tele 3102 9762 0
+  end
+
+et_gate_3102_9763_behind:
+  tele 3102 9764 0
+  end
+
+et_gate_3097_9763:
+  if in et_gate_3097_9763_across -> et_gate_3097_9763_behind
+  tele 3097 9762 0
+  end
+
+et_gate_3097_9763_behind:
+  tele 3097 9764 0
+  end
+
+et_gate_3108_9758:
+  if in et_gate_3108_9758_across -> et_gate_3108_9758_behind
+  tele 3108 9757 0
+  end
+
+et_gate_3108_9758_behind:
+  tele 3108 9759 0
+  end
+
+et_gate_3102_9758:
+  if in et_gate_3102_9758_across -> et_gate_3102_9758_behind
+  tele 3102 9757 0
+  end
+
+et_gate_3102_9758_behind:
+  tele 3102 9759 0
+  end
+
+on oploc ernest_doorajar "Open" at 3105 9765 0 -> et_gate_3105_9765
+on oploc ernest_doorajar "Open" at 3100 9765 0 -> et_gate_3100_9765
+on oploc ernest_doorajar "Open" at 3105 9760 0 -> et_gate_3105_9760
+on oploc ernest_doorajar "Open" at 3100 9760 0 -> et_gate_3100_9760
+on oploc ernest_doorajar "Open" at 3100 9755 0 -> et_gate_3100_9755
+on oploc ernest_doorajar "Open" at 3102 9763 0 -> et_gate_3102_9763
+on oploc ernest_doorajar "Open" at 3097 9763 0 -> et_gate_3097_9763
+on oploc ernest_doorajar "Open" at 3108 9758 0 -> et_gate_3108_9758
+on oploc ernest_doorajar "Open" at 3102 9758 0 -> et_gate_3102_9758
+on oploc levera_up "Pull" -> et_lever_a
+on oploc levera_down "Pull" -> et_lever_a
+on oploc levera_up "Inspect" -> et_inspect_a
+on oploc levera_down "Inspect" -> et_inspect_a
+on oploc leverb_up "Pull" -> et_lever_b
+on oploc leverb_down "Pull" -> et_lever_b
+on oploc leverb_up "Inspect" -> et_inspect_b
+on oploc leverb_down "Inspect" -> et_inspect_b
+on oploc leverc_up "Pull" -> et_lever_c
+on oploc leverc_down "Pull" -> et_lever_c
+on oploc leverc_up "Inspect" -> et_inspect_c
+on oploc leverc_down "Inspect" -> et_inspect_c
+on oploc leverd_up "Pull" -> et_lever_d
+on oploc leverd_down "Pull" -> et_lever_d
+on oploc leverd_up "Inspect" -> et_inspect_d
+on oploc leverd_down "Inspect" -> et_inspect_d
+on oploc levere_up "Pull" -> et_lever_e
+on oploc levere_down "Pull" -> et_lever_e
+on oploc levere_up "Inspect" -> et_inspect_e
+on oploc levere_down "Inspect" -> et_inspect_e
+on oploc leverf_up "Pull" -> et_lever_f
+on oploc leverf_down "Pull" -> et_lever_f
+on oploc leverf_up "Inspect" -> et_inspect_f
+on oploc leverf_down "Inspect" -> et_inspect_f
+
+et_lever_a:
+  if var ernestlever_a == 1 -> et_lever_a_up
+  set ernestlever_a 1
+  mes "You pull lever A down."
+  goto et_clunk
+
+et_lever_a_up:
+  set ernestlever_a 0
+  mes "You pull lever A up."
+  goto et_clunk
+
+et_inspect_a:
+  if var ernestlever_a == 1 -> et_inspect_down
+  mes "The lever is up."
+  end
+
+et_lever_b:
+  if var ernestlever_b == 1 -> et_lever_b_up
+  set ernestlever_b 1
+  mes "You pull lever B down."
+  goto et_clunk
+
+et_lever_b_up:
+  set ernestlever_b 0
+  mes "You pull lever B up."
+  goto et_clunk
+
+et_inspect_b:
+  if var ernestlever_b == 1 -> et_inspect_down
+  mes "The lever is up."
+  end
+
+et_lever_c:
+  if var ernestlever_c == 1 -> et_lever_c_up
+  set ernestlever_c 1
+  mes "You pull lever C down."
+  goto et_clunk
+
+et_lever_c_up:
+  set ernestlever_c 0
+  mes "You pull lever C up."
+  goto et_clunk
+
+et_inspect_c:
+  if var ernestlever_c == 1 -> et_inspect_down
+  mes "The lever is up."
+  end
+
+et_lever_d:
+  if var ernestlever_d == 1 -> et_lever_d_up
+  set ernestlever_d 1
+  mes "You pull lever D down."
+  goto et_clunk
+
+et_lever_d_up:
+  set ernestlever_d 0
+  mes "You pull lever D up."
+  goto et_clunk
+
+et_inspect_d:
+  if var ernestlever_d == 1 -> et_inspect_down
+  mes "The lever is up."
+  end
+
+et_lever_e:
+  if var ernestlever_e == 1 -> et_lever_e_up
+  set ernestlever_e 1
+  mes "You pull lever E down."
+  goto et_clunk
+
+et_lever_e_up:
+  set ernestlever_e 0
+  mes "You pull lever E up."
+  goto et_clunk
+
+et_inspect_e:
+  if var ernestlever_e == 1 -> et_inspect_down
+  mes "The lever is up."
+  end
+
+et_lever_f:
+  if var ernestlever_f == 1 -> et_lever_f_up
+  set ernestlever_f 1
+  mes "You pull lever F down."
+  goto et_clunk
+
+et_lever_f_up:
+  set ernestlever_f 0
+  mes "You pull lever F up."
+  goto et_clunk
+
+et_inspect_f:
+  if var ernestlever_f == 1 -> et_inspect_down
+  mes "The lever is up."
+  end
+
+et_inspect_down:
+  mes "The lever is down."
+  end
+
+et_clunk:
+  mes "You hear a clunk."
+  goto et_door_1to2
+
+et_door_1to2:
+  if var ernestlever_a == 0 & var ernestlever_b == 0 & var ernestlever_d == 1 & var ernestlever_e == 1 & var ernestlever_f == 1 -> et_door_1to2_open
+  set ernestdoor_1to2 0
+  goto et_door_2to3
+
+et_door_1to2_open:
+  set ernestdoor_1to2 1
+  goto et_door_2to3
+
+et_door_2to3:
+  if var ernestlever_b == 0 & var ernestlever_d == 1 & var ernestlever_f == 1 -> et_door_2to3_open
+  set ernestdoor_2to3 0
+  goto et_door_4to5
+
+et_door_2to3_open:
+  set ernestdoor_2to3 1
+  goto et_door_4to5
+
+et_door_4to5:
+  if var ernestlever_a == 1 & var ernestlever_b == 1 & var ernestlever_d == 1 -> et_door_4to5_open
+  set ernestdoor_4to5 0
+  goto et_door_5to6
+
+et_door_4to5_open:
+  set ernestdoor_4to5 1
+  goto et_door_5to6
+
+et_door_5to6:
+  if var ernestlever_d == 1 -> et_door_5to6_open
+  set ernestdoor_5to6 0
+  goto et_door_8to9
+
+et_door_5to6_open:
+  set ernestdoor_5to6 1
+  goto et_door_8to9
+
+et_door_8to9:
+  if var ernestlever_e == 0 & var ernestlever_f == 1 -> et_door_8to9_open
+  set ernestdoor_8to9 0
+  goto et_door_2to5
+
+et_door_8to9_open:
+  set ernestdoor_8to9 1
+  goto et_door_2to5
+
+et_door_2to5:
+  if var ernestlever_a == 0 & var ernestlever_b == 0 & var ernestlever_c == 1 & var ernestlever_d == 1 & var ernestlever_e == 0 & var ernestlever_f == 1 -> et_door_2to5_open
+  set ernestdoor_2to5 0
+  goto et_door_3to6
+
+et_door_2to5_open:
+  set ernestdoor_2to5 1
+  goto et_door_3to6
+
+et_door_3to6:
+  if var ernestlever_b == 0 & var ernestlever_d == 1 & var ernestlever_f == 0 -> et_door_3to6_open
+  set ernestdoor_3to6 0
+  goto et_door_4to7
+
+et_door_3to6_open:
+  set ernestdoor_3to6 1
+  goto et_door_4to7
+
+et_door_4to7:
+  if var ernestlever_a == 1 & var ernestlever_b == 1 & var ernestlever_c == 0 & var ernestlever_d == 0 & var ernestlever_e == 0 & var ernestlever_f == 0 -> et_door_4to7_open
+  set ernestdoor_4to7 0
+  goto et_door_5to8
+
+et_door_4to7_open:
+  set ernestdoor_4to7 1
+  goto et_door_5to8
+
+et_door_5to8:
+  if var ernestlever_c == 0 & var ernestlever_d == 1 -> et_door_5to8_open
+  if var ernestlever_a == 0 & var ernestlever_b == 0 & var ernestlever_c == 1 & var ernestlever_d == 1 & var ernestlever_e == 0 & var ernestlever_f == 1 -> et_door_5to8_open
+  set ernestdoor_5to8 0
+  end
+
+et_door_5to8_open:
+  set ernestdoor_5to8 1
+  end
+

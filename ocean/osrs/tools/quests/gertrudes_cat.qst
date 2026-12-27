@@ -1,0 +1,525 @@
+# Gertrude's Cat. Dialogue and mechanics: lostcity-content quest_fluffs (quest_fluffs.rs2: Shilop and Wilough, the doogle sardine, Fluffs,
+# the kittens' crate, the completion) and areas/area_varrock gertrude.rs2. Progress is lostcity's fluffs: 1 started, 2 paid the boys,
+# 3 milk given, 4 sardine given (the kitten's crate rolled, gc_crate: one of the six kittens_mew crates, each its own 3x3 area here), 5
+# kitten returned, 6 done (cache endstate; Gertrude shows gertrude_post). The lumber yard's broken fence is the world.bin transport. The
+# brothers stand together, so their two-boy lines are the ones used. Not built: the reward kitten as a follower (it is the held kitten obj,
+# its colour rolled), the kitten placed on the floor running to its crate, the 100-rat medal, the hard clue's puzzle box.
+# Rewards: wiki Gertrude's Cat, Rewards: 1 QP and 1,525 Cooking XP (cache row), a kitten, a chocolate cake and stew.
+quest quest_gertrudescat
+world bucket_milk raw_sardine doogleleaves coins
+reward chocolate_cake 1
+reward stew 1
+var gc_crate 3
+var gc_kitten 3
+objset gc_kittens kittenobject kittenobject_light kittenobject_brown kittenobject_black kittenobject_browngrey kittenobject_bluegrey
+area gc_crate1 3302 3505 3304 3507 0
+area gc_crate2 3297 3513 3299 3515 0
+area gc_crate3 3304 3499 3306 3501 0
+area gc_crate4 3309 3498 3311 3500 0
+area gc_crate5 3306 3506 3308 3508 0
+area gc_crate6 3314 3514 3316 3516 0
+
+on talk gertrude_quest -> gc_gertrude
+on talk gertrude_post -> gc_gertrude_after
+on talk shilop -> gc_shilop
+on talk wilough -> gc_wilough
+on opnpc gertrudescat "Pick-up" -> gc_fluffs
+on opnpc gertrudescat "Stroke" -> gc_fluffs_stroke
+on usenpc bucket_milk gertrudescat -> gc_milk
+on usenpc seasoned_sardine gertrudescat -> gc_sardine
+on usenpc gertrudekittens gertrudescat -> gc_kitten_back
+on usenpc raw_sardine gertrudescat -> gc_fussy_raw_sardine
+on usenpc sardine gertrudescat -> gc_fussy_sardine
+on usenpc raw_shrimp gertrudescat -> gc_fussy_raw_shrimps
+on usenpc shrimp gertrudescat -> gc_fussy_shrimps
+on usenpc raw_anchovies gertrudescat -> gc_fussy_raw_anchovies
+on usenpc anchovies gertrudescat -> gc_fussy_anchovies
+on usenpc raw_trout gertrudescat -> gc_fussy_raw_trout
+on usenpc trout gertrudescat -> gc_fussy_trout
+on usenpc raw_salmon gertrudescat -> gc_fussy_raw_salmon
+on usenpc salmon gertrudescat -> gc_fussy_salmon
+on useheld doogleleaves raw_sardine -> gc_season
+on opnpc kittens_mew "Search" -> gc_crate
+on oploc gertrudeempty_barrel "Search" -> gc_barrel
+on oploc gertrudeempty_crate "Search" -> gc_empty_crate
+on opheld gertrudekittens "Drop" -> gc_kitten_drop
+
+gc_gertrude:
+  if var progress == 5 -> gc_gertrude_rescued
+  if var progress == 4 -> gc_gertrude_sardine
+  if var progress == 3 -> gc_gertrude_milk
+  if var progress == 2 -> gc_gertrude_paid
+  if var progress == 1 -> gc_gertrude_started
+  player "Hello, are you okay?"
+  npc "Do I look ok? Those kids drive me crazy."
+  npc "I'm sorry. It's just that I've lost her."
+  player "Lost who?"
+  npc "Fluffs, poor Fluffs. She never hurt anyone."
+  player "Who's Fluffs?"
+  npc "My beloved feline friend Fluffs. She's been purring by my side for almost a decade. Please, could you go search for her while I look over the kids?"
+  goto gc_start
+
+gc_start:
+  menu
+    "Well, I suppose I could." -> gc_start_yes
+    "What's in it for me?" -> gc_start_what
+    "Sorry, I'm too busy to play pet rescue." -> gc_start_busy
+
+gc_start_yes:
+  player "Well, I suppose I could."
+  set progress 1
+  npc "Really? Thank you so much! I really have no idea where she could be!"
+  npc "I think my sons, Shilop and Wilough, saw the cat last. They'll be out in the market place."
+  player "Alright then, I'll see what I can do."
+  end
+
+gc_start_what:
+  player "What's in it for me?"
+  npc "I'm sorry, I'm too poor to pay you anything. The best I could offer is a warm meal. So, can you help?"
+  goto gc_start
+
+gc_start_busy:
+  player "Sorry, I'm too busy to play pet rescue."
+  npc "Well, okay then. I'll have to find someone else."
+  end
+
+gc_gertrude_started:
+  player "Hello Gertrude."
+  npc "Have you seen my poor Fluffs?"
+  player "I'm afraid not."
+  npc "What about Shilop?"
+  player "No sign of him either."
+  npc "Hmmm...strange, he should be at the market."
+  end
+
+gc_gertrude_paid:
+  player "Hello Gertrude."
+  npc "Hello again, did you manage to find Shilop? I can't keep an eye on him for the life of me."
+  player "He does seem quite a handful."
+  npc "You have no idea! Did he help at all?"
+  player "I think so, I'm just going to look now."
+  npc "Thanks again, adventurer."
+  end
+
+gc_gertrude_milk:
+  player "Hello again."
+  npc "Hello. How's it going? Any luck?"
+  player "Yes, I've found Fluffs!"
+  npc "Well well, you are clever! Did you bring her back?"
+  player "Well, that's the thing, she refuses to leave."
+  npc "Oh dear, oh dear! Maybe she's just hungry. She loves doogle sardines but I'm all out."
+  player "Doogle sardines?"
+  npc "Yes, raw sardines seasoned with doogle leaves. Unfortunately I've used all my doogle leaves, but you may find some in the woods out back."
+  end
+
+gc_gertrude_sardine:
+  player "Hi!"
+  npc "Hey traveller, did Fluffs eat the sardines?"
+  player "Yeah, she loved them, but she still won't leave."
+  npc "Well that is strange, there must be a reason."
+  end
+
+gc_gertrude_rescued:
+  player "Hello Gertrude. Fluffs ran off with her kitten."
+  npc "You're back! Thank you! Thank you! Fluffs just came back! I think she was just upset as she couldn't find her kitten."
+  mesbox "Gertrude gives you a hug."
+  npc "If you hadn't found her kitten it would have died out there!"
+  player "That's okay, I like to do my bit."
+  npc "I don't know how to thank you. I have no real material possessions. I do have kittens! I can only really look after one."
+  player "Well, if it needs a home."
+  npc "I would sell it to my cousin in West Ardougne. I hear there's a rat epidemic there. But it's too far."
+  npc "Here you go, look after her and thank you again!"
+  mesbox "Gertrude gives you a kitten."
+  roll gc_kitten 6
+  goto gc_give_kitten
+
+gc_give_kitten:
+  if var gc_kitten == 1 -> gc_kitten1
+  if var gc_kitten == 2 -> gc_kitten2
+  if var gc_kitten == 3 -> gc_kitten3
+  if var gc_kitten == 4 -> gc_kitten4
+  if var gc_kitten == 5 -> gc_kitten5
+  give kittenobject_bluegrey 1
+  goto gc_kitten_given
+
+gc_kitten1:
+  give kittenobject 1
+  goto gc_kitten_given
+
+gc_kitten2:
+  give kittenobject_light 1
+  goto gc_kitten_given
+
+gc_kitten3:
+  give kittenobject_brown 1
+  goto gc_kitten_given
+
+gc_kitten4:
+  give kittenobject_black 1
+  goto gc_kitten_given
+
+gc_kitten5:
+  give kittenobject_browngrey 1
+  goto gc_kitten_given
+
+gc_kitten_given:
+  ifnot var progress == 5 -> end
+  mes "... and some food!"
+  complete
+  end
+
+gc_gertrude_after:
+  if var twocats_quest == 15 -> tc_gertrude_menu
+  goto gc_gertrude_after_normal
+
+gc_gertrude_after_normal:
+  if carries gc_kittens -> gc_gertrude_smalltalk
+  player "Do you have any more kittens?"
+  npc "Indeed I have. They are 100 coins each, do you want one?"
+  ifnot has coins 100 -> gc_gertrude_short
+  menu
+    "Yes please." -> gc_buy_kitten
+    "No thanks." -> gc_no_kitten
+
+gc_gertrude_short:
+  player "Oops, looks like I'm a bit short. I'll have to come back later."
+  end
+
+gc_buy_kitten:
+  player "Yes please."
+  npc "Okay then, here you go."
+  player "Thanks."
+  take coins 100
+  mesbox "Gertrude gives you another kitten."
+  roll gc_kitten 6
+  goto gc_give_kitten
+
+gc_no_kitten:
+  player "No thanks, I've paid that boy enough already."
+  end
+
+gc_gertrude_smalltalk:
+  player "Hello again Gertrude."
+  npc "Well hello adventurer, how are you?"
+  player "Pretty good, thanks. Yourself?"
+  npc "Same old, running after Shilop most of the time."
+  player "Nevermind, I'm sure he'll calm down with age."
+  end
+
+gc_shilop:
+  if var progress >= 3 -> gc_boy_tough_shilop
+  if var progress == 2 -> gc_boy_where
+  if var progress == 1 -> gc_shilop_help
+  player "Hello youngster!"
+  npc "We don't talk to strange old people."
+  npc wilough "No we don't!"
+  player "Hey who you calling old?! And strange?!"
+  end
+
+gc_wilough:
+  if var progress >= 3 -> gc_boy_tough_wilough
+  if var progress == 2 -> gc_boy_where
+  if var progress == 1 -> gc_wilough_help
+  player "Hello youngster!"
+  npc "We don't talk to strange old people."
+  npc shilop "No we don't!"
+  player "Hey who you calling old?! And strange?!"
+  end
+
+gc_boy_where:
+  player "Where did you say you saw Fluffs?"
+  npc "Weren't you listening? I saw the flea bag in the old lumber mill just north east of here. Just walk past the Jolly Boar Inn and you should find it."
+  end
+
+gc_boy_tough_shilop:
+  player "Hello again."
+  npc "You think you're tough do you?"
+  player "Pardon?"
+  npc "I can beat anyone up!"
+  npc wilough "He can you know!"
+  goto gc_boy_tough_end
+
+gc_boy_tough_wilough:
+  player "Hello again."
+  npc "You think you're tough do you?"
+  player "Pardon?"
+  npc "I can beat anyone up!"
+  npc shilop "He can you know!"
+  goto gc_boy_tough_end
+
+gc_boy_tough_end:
+  player "Really?"
+  mesbox "The boy begins to jump around with his fists up. You decide it's best not to kill him just yet."
+  end
+
+gc_shilop_help:
+  player "Hello there, I've been looking for you."
+  npc "I didn't mean to take it! I just forgot to pay."
+  player "What? I'm trying to help your mum find Fluffs."
+  npc wilough "I might be able to help. Fluffs followed me to our secret play area and I haven't seen her since."
+  player "Where is this play area?"
+  npc wilough "If I told you that, it wouldn't be a secret."
+  menu
+    "Tell me sonny, or I will hurt you." -> gc_shilop_hurt
+    "What will make you tell me?" -> gc_shilop_cash
+    "Well never mind, it's Fluffs' loss." -> gc_shilop_never_mind
+
+gc_shilop_hurt:
+  player "Tell me sonny, or I will hurt you."
+  npc wilough "W..wh..what?! Y..you wouldn't! A young lad like me!"
+  npc "If you want to hurt my brother you'll first have to get by me!"
+  mesbox "You decide it's best not to hurt the boy."
+  end
+
+gc_shilop_cash:
+  player "What will make you tell me?"
+  npc wilough "Well...now you ask, I am a bit short on cash."
+  player "How much?"
+  npc wilough "10 coins."
+  npc "10 coins?!"
+  npc "I'll handle this."
+  npc "100 coins should cover it."
+  player "100 coins! Why should I pay you?"
+  npc "You shouldn't, but we won't help otherwise. We never liked that cat anyway, so what do you say?"
+  menu
+    "I'm not paying you a penny." -> gc_no_penny
+    "Okay then, I'll pay." -> gc_shilop_pay
+
+gc_shilop_never_mind:
+  player "Well, never mind, it's Fluffs' loss."
+  npc wilough "I'm sure my mum will get over it."
+  end
+
+gc_shilop_pay:
+  player "Okay then, I'll pay."
+  ifnot has coins 100 -> gc_pay_later
+  take coins 100
+  objbox coins "You give the lad 100 coins."
+  player "There you go, now where did you see Fluffs ?"
+  npc wilough "We play at an abandoned lumber mill to the north east. Just beyond the Jolly Boar Inn. I saw Fluffs running around in there."
+  goto gc_paid
+
+gc_wilough_help:
+  player "Hello there, I've been looking for you."
+  npc "I didn't mean to take it! I just forgot to pay."
+  player "What? I'm trying to help your mum find Fluffs."
+  npc shilop "I might be able to help. Fluffs followed me to our secret play area and I haven't seen her since."
+  player "Where is this play area?"
+  npc shilop "If I told you that, it wouldn't be a secret."
+  menu
+    "Tell me sonny, or I will hurt you." -> gc_wilough_hurt
+    "What will make you tell me?" -> gc_wilough_cash
+    "Well never mind, it's Fluffs' loss." -> gc_wilough_never_mind
+
+gc_wilough_hurt:
+  player "Tell me sonny, or I will hurt you."
+  npc shilop "W..wh..what?! Y..you wouldn't! A young lad like me!"
+  npc "If you want to hurt my brother you'll first have to get by me!"
+  mesbox "You decide it's best not to hurt the boy."
+  end
+
+gc_wilough_cash:
+  player "What will make you tell me?"
+  npc shilop "Well...now you ask, I am a bit short on cash."
+  player "How much?"
+  npc shilop "10 coins."
+  npc "10 coins?!"
+  npc "I'll handle this."
+  npc "100 coins should cover it."
+  player "100 coins! Why should I pay you?"
+  npc "You shouldn't, but we won't help otherwise. We never liked that cat anyway, so what do you say?"
+  menu
+    "I'm not paying you a penny." -> gc_no_penny
+    "Okay then, I'll pay." -> gc_wilough_pay
+
+gc_wilough_never_mind:
+  player "Well, never mind, it's Fluffs' loss."
+  npc shilop "I'm sure my mum will get over it."
+  end
+
+gc_wilough_pay:
+  player "Okay then, I'll pay."
+  ifnot has coins 100 -> gc_pay_later
+  take coins 100
+  objbox coins "You give the lad 100 coins."
+  player "There you go, now where did you see Fluffs ?"
+  npc shilop "We play at an abandoned lumber mill to the north east. Just beyond the Jolly Boar Inn. I saw Fluffs running around in there."
+  goto gc_paid
+
+gc_paid:
+  player "Anything else?"
+  npc "Well, you'll have to find the broken fence to get in. I'm sure you can manage that."
+  set progress 2
+  end
+
+gc_no_penny:
+  player "I'm not paying you a penny."
+  npc "Okay then, I'll find another way to make money."
+  end
+
+gc_pay_later:
+  player "But I'll have to get some money first."
+  npc "I'll be waiting."
+  end
+
+gc_fluffs:
+  if var progress >= 5 -> gc_fluffs_returned
+  damage 3
+  if var progress == 2 -> gc_fluffs_thirsty
+  if var progress == 3 -> gc_fluffs_hungry
+  if var progress == 4 -> gc_fluffs_afraid
+  end
+
+gc_fluffs_returned:
+  player "Oh, it looks like Fluffs has returned. I'd better leave her alone."
+  end
+
+gc_fluffs_thirsty:
+  mesbox "Maybe the cat is thirsty?"
+  end
+
+gc_fluffs_hungry:
+  mesbox "Maybe the cat is hungry?"
+  end
+
+gc_fluffs_afraid:
+  mesbox "The cat seems afraid to leave."
+  mesbox "In the distance you can hear kittens mewing..."
+  end
+
+gc_fluffs_stroke:
+  damage 3
+  mesbox "Perhaps the cat wants something?"
+  end
+
+gc_milk:
+  if var progress >= 5 -> gc_fluffs_returned
+  ifnot var progress == 2 -> gc_not_thirsty
+  swap bucket_milk bucket_empty
+  set progress 3
+  end
+
+gc_not_thirsty:
+  mes "The cat doesn't seem to be thirsty."
+  end
+
+gc_sardine:
+  if var progress >= 5 -> gc_fluffs_returned
+  ifnot var progress == 3 -> gc_not_hungry
+  take seasoned_sardine 1
+  set progress 4
+  roll gc_crate 6
+  end
+
+gc_not_hungry:
+  mes "The cat doesn't seem to be hungry."
+  end
+
+gc_kitten_back:
+  if var progress >= 5 -> gc_fluffs_returned
+  ifnot var progress == 4 -> end
+  take gertrudekittens 1
+  set progress 5
+  mesbox "Fluffs has run off home with her offspring."
+  end
+
+gc_fussy_raw_sardine:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that raw sardine. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_sardine:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that sardine. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_raw_shrimps:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that raw shrimps. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_shrimps:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that shrimps. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_raw_anchovies:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that raw anchovies. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_anchovies:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that anchovies. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_raw_trout:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that raw trout. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_trout:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that trout. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_raw_salmon:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that raw salmon. It seems to be a very fussy cat!"
+  end
+
+gc_fussy_salmon:
+  if var progress >= 5 -> gc_fluffs_returned
+  mesbox "The cat doesn't want that salmon. It seems to be a very fussy cat!"
+  end
+
+gc_season:
+  mesbox "You rub the doogle leaves over the sardine."
+  take doogleleaves 1
+  take raw_sardine 1
+  give seasoned_sardine 1
+  end
+
+gc_crate:
+  mes "You search the crate."
+  delay 4
+  ifnot var progress == 4 -> gc_crate_nothing
+  if has gertrudekittens -> gc_crate_nothing
+  if var gc_crate == 1 & in gc_crate1 -> gc_crate_kitten
+  if var gc_crate == 2 & in gc_crate2 -> gc_crate_kitten
+  if var gc_crate == 3 & in gc_crate3 -> gc_crate_kitten
+  if var gc_crate == 4 & in gc_crate4 -> gc_crate_kitten
+  if var gc_crate == 5 & in gc_crate5 -> gc_crate_kitten
+  if var gc_crate == 6 & in gc_crate6 -> gc_crate_kitten
+  goto gc_crate_nothing
+
+gc_crate_nothing:
+  mes "You find nothing."
+  end
+
+gc_crate_kitten:
+  mesbox "You find a kitten!"
+  give gertrudekittens 1
+  end
+
+gc_barrel:
+  mes "You search the barrel."
+  delay 4
+  mes "You find nothing."
+  delay 4
+  mes "You can hear kittens mewing close by..."
+  end
+
+gc_empty_crate:
+  mes "You search the crate."
+  delay 4
+  mes "You find nothing."
+  delay 4
+  mes "You can hear kittens mewing close by..."
+  end
+
+gc_kitten_drop:
+  take gertrudekittens 1
+  mes "You place the kitten on the floor."
+  mesbox "The kitten has run off!"
+  end

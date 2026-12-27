@@ -1,0 +1,518 @@
+# Spirits of the Elid. Cache dbrow quest_spiritsoftheelid (varbit elidquest = 1444, endstate 60, 2 QP,
+# 8,000 Prayer XP, 1,000 Thieving XP, 1,000 Magic XP). Requirements: 33 Magic, 37 Ranged, 37 Mining, 37 Thieving.
+# Progress stages: 0 unstarted, 10 started with Awusah, 20 spoke to Ghaslor the Elder,
+# 30 cleared all three water channels and spoke to the Water Spirits, 35 confronted Awusah about the statuette,
+# 50 traded sole to the Genie for the Statuette of Elidinis, 60 placed Statuette on shrine plinth (complete).
+quest quest_spiritsoftheelid
+
+world needle thread rope knife elid_key elid_shoes
+world bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+world lit_candle lit_black_candle torch_lit candle_lantern_lit oil_lantern_lit bullseye_lantern_lit
+world shortbow oak_shortbow willow_shortbow maple_shortbow yew_shortbow magic_shortbow longbow
+
+objset elid_picks bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+objset elid_lights lit_candle lit_black_candle torch_lit candle_lantern_lit oil_lantern_lit bullseye_lantern_lit
+
+area elid_grey_room 3374 9544 3384 9551 0
+area elid_black_room 3372 9552 3384 9562 0
+
+on talk elid_mayor -> elid_awusah
+on talk elid_ghaslor -> elid_ghaslor_talk
+on talk elid_shiratti -> elid_shiratti_talk
+on talk elid_choc_ice_seller -> elid_rokuh_talk
+on talk elid_waterspirit -> elid_spirit_talk
+on talk elid_waterspirit_sitting -> elid_spirit_talk
+on talk elid_waterspirit_male -> elid_spirit_talk
+on talk elid_genie -> elid_genie_talk
+
+on opheld elid_ballad "Read" -> elid_read_ballad
+on oploc elid_cupboard_closed_withrobes "Open" -> elid_cup_robes_open
+on oploc elid_cupboard_open_withrobes "Search" -> elid_cup_robes_search
+on oploc elid_cupboard_open_withrobes "Shut" -> elid_cup_robes_shut
+on oploc elid_cupboard_closed "Open" -> elid_cup_empty_open
+on oploc elid_cupboard_open "Search" -> elid_cup_empty_search
+on oploc elid_cupboard_open "Shut" -> elid_cup_empty_shut
+
+on useheld needle elid_robetop_torn -> elid_sew_top
+on useheld needle elid_robebottoms_torn -> elid_sew_bottoms
+on useheld knife elid_shoes -> elid_cut_shoes
+
+on useloc rope desert_water_cave_root ap -> elid_waterfall_enter
+on oploc elid_underground_exit "Leave" -> elid_cave_exit
+
+on useloc elid_key elid_underground_robe_door -> elid_robe_door
+on useloc elid_key elid_underground_robe_door_mirror -> elid_robe_door
+on oploc elid_underground_robe_door "Open" -> elid_robe_door
+on oploc elid_underground_robe_door_mirror "Open" -> elid_robe_door
+
+on oploc elid_whitegolem_door "Open" -> elid_white_door
+on oploc elid_greygolem_door "Open" -> elid_grey_door
+on oploc elid_blackgolem_door "Open" -> elid_black_door
+on kill elid_golem_white -> elid_kill_white
+on kill elid_golem_grey -> elid_kill_grey
+on kill elid_golem_black -> elid_kill_black
+
+on oploc elid_water_channel_spiketrap "Clear" -> elid_clear_thieving
+on oploc elid_water_channel_blocked_rocks "Clear" -> elid_clear_mining
+on opnpc elid_ranging_target "Shoot" ap -> elid_clear_ranged
+
+on oploc elid_underground_lake_door "Open" -> elid_lake_door
+on oploc elid_underground_lake_door_mirror "Open" -> elid_lake_door
+
+on useloc rope elid_crevice_clickzone -> elid_crevice_enter
+on oploc elid_crevice_clickzone "Climb-down" -> elid_crevice_enter
+on oploc elid_climbing_rope "Climb" -> elid_crevice_exit
+on oploc elid_genie_door "Open" -> elid_genie_door_op
+
+on useloc elid_statuette elid_statuette_base -> elid_place_statuette
+on oploc elid_statuette_placed "Pray-at" -> elid_shrine_pray
+
+# ---- Nardah NPCs ----
+
+elid_awusah:
+  if var progress >= 60 -> elid_awusah_done
+  if var progress >= 35 -> elid_awusah_crevice_remind
+  if var progress == 30 -> elid_awusah_confront
+  if var progress >= 10 -> elid_awusah_started
+  npc "Welcome to Nardah, traveller. Though I fear you visit us in desperate times, for our town's fountain has run completely dry."
+  menu
+    "What happened to the fountain?" -> elid_awusah_q2
+    "I'll be on my way." -> end
+
+elid_awusah_q2:
+  player "What happened to the fountain?"
+  npc "Ever since a curse fell upon Nardah, no water reaches the fountain and our people suffer. Would you help us uncover the cause?"
+  menu
+    "I'll help you find out what caused the curse." -> elid_awusah_accept
+    "Sounds like too much trouble." -> end
+
+elid_awusah_accept:
+  player "I'll help you find out what caused the curse."
+  set progress 10
+  npc "Thank you! Speak to Ghaslor the Elder in the house to the north; he knows the old legends of the River Elid."
+  end
+
+elid_awusah_started:
+  npc "Have you spoken with Ghaslor the Elder and investigated the River Elid to the north?"
+  end
+
+elid_awusah_confront:
+  player "The water spirits told me Nardah is cursed because you stole the Statuette of Elidinis and threw it down a crevice!"
+  set progress 35
+  npc "Alright, alright, I confess! I tossed the statuette down the dark crevice west of the general store! Please recover it and restore it to the shrine!"
+  end
+
+elid_awusah_crevice_remind:
+  npc "The statuette is down the dark crevice west of Nardah. Bring a rope and a light source to climb down!"
+  end
+
+elid_awusah_done:
+  npc "The fountain flows again and Elidinis smiles upon Nardah! We are forever in your debt."
+  end
+
+elid_ghaslor_talk:
+  if var progress >= 60 -> elid_ghaslor_done
+  if var progress < 10 -> elid_ghaslor_early
+  if var progress >= 20 -> elid_ghaslor_again
+  npc "Greetings, young traveller. What brings you to an old man's house?"
+  menu
+    "I am trying to find out the cause of this town's curse." -> elid_ghaslor_2
+    "Just passing through." -> end
+
+elid_ghaslor_early:
+  npc "Our poor town withers without water. Speak to Mayor Awusah if you wish to help."
+  end
+
+elid_ghaslor_2:
+  player "I am trying to find out the cause of this town's curse."
+  npc "Long ago our people made a pact with the river spirits of the Elid, who live beneath the northern waterfall."
+  menu
+    "River spirits, what are they?" -> elid_ghaslor_3
+    "Goodbye." -> end
+
+elid_ghaslor_3:
+  ifnot slots >= 1 -> elid_inv_full
+  player "River spirits, what are they?"
+  set progress 20
+  give elid_ballad 1
+  objbox elid_ballad "Ghaslor hands you the Ballad of Jareesh."
+  npc "Take this ballad. To enter their hidden cavern north up the river, you will need the ceremonial Robes of Elidinis and the Ancestral key from the shrine west of here."
+  end
+
+elid_ghaslor_again:
+  if owns elid_ballad -> elid_ghaslor_remind
+  ifnot slots >= 1 -> elid_inv_full
+  give elid_ballad 1
+  npc "Here is another copy of the ballad. Search the shrine for the robes and telegrab the ancestral key, then travel north to the waterfall."
+  end
+
+elid_ghaslor_remind:
+  npc "Search the shrine west of here for the Robes of Elidinis and the Ancestral key, then follow the River Elid north to the waterfall."
+  end
+
+elid_ghaslor_done:
+  npc "The river spirits are appeased and our fountain runs clear once more!"
+  end
+
+elid_shiratti_talk:
+  set elid_shiratti 1
+  if var progress >= 60 -> elid_shiratti_done
+  npc "I am Shiratti, custodian of the Shrine of Elidinis. Someone stole our sacred statuette, and the robes in the cupboard are torn."
+  end
+
+elid_shiratti_done:
+  npc "The Statuette of Elidinis shines once more! Pray at it whenever you need your strength and prayer restored."
+  end
+
+elid_rokuh_talk:
+  npc "Fresh choc-ices! Cool yourself off in the desert heat!"
+  end
+
+elid_read_ballad:
+  mesbox "The Ballad of Jareesh tells of three river spirits beneath the northern waterfall of the Elid, guarded by stone golems of white, grey, and black."
+  end
+
+# ---- Shrine Cupboards, Robes & Shoes ----
+
+elid_cup_robes_open:
+  locchange elid_cupboard_closed_withrobes elid_cupboard_open_withrobes 3 100
+  mes "You open the cupboard."
+  end
+
+elid_cup_robes_shut:
+  locchange elid_cupboard_open_withrobes elid_cupboard_closed_withrobes 3 100
+  mes "You shut the cupboard."
+  end
+
+elid_cup_robes_search:
+  if owns elid_robetop & owns elid_robebottoms -> elid_cup_empty
+  if owns elid_robetop_torn & owns elid_robebottoms_torn -> elid_cup_empty
+  ifnot slots >= 2 -> elid_inv_full
+  give elid_robetop_torn 1
+  give elid_robebottoms_torn 1
+  mesbox "You find a pair of torn ceremonial robes of Elidinis inside the cupboard."
+  end
+
+elid_cup_empty_open:
+  locchange elid_cupboard_closed elid_cupboard_open 3 100
+  end
+
+elid_cup_empty_shut:
+  locchange elid_cupboard_open elid_cupboard_closed 3 100
+  end
+
+elid_cup_empty_search:
+  mes "The cupboard is empty."
+  end
+
+elid_cup_empty:
+  mes "There are no more robes in the cupboard."
+  end
+
+elid_sew_top:
+  ifnot has thread 1 -> elid_need_thread
+  take thread 1
+  take elid_robetop_torn 1
+  give elid_robetop 1
+  mes "You neatly mend the torn Robe of Elidinis top."
+  end
+
+elid_sew_bottoms:
+  ifnot has thread 1 -> elid_need_thread
+  take thread 1
+  take elid_robebottoms_torn 1
+  give elid_robebottoms 1
+  mes "You neatly mend the torn Robe of Elidinis bottoms."
+  end
+
+elid_need_thread:
+  mes "You need some thread to mend the torn robe."
+  end
+
+elid_cut_shoes:
+  take elid_shoes 1
+  give elid_sole 1
+  mes "You slice the sole cleanly off the shoes."
+  end
+
+# ---- River Elid Waterfall & Golem Cave ----
+
+elid_waterfall_enter:
+  tele 3353 9542 0
+  mes "You tie your rope to the overhanging root and swing behind the waterfall into a hidden cavern."
+  end
+
+elid_cave_exit:
+  tele 3372 3129 0
+  mes "You climb out from behind the waterfall."
+  end
+
+elid_robe_door:
+  if side north -> elid_robe_door_south
+  ifnot worn elid_robetop -> elid_robe_door_deny
+  ifnot worn elid_robebottoms -> elid_robe_door_deny
+  ifnot has elid_key 1 -> elid_robe_door_key
+  tele 3353 9545 0
+  mes "Wearing the Robes of Elidinis, you unlock the ancestral door and step inside."
+  end
+
+elid_robe_door_south:
+  tele 3353 9543 0
+  end
+
+elid_robe_door_deny:
+  mes "You must wear both the Robe of Elidinis top and bottoms to pass through this sacred door."
+  end
+
+elid_robe_door_key:
+  mes "The door is locked. You need the Ancestral key from the Nardah shrine."
+  end
+
+elid_white_door:
+  if side south -> elid_white_door_north
+  if var elid_whitegolem == 0 -> elid_spawn_white
+  tele 3365 9541 0
+  end
+
+elid_white_door_north:
+  tele 3365 9543 0
+  end
+
+elid_spawn_white:
+  spawnfor elid_golem_white 1200
+  mes "A White golem awakens to guard the southern water channel! It looks vulnerable to stab attacks."
+  end
+
+elid_kill_white:
+  set elid_whitegolem 1
+  mes "The White golem crumbles to dust, unsealing the southern door!"
+  end
+
+elid_grey_door:
+  if in elid_grey_room -> elid_grey_door_west
+  if var elid_greygolem == 0 -> elid_spawn_grey
+  tele 3375 9547 0
+  end
+
+elid_grey_door_west:
+  tele 3373 9547 0
+  end
+
+elid_spawn_grey:
+  spawnfor elid_golem_grey 1200
+  mes "A Grey golem awakens to guard the eastern water channel! It looks vulnerable to slash attacks."
+  end
+
+elid_kill_grey:
+  set elid_greygolem 1
+  mes "The Grey golem crumbles to dust, unsealing the eastern door!"
+  end
+
+elid_black_door:
+  if in elid_black_room -> elid_black_door_west
+  if var elid_blackgolem == 0 -> elid_spawn_black
+  tele 3373 9556 0
+  end
+
+elid_black_door_west:
+  tele 3371 9556 0
+  end
+
+elid_spawn_black:
+  spawnfor elid_golem_black 1200
+  mes "A Black golem awakens to guard the north-eastern water channel! It looks vulnerable to crush attacks."
+  end
+
+elid_kill_black:
+  set elid_blackgolem 1
+  mes "The Black golem crumbles to dust, unsealing the north-eastern door!"
+  end
+
+elid_clear_thieving:
+  if var elid_thievingchannel == 1 -> elid_channel_done
+  ifnot boosted thieving >= 37 -> elid_thieving_req
+  set elid_thievingchannel 1
+  mes "You carefully disarm the spike trap blocking the southern water channel! Water surges forward."
+  end
+
+elid_thieving_req:
+  mes "You need level 37 Thieving to disarm the spike trap."
+  end
+
+elid_clear_mining:
+  if var elid_miningchannel == 1 -> elid_channel_done
+  ifnot boosted mining >= 37 -> elid_mining_req
+  ifnot carries elid_picks -> elid_need_pick
+  set elid_miningchannel 1
+  mes "You smash the rubble blocking the eastern water channel! Water rushes through."
+  end
+
+elid_mining_req:
+  mes "You need level 37 Mining to clear the rubble."
+  end
+
+elid_need_pick:
+  mes "You need a pickaxe to clear the rubble."
+  end
+
+elid_clear_ranged:
+  if var elid_rangingchannel == 1 -> elid_channel_done
+  ifnot boosted ranged >= 37 -> elid_ranged_req
+  set elid_rangingchannel 1
+  mes "Your shot strikes the distant target cleanly, releasing the sluice gate! Water floods the channel."
+  end
+
+elid_ranged_req:
+  mes "You need level 37 Ranged to hit the target across the water channel."
+  end
+
+elid_channel_done:
+  mes "Water is already flowing freely through this channel."
+  end
+
+elid_lake_door:
+  if side north -> elid_lake_door_south
+  if var elid_thievingchannel == 0 -> elid_lake_locked
+  if var elid_miningchannel == 0 -> elid_lake_locked
+  if var elid_rangingchannel == 0 -> elid_lake_locked
+  tele 3354 9559 0
+  mes "With all three water channels flowing, the northern door opens!"
+  end
+
+elid_lake_door_south:
+  tele 3354 9557 0
+  end
+
+elid_lake_locked:
+  mes "The door will not budge until water flows through all three channels."
+  end
+
+elid_spirit_talk:
+  if var progress >= 30 -> elid_spirit_remind
+  npc "A mortal stands before the spirits of the Elid! Why have you unblocked our sacred waters?"
+  menu
+    "I come as an emissary from the people of Nardah." -> elid_spirit_2
+    "I was just exploring." -> end
+
+elid_spirit_2:
+  player "I come as an emissary from the people of Nardah."
+  npc "Nardah! Their mayor Awusah stole the Statuette of Elidinis from the shrine and cast it into a dark crevice!"
+  menu
+    "Is there anything they can do to get their fountain working again?" -> elid_spirit_3
+    "I'll leave them to it." -> end
+
+elid_spirit_3:
+  player "Is there anything they can do to get their fountain working again?"
+  set progress 30
+  npc "Confront Awusah, recover the Statuette of Elidinis from the crevice, and return it to its plinth in Nardah's shrine. Only then will we lift the drought."
+  end
+
+elid_spirit_remind:
+  npc "Return the Statuette of Elidinis to its plinth in Nardah's shrine to lift the curse."
+  end
+
+# ---- Crevice, Genie & Shrine Restoration ----
+
+elid_crevice_enter:
+  ifnot has rope 1 -> elid_need_rope
+  ifnot carries elid_lights -> elid_need_light
+  tele 3373 9306 0
+  mes "You climb down the dark crevice into a subterranean cavern."
+  end
+
+elid_need_rope:
+  mes "You need a rope to climb down into the crevice."
+  end
+
+elid_need_light:
+  mes "It is pitch black down there! Bring a lit light source."
+  end
+
+elid_crevice_exit:
+  tele 3372 2905 0
+  mes "You climb back up the rope out of the crevice."
+  end
+
+elid_genie_door_op:
+  if side north -> elid_genie_door_south
+  tele 3371 9313 0
+  end
+
+elid_genie_door_south:
+  tele 3371 9311 0
+  end
+
+elid_genie_talk:
+  if var progress >= 60 -> elid_genie_done
+  if var progress >= 50 -> elid_genie_statuette_check
+  if var progress < 35 -> elid_genie_early
+  npc "Who disturbs my underground solitude?!"
+  menu
+    "I'm after a statue that was thrown down here." -> elid_genie_2
+    "Sorry, wrong cave." -> end
+
+elid_genie_early:
+  npc "Leave me in peace, mortal!"
+  end
+
+elid_genie_2:
+  player "I'm after a statue that was thrown down here."
+  npc "Ah, that lovely statuette! It fell right into my lap, and I rather like it."
+  menu
+    "Maybe I can make a deal for it?" -> elid_genie_3
+    "Keep it then." -> end
+
+elid_genie_3:
+  player "Maybe I can make a deal for it?"
+  npc "A deal? Very well, mortal... give me a sole, and the statuette is yours!"
+  menu
+    "Ok I agree to the deal." -> elid_genie_deal
+    "No way!" -> end
+
+elid_genie_deal:
+  ifnot has elid_sole 1 -> elid_genie_need_sole
+  ifnot slots >= 1 -> elid_inv_full
+  player "Ok I agree to the deal. Here is one sole, fresh off a shoe!"
+  take elid_sole 1
+  give elid_statuette 1
+  set progress 50
+  objbox elid_statuette "The Genie bursts out laughing and hands you the Statuette of Elidinis!"
+  npc "Ha ha ha! A shoe sole! Clever mortal, a deal is a deal. Take your statuette back to Nardah!"
+  end
+
+elid_genie_need_sole:
+  npc "You don't have a sole on you! Bring me a sole and the statuette is yours."
+  end
+
+elid_genie_statuette_check:
+  if owns elid_statuette -> elid_genie_has
+  ifnot slots >= 1 -> elid_inv_full
+  give elid_statuette 1
+  npc "Dropped it already? Here is the statuette again."
+  end
+
+elid_genie_has:
+  npc "Take that statuette back to the shrine in Nardah!"
+  end
+
+elid_genie_done:
+  npc "Ah, the clever mortal with the shoe sole! Enjoy Nardah's flowing fountain!"
+  end
+
+elid_place_statuette:
+  if var progress >= 60 -> end
+  take elid_statuette 1
+  set progress 60
+  mes "You place the Statuette of Elidinis onto the plinth! A surge of cool water erupts from Nardah's fountain!"
+  complete
+  end
+
+elid_shrine_pray:
+  restore hitpoints
+  restore prayer
+  mes "You pray at the Elidinis Statuette and feel completely rejuvenated!"
+  end
+
+elid_inv_full:
+  mes "You do not have enough free inventory space."
+  end

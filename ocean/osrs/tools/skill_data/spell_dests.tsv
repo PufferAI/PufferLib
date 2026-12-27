@@ -1,0 +1,14 @@
+# spell page	x	y	plane	source
+# Landing centre of a teleport whose wiki page has no TeleportLocationLine. The landing search picks within SKILL_TELEPORT_RADIUS of it.
+Lumbridge Teleport	3221	3218	0	wiki Lumbridge Teleport Destination: Map polygon, vertices x 3219..3224 y 3216..3221, its centre 3221.5,3218.5 floored
+Falador Teleport	2964	3378	0	wiki Falador Teleport Destination: Map 2964,3378 square r=2
+Lumbridge Home Teleport	3221	3218	0	wiki Lumbridge Home Teleport Destination: Map 3221,3218 square r=2; OR SpellTeleportScript.kt Home CoordGrid(3221, 3218, 0) landingRadius 1
+Edgeville Home Teleport	3088	3502	0	wiki Edgeville Home Teleport Destination: Map polygon, vertices x 3087..3090 y 3501..3504, its centre 3088.5,3502.5 floored
+Paddewwa Teleport	3097	9881	0	wiki Paddewwa Teleport Destination: Map 3097,9881 square r=2
+Senntisten Teleport	3320	3337	0	wiki Senntisten Teleport Destination: Map 3320,3337 square r=2
+Kharyrll Teleport	3494	3473	0	wiki Kharyrll Teleport Destination: Map 3494,3473 square r=2
+Lassar Teleport	3004	3470	0	wiki Lassar Teleport Destination: Map polygon, vertices x 3002..3007 y 3468..3473, its centre 3004.5,3470.5 floored
+Dareeyak Teleport	2968	3696	0	wiki Dareeyak Teleport Destination: Map 2968,3696 square r=2
+Carrallanger Teleport	3158	3666	0	wiki Carrallanger Teleport Destination: Map 3158,3666 square r=2
+Annakarl Teleport	3288	3888	0	wiki Annakarl Teleport Destination: Map 3288,3888 square r=2
+Ghorrock Teleport	2976	3872	0	wiki Ghorrock Teleport Destination: Map polygon, vertices x 2974..2979 y 3870..3875, its centre 2976.5,3872.5 floored

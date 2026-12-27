@@ -1,0 +1,1343 @@
+# Murder Mystery. Dialogue and mechanics: lostcity-content quest_murder (murder_guard.rs2, quest_murder.rs2, anna.rs2 .. frank.rs2) and
+# areas/area_seers poison_salesman.rs2; generated per suspect from those scripts (the six family members share one shape). Progress is
+# murderquest: 1 started, 2 done (cache endstate). The murderer is the cache's murdersus, rolled 1..6 (Anna, Bob, Carol, David, Elizabeth,
+# Frank) when the guard is helped (lostcity random_range(1,6)). lostcity's murder_poisonproof_progress and murder_evidence are server vars:
+# mm_poison 1 the salesman named the family, 2 the murderer told why the poison was bought, 3 the murderer's place found unpoisoned;
+# mm_thread the window's thread taken (its colour by the murderer: green Anna and David, red Bob and Carol, blue Elizabeth and Frank);
+# mm_prints the murderer's prints matched to the dagger's. The proofs: flour from the kitchen barrel in a pot, sprinkled on a family
+# member's silver item from their barrel and on the dagger, lifted with the sacks' flypaper, a family print used on the dagger's print.
+# OSRS's King's Ransom forms stand in: the compost heap is murdercompost, the beehive murderhive, the spiders' nest murderweb, the window
+# murderwindow (viewed as kr_mansion_window_multi_01). The front gates (murder_qip_metalgateclosedl/r) open both ways, as lostcity's
+# mansion gate (a plain double gate).
+# Not built: the servants' (Hobbes, Louisa, Mary, Pierre, Stanford, Donovan) and the gossip's dialogues, the guard dog, the journal, the
+# evidence taken back at the end (the items stay), the accusation menus' wrong-guess branches beyond one shared reply each.
+# The salesman's naming no longer resets a later poison proof (lostcity sets it back to 1).
+# Rewards: wiki Murder Mystery, Rewards: 3 QP, 1,406 Crafting XP (cache row), 2,000 coins.
+# The salesman's Fremennik Trials choice (poison_salesman.rs2 poison_salesman_vikingquest) goes to fremennik_trials.qst ft_salesman.
+quest quest_murdermystery
+world coins pot_empty
+reward coins 2000
+var mm_poison 2
+var mm_thread 1
+var mm_prints 1
+export murdersus murdersus
+objset mm_threads murderthreadr murderthreadg murderthreadb
+
+on talk murderguard -> mm_guard
+on oploc murder_qip_metalgateclosedl "Open" -> mm_front_gate
+on oploc murder_qip_metalgateclosedr "Open" -> mm_front_gate
+on talk poison_salesman -> mm_salesman
+on oploc flourbarrel "Take-from" -> mm_flour_barrel
+on useloc pot_empty flourbarrel -> mm_flour_barrel
+on useloc murderpot2 flourbarrel -> mm_flour_evidence
+on oploc murdersacks "Investigate" -> mm_sacks
+on oploc murderdoggatel "Investigate" -> mm_gate
+on oploc murderdoggater "Investigate" -> mm_gate
+on oploc kr_mansion_window_multi_01 "Investigate" -> mm_window
+on opobj murderweapon "Take" -> mm_dagger
+on opobj murderpot2 "Take" -> mm_pot
+on useheld pot_flour murderweapon -> mm_flour_dagger
+on useheld murderpaper murderweapondust -> mm_paper_dagger
+
+on talk anna_sinclair -> mm_anna
+on talk bob_sinclair -> mm_bob
+on talk carol_sinclair -> mm_carol
+on talk david_sinclair -> mm_david
+on talk elizabeth_sinclair -> mm_elizabeth
+on talk frank_sinclair -> mm_frank
+on oploc murdercompost "Investigate" -> mm_loc_anna
+on oploc murderbarrela "Search" -> mm_barrel_anna
+on useheld pot_flour murdernecklace -> mm_flour_anna
+on useheld murderpaper murdernecklacedust -> mm_paper_anna
+on useheld murderfingerprinta murderfingerprint1 -> mm_print_anna
+on oploc murderhive "Investigate" -> mm_loc_bob
+on oploc murderbarrelb "Search" -> mm_barrel_bob
+on useheld pot_flour murdercup -> mm_flour_bob
+on useheld murderpaper murdercupdust -> mm_paper_bob
+on useheld murderfingerprintb murderfingerprint1 -> mm_print_bob
+on oploc murderdrain "Investigate" -> mm_loc_carol
+on oploc murderbarrelc "Search" -> mm_barrel_carol
+on useheld pot_flour murderbottle -> mm_flour_carol
+on useheld murderpaper murderbottledust -> mm_paper_carol
+on useheld murderfingerprintc murderfingerprint1 -> mm_print_carol
+on oploc murderweb "Investigate" -> mm_loc_david
+on oploc murderbarreld "Search" -> mm_barrel_david
+on useheld pot_flour murderbook -> mm_flour_david
+on useheld murderpaper murderbookdust -> mm_paper_david
+on useheld murderfingerprintd murderfingerprint1 -> mm_print_david
+on oploc murderfountain "Investigate" -> mm_loc_elizabeth
+on oploc murderbarrele "Search" -> mm_barrel_elizabeth
+on useheld pot_flour murderneedle -> mm_flour_elizabeth
+on useheld murderpaper murderneedledust -> mm_paper_elizabeth
+on useheld murderfingerprinte murderfingerprint1 -> mm_print_elizabeth
+on oploc murdersign "Investigate" -> mm_loc_frank
+on oploc murderbarrelf "Search" -> mm_barrel_frank
+on useheld pot_flour murderpot -> mm_flour_frank
+on useheld murderpaper murderpotdust -> mm_paper_frank
+on useheld murderfingerprintf murderfingerprint1 -> mm_print_frank
+
+mm_front_gate:
+  pass
+  end
+
+mm_permission:
+  mes "I need the guards' permission to do that."
+  end
+
+mm_family_done:
+  npc "Apparently you aren't as stupid as you look."
+  end
+
+mm_guard:
+  if var progress >= 2 -> mm_guard_done
+  if var progress == 1 -> mm_guard_menu
+  player "What's going on here?"
+  npc "Oh, it's terrible! Lord Sinclair has been murdered and we don't have any clues as to who or why. We're totally baffled!"
+  npc "If you can help us we will be very grateful."
+  menu
+    "Sure, I'll help." -> mm_guard_yes
+    "You should do your own dirty work." -> mm_guard_no
+
+mm_guard_yes:
+  player "Sure, I'll help!"
+  set progress 1
+  roll murdersus 6
+  npc "Thanks a lot!"
+  goto mm_guard_help
+
+mm_guard_no:
+  player "You should do your own dirty work."
+  npc "Get lost then, this is private property! ...Unless you'd like to be taken in for questioning yourself?"
+  end
+
+mm_guard_menu:
+  menu
+    "What should I be doing to help again?" -> mm_guard_help
+    "How did Lord Sinclair die?" -> mm_guard_how
+    "I know who did it!" -> mm_guard_who
+
+mm_guard_help:
+  player "What should I be doing to help?"
+  npc "Look around and investigate who might be responsible. The Sarge said every murder leaves clues to who done it, but frankly we're out of our depth here."
+  end
+
+mm_guard_how:
+  player "How did Lord Sinclair die?"
+  npc "Well, it's all very mysterious. Mary, the maid, found the body in the study next to his bedroom on the east wing of the ground floor."
+  npc "The door was found locked from the inside, and he seemed to have been stabbed, but there was an odd smell in the room. Frankly, I'm stumped."
+  end
+
+mm_guard_done:
+  npc "Excellent work on solving the murder! All of the guards I know are very impressed, and don't worry, we have the murderer under guard until they can be taken to trial."
+  player "Is there anything else I can do?"
+  npc "No, your work here is done."
+  end
+
+mm_guard_who:
+  player "I know who did it!"
+  if var mm_poison == 3 & var mm_thread == 1 & var mm_prints == 1 -> mm_proof_all
+  if var mm_thread == 1 & var mm_poison == 3 -> mm_guard_thread_poison
+  if var mm_prints == 1 & var mm_poison == 3 -> mm_guard_poison_print
+  if var mm_thread == 1 & var mm_prints == 1 -> mm_guard_thread_print
+  if var mm_prints == 1 -> mm_proof_print
+  if var mm_poison == 3 -> mm_proof_poison
+  if var mm_thread == 1 -> mm_proof_thread
+  goto mm_guard_quick
+
+mm_guard_thread_poison:
+  menu
+    "I have proof that it wasn't any of the servants." -> mm_proof_thread
+    "I have proof one of the family lied about the poison." -> mm_proof_poison
+
+mm_guard_poison_print:
+  menu
+    "I have proof one of the family lied about the poison." -> mm_proof_poison
+    "I have the finger prints of the culprit." -> mm_proof_print
+
+mm_guard_thread_print:
+  menu
+    "I have proof that it wasn't any of the servants." -> mm_proof_thread
+    "I have the finger prints of the culprit." -> mm_proof_print
+
+mm_guard_quick:
+  npc "Really? That was quick work! Who?"
+  menu
+    "It was an intruder!" -> mm_guard_intruder
+    "The butler did it!" -> mm_guard_butler
+    "It was one of the servants!" -> mm_guard_servants
+    "It was one of his family!" -> mm_guard_family
+
+mm_guard_intruder:
+  player "It was an intruder!"
+  npc "That's what we were thinking too. That someone broke in to steal something, was discovered by Lord Sinclair, stabbed him and ran."
+  npc "It's odd that apparently nothing was stolen though... Find out something has been stolen,"
+  npc "and the case is closed, but the murdered man was a friend of the King, and it's more than my job's worth not to investigate fully."
+  end
+
+mm_guard_butler:
+  player "The butler did it!"
+  npc "I hope you have proof to that effect. We have to arrest someone for this and it seems to me that only the actual murderer would gain by falsely accusing someone."
+  npc "Although having said that the butler is kind of shifty looking..."
+  end
+
+mm_guard_servants:
+  player "It was one of the servants!"
+  npc "Oh really? Which one?"
+  goto mm_guard_accuse
+
+mm_guard_family:
+  player "It was one of his family!"
+  npc "Oh really? Which one?"
+  goto mm_guard_accuse
+
+mm_guard_accuse:
+  mesbox "You tell the guard who you suspect of the crime."
+  npc "Great work. Show me the evidence, and we'll take them to the dungeons."
+  npc "You DO have evidence of their crime, right?"
+  player "Uh...."
+  npc "Tch. You wouldn't last a day in the guards with sloppy thinking like that. Come see me when you have some proof of your accusations."
+  end
+
+mm_proof_thread:
+  player "I have proof that it wasn't any of the servants!"
+  mesbox "You show the guard the thread you found on the window."
+  player "All the servants dress in black so it couldn't have been one of them."
+  npc "That's some good work there. I guess it wasn't a servant. You still haven't proved who did do it though."
+  end
+
+mm_handover:
+  npc "You have our gratitude, and I'm sure the rest of the family's as well, in helping to apprehend the murderer. I'll just take the evidence from you now."
+  mesbox "You hand over all the evidence."
+  npc "Please accept this reward from the family!"
+  complete
+  end
+
+mm_salesman:
+  ifnot status quest_fremenniktrials started -> mm_salesman_murder
+  if status quest_fremenniktrials done -> mm_salesman_murder
+  menu
+    "Talk about the Murder Mystery Quest" -> mm_salesman_murder
+    "Talk about the Fremennik Trials" -> ft_salesman
+
+mm_salesman_murder:
+  if var progress >= 2 -> mm_salesman_done
+  ifnot var progress == 1 -> mm_salesman_sold_out
+  player "I'm investigating the murder at the Sinclair house."
+  npc "There was a murder at the Sinclair House??? That's terrible! And I was only there the other day too! They bought the last of my Patented Multi Purpose Poison!"
+  if has murderpot2 -> mm_salesman_menu_pot
+  menu
+    "Patented Multi Purpose Poison?" -> mm_salesman_pitch
+    "Who did you sell Poison to at the house?" -> mm_salesman_who
+    "Can I buy some Poison?" -> mm_salesman_buy
+
+mm_salesman_menu_pot:
+  menu
+    "Patented Multi Purpose Poison?" -> mm_salesman_pitch
+    "Who did you sell Poison to at the house?" -> mm_salesman_who
+    "Can I buy some Poison?" -> mm_salesman_buy
+    "I have this pot I found at the murder scene..." -> mm_salesman_pot
+
+mm_salesman_sold_out:
+  npc "I'm afraid I'm all sold out of poison at the moment. People know a bargain when they see it!"
+  end
+
+mm_salesman_done:
+  npc "I hear you're pretty smart to have solved the Sinclair Murder!"
+  end
+
+mm_salesman_pitch:
+  player "Patented Multi Purpose Poison?"
+  npc "Aaaaah... a miracle of modern apothecaries!"
+  npc "This exclusive concoction has been tested on all known forms of life and been proven to kill them all in varying dilutions from cockroaches to king dragons!"
+  npc "So incredibly versatile, it can be used as pest control, a cleansing agent, drain cleaner, metal polish and washes whiter than white,"
+  npc "all with our uniquely fragrant concoction that is immediately recognisable across the land as Peter Potter's Patented Poison potion!!!"
+  mesbox "The salesman stops for breath."
+  npc "I'd love to sell you some but I've sold out recently. That's just how good it is! Three hundred and twenty eight people in this area alone cannot be wrong!"
+  npc "Nine out of Ten poisoners prefer it in controlled tests!"
+  npc "Can I help you with anything else?"
+  npc "Perhaps I can take your name and add it to our mailing list of poison users? We will only send you information related to the use of poison and other Peter Potter Products!"
+  player "Uh... no, it's ok. Really."
+  end
+
+mm_salesman_who:
+  player "Who did you sell Poison to at the house?"
+  npc "Well, Peter Potter's Patented Multi Purpose Poison is a product of such obvious quality that I am glad to say I managed to sell a bottle to each of the Sinclairs!"
+  npc "Anna, Bob, Carol, David, Elizabeth and Frank all bought a bottle! In fact they bought the last of my supplies!"
+  if var mm_poison >= 1 -> mm_salesman_who_end
+  set mm_poison 1
+  goto mm_salesman_who_end
+
+mm_salesman_who_end:
+  npc "Maybe I can take your name and address and I will personally come and visit you when stocks return?"
+  player "Uh... no, it's ok."
+  end
+
+mm_salesman_buy:
+  player "Can I buy some Poison?"
+  npc "I'm afraid I am totally out of stock at the moment after my successful trip to the Sinclairs' House the other day."
+  npc "But don't worry! Our factories are working overtime to produce Peter Potter's Patented Multi Purpose Poison!"
+  npc "Possibly the finest multi purpose poison and cleaner yet available to the general market."
+  npc "And its unique fragrance makes it the number one choice for cleaners and exterminators the whole country over!"
+  end
+
+mm_salesman_pot:
+  player "I have this pot I found at the murder scene..."
+  mesbox "You show the poison salesman the pot you found at the murder scene with the unusual smell."
+  npc "Hmmm... yes, that smells exactly like my Patented Multi Purpose Poison, but I don't see how it could be. It quite clearly says on the label of all bottles"
+  npc "'Not to be taken internally - EXTREMELY POISONOUS'."
+  player "Perhaps someone else put it in his wine?"
+  npc "Yes... I suppose that could have happened..."
+  end
+
+mm_flour_barrel:
+  ifnot var progress >= 1 -> mm_permission
+  ifnot has pot_empty -> mm_flour_no_pot
+  swap pot_empty pot_flour
+  mes "You take some flour from the barrel."
+  mes "There's still plenty of flour left."
+  end
+
+mm_flour_no_pot:
+  mes "A barrel full of finely sifted flour."
+  mes "You need something to put the flour in."
+  end
+
+mm_flour_evidence:
+  mesbox "You probably shouldn't use evidence from a crime scene to keep flour in..."
+  end
+
+mm_sacks:
+  ifnot var progress == 1 -> mm_permission
+  mesbox "There's some flypaper in there. Should I take it?"
+  menu
+    "Yes, it might be useful." -> mm_sacks_take
+    "No, I don't see any need for it." -> end
+
+mm_sacks_take:
+  give murderpaper 1
+  mesbox "You take a piece of fly paper. There is still plenty of fly paper left."
+  end
+
+mm_gate:
+  ifnot var progress == 1 -> mm_permission
+  mesbox "As you approach the gate the Guard Dog starts barking loudly at you. There is no way an intruder could have committed the murder. It must have been someone the dog knew to get past it quietly."
+  end
+
+mm_window:
+  ifnot var progress == 1 -> mm_permission
+  mesbox "Some thread seems to have been caught on a loose nail on the window."
+  if carries mm_threads -> mm_window_have
+  if var mm_thread == 1 -> mm_window_again
+  set mm_thread 1
+  mes "You take the thread."
+  goto mm_give_thread
+
+mm_window_have:
+  mesbox "You have already taken the thread."
+  end
+
+mm_window_again:
+  mesbox "Lucky for you there's some thread left. You should be less careless in future."
+  goto mm_give_thread
+
+mm_give_thread:
+  if var murdersus == 2 -> mm_thread_red
+  if var murdersus == 3 -> mm_thread_red
+  if var murdersus == 5 -> mm_thread_blue
+  if var murdersus == 6 -> mm_thread_blue
+  give murderthreadg 1
+  end
+
+mm_thread_red:
+  give murderthreadr 1
+  end
+
+mm_thread_blue:
+  give murderthreadb 1
+  end
+
+mm_dagger:
+  if var progress >= 2 -> mm_dagger_evidence
+  if has murderweapon -> mm_dagger_have
+  if has murderweapondust -> mm_dagger_have
+  give murderweapon 1
+  mesbox "This knife doesn't seem sturdy enough to have killed Lord Sinclair."
+  end
+
+mm_dagger_have:
+  mes "I already have the murder weapon."
+  end
+
+mm_dagger_evidence:
+  mesbox "I cannot take the flimsy dagger. The Guards will need it as evidence."
+  end
+
+mm_pot:
+  if var progress >= 2 -> mm_pot_evidence
+  if has murderpot2 -> mm_pot_have
+  give murderpot2 1
+  mesbox "It seems like Lord Sinclair was drinking from this before he died."
+  end
+
+mm_pot_have:
+  mes "I already have the poisoned pot."
+  end
+
+mm_pot_evidence:
+  mesbox "I cannot take the poisoned pot. The Guards will need it for evidence."
+  end
+
+mm_flour_dagger:
+  swap murderweapon murderweapondust
+  swap pot_flour pot_empty
+  mes "You sprinkle a small amount of flour on the murderweapon."
+  mes "The murderweapon is now coated with a thin layer of flour."
+  end
+
+mm_paper_dagger:
+  swap murderweapondust murderweapon
+  swap murderpaper murderfingerprint1
+  mes "You use the flypaper on the floury dagger."
+  mes "You have a clean impression of the murderer's finger prints."
+  end
+
+mm_anna:
+  if var progress >= 2 -> mm_family_done
+  ifnot var progress == 1 -> mm_anna_ignore
+  player "I'm here to help the guards with their investigation."
+  npc "Oh really? What do you want to know then?"
+  if var mm_thread == 1 & var mm_poison >= 1 -> mm_anna_menu4
+  if var mm_thread == 1 -> mm_anna_menu_thread
+  if var mm_poison >= 1 -> mm_anna_menu_poison
+  menu
+    "Who do you think is responsible?" -> mm_anna_who
+    "Where were you when the murder happened?" -> mm_anna_where
+
+mm_anna_menu4:
+  menu
+    "Who do you think is responsible?" -> mm_anna_who
+    "Where were you when the murder happened?" -> mm_anna_where
+    "Do you recognise this thread?" -> mm_anna_thread
+    "Why'd you buy poison the other day?" -> mm_anna_poison
+
+mm_anna_menu_thread:
+  menu
+    "Who do you think is responsible?" -> mm_anna_who
+    "Where were you when the murder happened?" -> mm_anna_where
+    "Do you recognise this thread?" -> mm_anna_thread
+
+mm_anna_menu_poison:
+  menu
+    "Who do you think is responsible?" -> mm_anna_who
+    "Where were you when the murder happened?" -> mm_anna_where
+    "Why'd you buy poison the other day?" -> mm_anna_poison
+
+mm_anna_ignore:
+  mes "She is ignoring you."
+  end
+
+mm_anna_who:
+  player "Who do you think is responsible?"
+  npc "It was clearly an intruder."
+  player "Well, I don't think it was."
+  npc "It was one of our lazy servants then."
+  end
+
+mm_anna_where:
+  player "Where were you when the murder happened?"
+  npc "In the library. No one else was there so you'll just have to take my word for it."
+  end
+
+mm_anna_thread:
+  player "Do you recognise this thread?"
+  mesbox "You show Anna the thread from the study."
+  if has murderthreadg -> mm_anna_thread_match
+  npc "Not really, no. Thread is fairly common."
+  end
+
+mm_anna_thread_match:
+  npc "It's some Green thread. It's not exactly uncommon is it? My trousers are made of the same material."
+  end
+
+mm_anna_poison:
+  player "Why'd you buy poison the other day?"
+  npc "That useless Gardener Stanford has let his compost heap fester. It's an eyesore to the garden! So I bought some poison from a travelling salesman so that I could kill off some of the wildlife living in it."
+  ifnot var murdersus == 1 & var mm_poison == 1 -> end
+  set mm_poison 2
+  end
+
+mm_loc_anna:
+  ifnot var progress == 1 -> mm_permission
+  ifnot var mm_poison >= 2 -> mm_loc_anna_look
+  if var murdersus == 1 -> mm_loc_anna_clean
+  mesbox "There is a faint smell of poison behind the smell of the compost."
+  end
+
+mm_loc_anna_look:
+  mes "It's a heap of compost."
+  end
+
+mm_loc_anna_clean:
+  set mm_poison 3
+  mesbox "The compost is teeming with maggots. Somebody should really do something about it. It's certainly clear nobody's used poison here."
+  end
+
+mm_barrel_anna:
+  ifnot var progress == 1 -> mm_permission
+  if has murdernecklace -> mm_barrel_anna_have
+  if has murdernecklacedust -> mm_barrel_anna_have
+  give murdernecklace 1
+  mesbox "There's something shiny hidden at the bottom. You take Anna's Silver Necklace."
+  end
+
+mm_barrel_anna_have:
+  mes "I already have Anna's Necklace."
+  end
+
+mm_flour_anna:
+  swap murdernecklace murdernecklacedust
+  swap pot_flour pot_empty
+  mes "You sprinkle the flour on Anna's necklace."
+  mes "The necklace is now coated with a thin layer of flour."
+  end
+
+mm_paper_anna:
+  swap murdernecklacedust murdernecklace
+  swap murderpaper murderfingerprinta
+  mes "You use the flypaper on the flour covered necklace."
+  mes "You have a clean impression of Anna's finger prints."
+  end
+
+mm_print_anna:
+  if var murdersus == 1 -> mm_print_anna_match
+  take murderfingerprinta 1
+  mesbox "They don't seem to be the same. I guess that clears Anna of the crime. You destroy the useless fingerprint."
+  end
+
+mm_print_anna_match:
+  mes "The finger prints are an exact match to Anna's."
+  set mm_prints 1
+  swap murderfingerprint1 murderfingerprint
+  end
+
+mm_proof_print_anna:
+  player "I have the finger prints of the culprit!"
+  player "I have Anna's finger prints here. You can see for yourself they match the finger prints on the murder weapon exactly."
+  mesbox "You show the guard the finger prints evidence."
+  npc "... I'm impressed. How on earth did you think of something like that? I've never heard of such a technique for finding criminals before!"
+  npc "This will come in very handy in the future but we can't arrest someone on just this. I'm afraid you'll still need to find more evidence before we can close this case completely."
+  end
+
+mm_proof_poison_anna:
+  player "I have proof that Anna is lying about the poison."
+  npc "Oh really? How did you get that?"
+  mesbox "You tell the guard about the compost heap."
+  npc "Hmm. That's some good detective work there. We need more evidence before we can close the case though. Keep up the good work!"
+  end
+
+mm_proof_all_anna:
+  player "I have conclusive proof who the killer was."
+  npc "You do? That's excellent work. Let's hear it then."
+  player "I don't think it was an intruder, and I don't think Lord Sinclair was killed by being stabbed."
+  npc "Hmmm? Really? Why not?"
+  player "Nobody heard the guard dog barking, which it would have if it had been an intruder who was responsible."
+  player "Nobody heard any signs of a struggle either. I think the knife was there to throw suspicion away from the real culprit."
+  npc "Yes, that makes sense. But who did do it then?"
+  mesbox "You prove to the guard the thread matches Anna's clothes."
+  npc "Yes, I'd have to agree with that... but we need more evidence!"
+  mesbox "You prove to the guard Anna did not use poison on the compost heap."
+  npc "Excellent work - have you considered a career as a detective? But I'm afraid it's still not quite enough..."
+  mesbox "You match Anna's finger prints with those on the dagger found in the body of Lord Sinclair."
+  npc "Yes. There's no doubt about it. It must have been Anna who killed her father. All of the guards must congratulate you on your excellent work in helping us to solve this case."
+  npc "We don't have many murders here in RuneScape and I'm afraid we wouldn't have been able to solve it by ourselves. We will hold her here under house arrest until such time as we bring her to trial."
+  goto mm_handover
+
+mm_bob:
+  if var progress >= 2 -> mm_family_done
+  ifnot var progress == 1 -> mm_bob_ignore
+  player "I'm here to help the guards with their investigation."
+  npc "I suppose I had better talk to you then."
+  if var mm_thread == 1 & var mm_poison >= 1 -> mm_bob_menu4
+  if var mm_thread == 1 -> mm_bob_menu_thread
+  if var mm_poison >= 1 -> mm_bob_menu_poison
+  menu
+    "Who do you think is responsible?" -> mm_bob_who
+    "Where were you when the murder happened?" -> mm_bob_where
+
+mm_bob_menu4:
+  menu
+    "Who do you think is responsible?" -> mm_bob_who
+    "Where were you when the murder happened?" -> mm_bob_where
+    "Do you recognise this thread?" -> mm_bob_thread
+    "Why'd you buy poison the other day?" -> mm_bob_poison
+
+mm_bob_menu_thread:
+  menu
+    "Who do you think is responsible?" -> mm_bob_who
+    "Where were you when the murder happened?" -> mm_bob_where
+    "Do you recognise this thread?" -> mm_bob_thread
+
+mm_bob_menu_poison:
+  menu
+    "Who do you think is responsible?" -> mm_bob_who
+    "Where were you when the murder happened?" -> mm_bob_where
+    "Why'd you buy poison the other day?" -> mm_bob_poison
+
+mm_bob_ignore:
+  mes "He is ignoring you."
+  end
+
+mm_bob_who:
+  player "Who do you think is responsible?"
+  npc "I don't really care as long as no one thinks it's me. Maybe it was that strange poison seller who headed towards the seers village."
+  end
+
+mm_bob_where:
+  player "Where were you when the murder happened?"
+  npc "I was walking by myself in the garden."
+  player "And can anyone vouch for that?"
+  npc "No. But I was."
+  end
+
+mm_bob_thread:
+  player "Do you recognise this thread?"
+  mesbox "You show him the thread you discovered."
+  if has murderthreadr -> mm_bob_thread_match
+  npc "It's some thread. great clue. No, really."
+  end
+
+mm_bob_thread_match:
+  npc "It's some red thread. I suppose you think that's some kind of clue? It looks like the material my trousers are made of"
+  end
+
+mm_bob_poison:
+  player "Why'd you buy poison the other day?"
+  npc "What's it to you anyway?"
+  npc "If you absolutely must know, we had a problem with the beehive in the garden, and as all of our servants are so pathetically useless, I decided I would deal with it myself. So I did."
+  ifnot var murdersus == 2 & var mm_poison == 1 -> end
+  set mm_poison 2
+  end
+
+mm_loc_bob:
+  ifnot var progress == 1 -> mm_permission
+  ifnot var mm_poison >= 2 -> mm_loc_bob_look
+  if var murdersus == 2 -> mm_loc_bob_clean
+  mesbox "The hive is empty. There are a few dead bees and a faint smell of poison."
+  end
+
+mm_loc_bob_look:
+  mes "It's a very old beehive."
+  end
+
+mm_loc_bob_clean:
+  set mm_poison 3
+  mesbox "The beehive buzzes with activity. These bees definitely don't seem poisoned at all."
+  end
+
+mm_barrel_bob:
+  ifnot var progress == 1 -> mm_permission
+  if has murdercup -> mm_barrel_bob_have
+  if has murdercupdust -> mm_barrel_bob_have
+  give murdercup 1
+  mesbox "There's something shiny hidden at the bottom. You take Bob's silver cup."
+  end
+
+mm_barrel_bob_have:
+  mes "I already have Bob's cup."
+  end
+
+mm_flour_bob:
+  swap murdercup murdercupdust
+  swap pot_flour pot_empty
+  mes "You sprinkle the flour on Bob's cup."
+  mes "The cup is now coated with a thin layer of flour."
+  end
+
+mm_paper_bob:
+  swap murdercupdust murdercup
+  swap murderpaper murderfingerprintb
+  mes "You use the flypaper on the flour covered cup."
+  mes "You have a clean impression of Bob's finger prints."
+  end
+
+mm_print_bob:
+  if var murdersus == 2 -> mm_print_bob_match
+  take murderfingerprintb 1
+  mesbox "They don't seem to be the same. I guess that clears Bob of the crime. You destroy the useless fingerprint."
+  end
+
+mm_print_bob_match:
+  mes "The finger prints are an exact match to Bob's."
+  set mm_prints 1
+  swap murderfingerprint1 murderfingerprint
+  end
+
+mm_proof_print_bob:
+  player "I have the finger prints of the culprit!"
+  player "I have Bob's finger prints here. You can see for yourself they match the finger prints on the murder weapon exactly."
+  mesbox "You show the guard the finger prints evidence."
+  npc "... I'm impressed. How on earth did you think of something like that? I've never heard of such a technique for finding criminals before!"
+  npc "This will come in very handy in the future but we can't arrest someone on just this. I'm afraid you'll still need to find more evidence before we can close this case completely."
+  end
+
+mm_proof_poison_bob:
+  player "I have proof that Bob is lying about the poison."
+  npc "Oh really? How did you get that?"
+  mesbox "You tell the guard about the beehive."
+  npc "Hmm. That's some good detective work there. We need more evidence before we can close the case though. Keep up the good work!"
+  end
+
+mm_proof_all_bob:
+  player "I have conclusive proof who the killer was."
+  npc "You do? That's excellent work. Let's hear it then."
+  player "I don't think it was an intruder, and I don't think Lord Sinclair was killed by being stabbed."
+  npc "Hmmm? Really? Why not?"
+  player "Nobody heard the guard dog barking, which it would have if it had been an intruder who was responsible."
+  player "Nobody heard any signs of a struggle either. I think the knife was there to throw suspicion away from the real culprit."
+  npc "Yes, that makes sense. But who did do it then?"
+  mesbox "You prove to the guard the thread matches Bob's clothes."
+  npc "Yes, I'd have to agree with that... but we need more evidence!"
+  mesbox "You prove to the guard Bob did not use poison on the beehive."
+  npc "Excellent work - have you considered a career as a detective? But I'm afraid it's still not quite enough..."
+  mesbox "You match Bob's finger prints with those on the dagger found in the body of Lord Sinclair."
+  npc "Yes. There's no doubt about it. It must have been Bob who killed his father. All of the guards must congratulate you on your excellent work in helping us to solve this case."
+  npc "We don't have many murders here in RuneScape and I'm afraid we wouldn't have been able to solve it by ourselves. We will hold him here under house arrest until such time as we bring him to trial."
+  goto mm_handover
+
+mm_carol:
+  if var progress >= 2 -> mm_family_done
+  ifnot var progress == 1 -> mm_carol_ignore
+  player "I'm here to help the guards with their investigation."
+  npc "Well, ask what you want to know then."
+  if var mm_thread == 1 & var mm_poison >= 1 -> mm_carol_menu4
+  if var mm_thread == 1 -> mm_carol_menu_thread
+  if var mm_poison >= 1 -> mm_carol_menu_poison
+  menu
+    "Who do you think is responsible?" -> mm_carol_who
+    "Where were you when the murder happened?" -> mm_carol_where
+
+mm_carol_menu4:
+  menu
+    "Who do you think is responsible?" -> mm_carol_who
+    "Where were you when the murder happened?" -> mm_carol_where
+    "Do you recognise this thread?" -> mm_carol_thread
+    "Why'd you buy poison the other day?" -> mm_carol_poison
+
+mm_carol_menu_thread:
+  menu
+    "Who do you think is responsible?" -> mm_carol_who
+    "Where were you when the murder happened?" -> mm_carol_where
+    "Do you recognise this thread?" -> mm_carol_thread
+
+mm_carol_menu_poison:
+  menu
+    "Who do you think is responsible?" -> mm_carol_who
+    "Where were you when the murder happened?" -> mm_carol_where
+    "Why'd you buy poison the other day?" -> mm_carol_poison
+
+mm_carol_ignore:
+  mes "She is ignoring you."
+  end
+
+mm_carol_who:
+  player "Who do you think is responsible?"
+  npc "I don't know. I think it's very convenient that you have arrived here so soon after it happened. Maybe it was you."
+  end
+
+mm_carol_where:
+  player "Where were you when the murder happened?"
+  npc "Why? Are you accusing me of something? You seem to have a very high opinion of yourself I was in my room if you must know, alone."
+  end
+
+mm_carol_thread:
+  player "Do you recognise this thread?"
+  mesbox "You show Carol the thread found at the crime scene."
+  if has murderthreadr -> mm_carol_thread_match
+  npc "It's some thread. Sorry, do you have a point here? Or do you just enjoy wasting peoples time?"
+  end
+
+mm_carol_thread_match:
+  npc "It's some red thread... it kind of looks like the Same material as my trousers. But obviously it's not."
+  end
+
+mm_carol_poison:
+  player "Why'd you buy poison the other day?"
+  npc "I don't see what on earth it has to do with you, but the drain outside was"
+  npc "blocked, and as nobody else here has the intelligence to even unblock a simple drain I felt I had to do it myself."
+  ifnot var murdersus == 3 & var mm_poison == 1 -> end
+  set mm_poison 2
+  end
+
+mm_loc_carol:
+  ifnot var progress == 1 -> mm_permission
+  ifnot var mm_poison >= 2 -> mm_loc_carol_look
+  if var murdersus == 3 -> mm_loc_carol_clean
+  mesbox "The drain seems to have been recently cleaned. You can still smell the faint aroma of poison."
+  end
+
+mm_loc_carol_look:
+  mes "It's the drains from the kitchen."
+  end
+
+mm_loc_carol_clean:
+  set mm_poison 3
+  mesbox "The drain is totally blocked. It really stinks. No, it REALLY smells bad. It's certainly clear nobody's cleaned it recently."
+  end
+
+mm_barrel_carol:
+  ifnot var progress == 1 -> mm_permission
+  if has murderbottle -> mm_barrel_carol_have
+  if has murderbottledust -> mm_barrel_carol_have
+  give murderbottle 1
+  mesbox "There's something shiny hidden at the bottom. You take Carol's silver bottle."
+  end
+
+mm_barrel_carol_have:
+  mes "I already have Carol's bottle."
+  end
+
+mm_flour_carol:
+  swap murderbottle murderbottledust
+  swap pot_flour pot_empty
+  mes "You sprinkle the flour on Carol's bottle."
+  mes "The bottle is now coated with a thin layer of flour."
+  end
+
+mm_paper_carol:
+  swap murderbottledust murderbottle
+  swap murderpaper murderfingerprintc
+  mes "You use the flypaper on the flour covered bottle."
+  mes "You have a clean impression of Carol's finger prints."
+  end
+
+mm_print_carol:
+  if var murdersus == 3 -> mm_print_carol_match
+  take murderfingerprintc 1
+  mesbox "They don't seem to be the same. I guess that clears Carol of the crime. You destroy the useless fingerprint."
+  end
+
+mm_print_carol_match:
+  mes "The finger prints are an exact match to Carol's."
+  set mm_prints 1
+  swap murderfingerprint1 murderfingerprint
+  end
+
+mm_proof_print_carol:
+  player "I have the finger prints of the culprit!"
+  player "I have Carol's finger prints here. You can see for yourself they match the finger prints on the murder weapon exactly."
+  mesbox "You show the guard the finger prints evidence."
+  npc "... I'm impressed. How on earth did you think of something like that? I've never heard of such a technique for finding criminals before!"
+  npc "This will come in very handy in the future but we can't arrest someone on just this. I'm afraid you'll still need to find more evidence before we can close this case completely."
+  end
+
+mm_proof_poison_carol:
+  player "I have proof that Carol is lying about the poison."
+  npc "Oh really? How did you get that?"
+  mesbox "You tell the guard about the drain."
+  npc "Hmm. That's some good detective work there. We need more evidence before we can close the case though. Keep up the good work!"
+  end
+
+mm_proof_all_carol:
+  player "I have conclusive proof who the killer was."
+  npc "You do? That's excellent work. Let's hear it then."
+  player "I don't think it was an intruder, and I don't think Lord Sinclair was killed by being stabbed."
+  npc "Hmmm? Really? Why not?"
+  player "Nobody heard the guard dog barking, which it would have if it had been an intruder who was responsible."
+  player "Nobody heard any signs of a struggle either. I think the knife was there to throw suspicion away from the real culprit."
+  npc "Yes, that makes sense. But who did do it then?"
+  mesbox "You prove to the guard the thread matches Carol's clothes."
+  npc "Yes, I'd have to agree with that... but we need more evidence!"
+  mesbox "You prove to the guard Carol did not use poison on the drain."
+  npc "Excellent work - have you considered a career as a detective? But I'm afraid it's still not quite enough..."
+  mesbox "You match Carol's finger prints with those on the dagger found in the body of Lord Sinclair."
+  npc "Yes. There's no doubt about it. It must have been Carol who killed her father. All of the guards must congratulate you on your excellent work in helping us to solve this case."
+  npc "We don't have many murders here in RuneScape and I'm afraid we wouldn't have been able to solve it by ourselves. We will hold her here under house arrest until such time as we bring her to trial."
+  goto mm_handover
+
+mm_david:
+  if var progress >= 2 -> mm_family_done
+  ifnot var progress == 1 -> mm_david_ignore
+  player "I'm here to help the guards with their investigation."
+  npc "And? Make this quick, I have better things to do than be interrogated by halfwits all day."
+  if var mm_thread == 1 & var mm_poison >= 1 -> mm_david_menu4
+  if var mm_thread == 1 -> mm_david_menu_thread
+  if var mm_poison >= 1 -> mm_david_menu_poison
+  menu
+    "Who do you think is responsible?" -> mm_david_who
+    "Where were you when the murder happened?" -> mm_david_where
+
+mm_david_menu4:
+  menu
+    "Who do you think is responsible?" -> mm_david_who
+    "Where were you when the murder happened?" -> mm_david_where
+    "Do you recognise this thread?" -> mm_david_thread
+    "Why'd you buy poison the other day?" -> mm_david_poison
+
+mm_david_menu_thread:
+  menu
+    "Who do you think is responsible?" -> mm_david_who
+    "Where were you when the murder happened?" -> mm_david_where
+    "Do you recognise this thread?" -> mm_david_thread
+
+mm_david_menu_poison:
+  menu
+    "Who do you think is responsible?" -> mm_david_who
+    "Where were you when the murder happened?" -> mm_david_where
+    "Why'd you buy poison the other day?" -> mm_david_poison
+
+mm_david_ignore:
+  mes "He is ignoring you."
+  end
+
+mm_david_who:
+  player "Who do you think is responsible?"
+  npc "I don't really know or care. Frankly, the old man deserved to die."
+  npc "There was a suspicious red headed man who came to the house the other day selling poison now I think about it. Last I saw he was headed towards the tavern in the Seers village."
+  end
+
+mm_david_where:
+  player "Where were you when the murder happened?"
+  npc "That is none of your business. Are we finished now, or are you just going to stand there irritating me with your idiotic questions all day?"
+  end
+
+mm_david_thread:
+  player "Do you recognise this thread?"
+  mesbox "You show him the thread you found on the study window"
+  if has murderthreadg -> mm_david_thread_match
+  npc "No. Can I go yet? Your face irritates me."
+  end
+
+mm_david_thread_match:
+  npc "It's some Green thread, like my trousers are made of. Are you finished? I'm not sure which I dislike more about you, your face or your general bad odour"
+  end
+
+mm_david_poison:
+  player "Why'd you buy poison the other day?"
+  npc "There was a nest of spiders upstairs between the two servants' quarters. Obviously I had to kill them before our pathetic servants whined at my father some more."
+  npc "Honestly, it's like they expect to be treated like royalty! If I had my way I would fire the whole workshy lot of them!"
+  ifnot var murdersus == 4 & var mm_poison == 1 -> end
+  set mm_poison 2
+  end
+
+mm_loc_david:
+  ifnot var progress == 1 -> mm_permission
+  ifnot var mm_poison >= 2 -> mm_loc_david_look
+  if var murdersus == 4 -> mm_loc_david_clean
+  mesbox "A faint smell of poison and a few dead spiders is all that remains of the spiders nest."
+  end
+
+mm_loc_david_look:
+  mes "It looks like a spiders' nest of some kind..."
+  end
+
+mm_loc_david_clean:
+  set mm_poison 3
+  mesbox "There is a spiders' nest here. You estimate there must be at least a few hundred spiders ready to hatch. It's certainly clear nobody's used poison here."
+  end
+
+mm_barrel_david:
+  ifnot var progress == 1 -> mm_permission
+  if has murderbook -> mm_barrel_david_have
+  if has murderbookdust -> mm_barrel_david_have
+  give murderbook 1
+  mesbox "There's something shiny hidden at the bottom. You take David's silver book."
+  end
+
+mm_barrel_david_have:
+  mes "I already have David's book."
+  end
+
+mm_flour_david:
+  swap murderbook murderbookdust
+  swap pot_flour pot_empty
+  mes "You sprinkle the flour on David's book."
+  mes "The Book is now coated with a thin layer of flour."
+  end
+
+mm_paper_david:
+  swap murderbookdust murderbook
+  swap murderpaper murderfingerprintd
+  mes "You use the flypaper on the flour covered book."
+  mes "You have a clean impression of David's finger prints."
+  end
+
+mm_print_david:
+  if var murdersus == 4 -> mm_print_david_match
+  take murderfingerprintd 1
+  mesbox "They don't seem to be the same. I guess that clears David of the crime. You destroy the useless fingerprint."
+  end
+
+mm_print_david_match:
+  mes "The finger prints are an exact match to David's."
+  set mm_prints 1
+  swap murderfingerprint1 murderfingerprint
+  end
+
+mm_proof_print_david:
+  player "I have the finger prints of the culprit!"
+  player "I have David's finger prints here. You can see for yourself they match the finger prints on the murder weapon exactly."
+  mesbox "You show the guard the finger prints evidence."
+  npc "... I'm impressed. How on earth did you think of something like that? I've never heard of such a technique for finding criminals before!"
+  npc "This will come in very handy in the future but we can't arrest someone on just this. I'm afraid you'll still need to find more evidence before we can close this case completely."
+  end
+
+mm_proof_poison_david:
+  player "I have proof that David is lying about the poison."
+  npc "Oh really? How did you get that?"
+  mesbox "You tell the guard about the spiders nest."
+  npc "Hmm. That's some good detective work there. We need more evidence before we can close the case though. Keep up the good work!"
+  end
+
+mm_proof_all_david:
+  player "I have conclusive proof who the killer was."
+  npc "You do? That's excellent work. Let's hear it then."
+  player "I don't think it was an intruder, and I don't think Lord Sinclair was killed by being stabbed."
+  npc "Hmmm? Really? Why not?"
+  player "Nobody heard the guard dog barking, which it would have if it had been an intruder who was responsible."
+  player "Nobody heard any signs of a struggle either. I think the knife was there to throw suspicion away from the real culprit."
+  npc "Yes, that makes sense. But who did do it then?"
+  mesbox "You prove to the guard the thread matches David's clothes."
+  npc "Yes, I'd have to agree with that... but we need more evidence!"
+  mesbox "You prove to the guard David did not use poison on the spiders nest."
+  npc "Excellent work - have you considered a career as a detective? But I'm afraid it's still not quite enough..."
+  mesbox "You match David's finger prints with those on the dagger found in the body of Lord Sinclair."
+  npc "Yes. There's no doubt about it. It must have been David who killed his father. All of the guards must congratulate you on your excellent work in helping us to solve this case."
+  npc "We don't have many murders here in RuneScape and I'm afraid we wouldn't have been able to solve it by ourselves. We will hold him here under house arrest until such time as we bring him to trial."
+  goto mm_handover
+
+mm_elizabeth:
+  if var progress >= 2 -> mm_family_done
+  ifnot var progress == 1 -> mm_elizabeth_ignore
+  player "I'm here to help the guards with their investigation."
+  npc "What's so important you need to bother me with then?"
+  if var mm_thread == 1 & var mm_poison >= 1 -> mm_elizabeth_menu4
+  if var mm_thread == 1 -> mm_elizabeth_menu_thread
+  if var mm_poison >= 1 -> mm_elizabeth_menu_poison
+  menu
+    "Who do you think is responsible?" -> mm_elizabeth_who
+    "Where were you when the murder happened?" -> mm_elizabeth_where
+
+mm_elizabeth_menu4:
+  menu
+    "Who do you think is responsible?" -> mm_elizabeth_who
+    "Where were you when the murder happened?" -> mm_elizabeth_where
+    "Do you recognise this thread?" -> mm_elizabeth_thread
+    "Why'd you buy poison the other day?" -> mm_elizabeth_poison
+
+mm_elizabeth_menu_thread:
+  menu
+    "Who do you think is responsible?" -> mm_elizabeth_who
+    "Where were you when the murder happened?" -> mm_elizabeth_where
+    "Do you recognise this thread?" -> mm_elizabeth_thread
+
+mm_elizabeth_menu_poison:
+  menu
+    "Who do you think is responsible?" -> mm_elizabeth_who
+    "Where were you when the murder happened?" -> mm_elizabeth_where
+    "Why'd you buy poison the other day?" -> mm_elizabeth_poison
+
+mm_elizabeth_ignore:
+  mes "She is ignoring you."
+  end
+
+mm_elizabeth_who:
+  player "Who do you think is responsible?"
+  npc "Could have been anyone. The old man was an idiot. He's been asking for it for years."
+  end
+
+mm_elizabeth_where:
+  player "Where were you when the murder happened?"
+  npc "I was out."
+  player "Care to be any more specific?"
+  npc "Not really. I don't have to justify myself to the likes of you, you know. I know the King personally you know. Now are we finished here?"
+  end
+
+mm_elizabeth_thread:
+  player "Do you recognise this thread?"
+  mesbox "You show her the thread from the study window."
+  if has murderthreadb -> mm_elizabeth_thread_match
+  npc "It's some thread. You're not very good at this whole investigation thing are you?"
+  end
+
+mm_elizabeth_thread_match:
+  npc "Looks like Blue thread to me. If you can't work that out for yourself I don't hold much hope of you solving this crime."
+  player "It looks a lot like the material your trousers are made of doesn't it?"
+  npc "I suppose it does. So what?"
+  end
+
+mm_elizabeth_poison:
+  player "Why'd you buy poison the other day?"
+  npc "There was a nest of mosquitos under the fountain in the garden, which I killed with poison the other day. You can see for yourself if you're capable of managing that, which I somehow doubt."
+  player "I hate mosquitos!"
+  npc "Doesn't everyone?"
+  ifnot var murdersus == 5 & var mm_poison == 1 -> end
+  set mm_poison 2
+  end
+
+mm_loc_elizabeth:
+  ifnot var progress == 1 -> mm_permission
+  ifnot var mm_poison >= 2 -> mm_loc_elizabeth_look
+  if var murdersus == 5 -> mm_loc_elizabeth_clean
+  mesbox "There are a lot of dead mosquitos around the base of the fountain. A faint smell of poison is in the air, but the water seems clean."
+  end
+
+mm_loc_elizabeth_look:
+  mes "A fountain with large numbers of insects around the base."
+  end
+
+mm_loc_elizabeth_clean:
+  mesbox "The fountain is swarming with mosquitos. There's a nest of them underneath the fountain."
+  player "I hate mosquitos, they're so annoying!"
+  set mm_poison 3
+  mesbox "It's certainly clear nobody's used poison here."
+  end
+
+mm_barrel_elizabeth:
+  ifnot var progress == 1 -> mm_permission
+  if has murderneedle -> mm_barrel_elizabeth_have
+  if has murderneedledust -> mm_barrel_elizabeth_have
+  give murderneedle 1
+  mesbox "There's something shiny hidden at the bottom. You take Elizabeth's silver needle."
+  end
+
+mm_barrel_elizabeth_have:
+  mes "I already have Elizabeth's needle."
+  end
+
+mm_flour_elizabeth:
+  swap murderneedle murderneedledust
+  swap pot_flour pot_empty
+  mes "You sprinkle the flour on Elizabeth's needle."
+  mes "The Needle is now coated with a thin layer of flour."
+  end
+
+mm_paper_elizabeth:
+  swap murderneedledust murderneedle
+  swap murderpaper murderfingerprinte
+  mes "You use the flypaper on the flour covered needle."
+  mes "You have a clean impression of Elizabeth's finger prints."
+  end
+
+mm_print_elizabeth:
+  if var murdersus == 5 -> mm_print_elizabeth_match
+  take murderfingerprinte 1
+  mesbox "They don't seem to be the same. I guess that clears Elizabeth of the crime. You destroy the useless fingerprint."
+  end
+
+mm_print_elizabeth_match:
+  mes "The finger prints are an exact match to Elizabeth's."
+  set mm_prints 1
+  swap murderfingerprint1 murderfingerprint
+  end
+
+mm_proof_print_elizabeth:
+  player "I have the finger prints of the culprit!"
+  player "I have Elizabeth's finger prints here. You can see for yourself they match the finger prints on the murder weapon exactly."
+  mesbox "You show the guard the finger prints evidence."
+  npc "... I'm impressed. How on earth did you think of something like that? I've never heard of such a technique for finding criminals before!"
+  npc "This will come in very handy in the future but we can't arrest someone on just this. I'm afraid you'll still need to find more evidence before we can close this case completely."
+  end
+
+mm_proof_poison_elizabeth:
+  player "I have proof that Elizabeth is lying about the poison."
+  npc "Oh really? How did you get that?"
+  mesbox "You tell the guard about the mosquitos at the fountain."
+  npc "Hmm. That's some good detective work there. We need more evidence before we can close the case though. Keep up the good work!"
+  end
+
+mm_proof_all_elizabeth:
+  player "I have conclusive proof who the killer was."
+  npc "You do? That's excellent work. Let's hear it then."
+  player "I don't think it was an intruder, and I don't think Lord Sinclair was killed by being stabbed."
+  npc "Hmmm? Really? Why not?"
+  player "Nobody heard the guard dog barking, which it would have if it had been an intruder who was responsible."
+  player "Nobody heard any signs of a struggle either. I think the knife was there to throw suspicion away from the real culprit."
+  npc "Yes, that makes sense. But who did do it then?"
+  mesbox "You prove to the guard the thread matches Elizabeth's clothes."
+  npc "Yes, I'd have to agree with that... but we need more evidence!"
+  mesbox "You prove to the guard Elizabeth did not use poison on the fountain."
+  npc "Excellent work - have you considered a career as a detective? But I'm afraid it's still not quite enough..."
+  mesbox "You match Elizabeth's finger prints with those on the dagger found in the body of Lord Sinclair."
+  npc "Yes. There's no doubt about it. It must have been Elizabeth who killed her father. All of the guards must congratulate you on your excellent work in helping us to solve this case."
+  npc "We don't have many murders here in RuneScape and I'm afraid we wouldn't have been able to solve it by ourselves. We will hold her here under house arrest until such time as we bring her to trial."
+  goto mm_handover
+
+mm_frank:
+  if var progress >= 2 -> mm_family_done
+  ifnot var progress == 1 -> mm_frank_ignore
+  player "I'm here to help the guards with their investigation."
+  npc "Good for you. Now what do you want?"
+  npc "...And can you spare me any money? I'm a little short..."
+  if var mm_thread == 1 & var mm_poison >= 1 -> mm_frank_menu4
+  if var mm_thread == 1 -> mm_frank_menu_thread
+  if var mm_poison >= 1 -> mm_frank_menu_poison
+  menu
+    "Who do you think is responsible?" -> mm_frank_who
+    "Where were you when the murder happened?" -> mm_frank_where
+
+mm_frank_menu4:
+  menu
+    "Who do you think is responsible?" -> mm_frank_who
+    "Where were you when the murder happened?" -> mm_frank_where
+    "Do you recognise this thread?" -> mm_frank_thread
+    "Why'd you buy poison the other day?" -> mm_frank_poison
+
+mm_frank_menu_thread:
+  menu
+    "Who do you think is responsible?" -> mm_frank_who
+    "Where were you when the murder happened?" -> mm_frank_where
+    "Do you recognise this thread?" -> mm_frank_thread
+
+mm_frank_menu_poison:
+  menu
+    "Who do you think is responsible?" -> mm_frank_who
+    "Where were you when the murder happened?" -> mm_frank_where
+    "Why'd you buy poison the other day?" -> mm_frank_poison
+
+mm_frank_ignore:
+  mes "He is ignoring you."
+  end
+
+mm_frank_who:
+  player "Who do you think is responsible?"
+  npc "I don't know."
+  npc "You don't know how long it takes an inheritance to come through do you? I could really use that money pretty soon..."
+  end
+
+mm_frank_where:
+  player "Where were you when the murder happened?"
+  npc "I don't know, somewhere around here probably."
+  npc "Could you spare me a few coins? I'll be able to pay you double tomorrow it's just there's this poker night tonight in town..."
+  end
+
+mm_frank_thread:
+  player "Do you recognise this thread?"
+  mesbox "Frank examines the thread from the crime scene."
+  if has murderthreadb -> mm_frank_thread_match
+  npc "It looks like thread to me, but I'm not exactly an expert. Is it worth something? Can I have it? Actually, can you spare me a few gold?"
+  end
+
+mm_frank_thread_match:
+  npc "It kind of looks like the same material as my trousers are made of... same colour anyway. Think it's worth anything? Can I have it? Or just some money?"
+  end
+
+mm_frank_poison:
+  player "Why'd you buy poison the other day?"
+  npc "Would you like to buy some? I'm kind of strapped for cash right now, I'll sell it to you cheap, it's hardly been used at all."
+  npc "I just used a bit to clean that family crest outside up a bit. Do you think I can get much money For the family crest, actually? It's cleaned up a bit now."
+  ifnot var murdersus == 6 & var mm_poison == 1 -> end
+  set mm_poison 2
+  end
+
+mm_loc_frank:
+  ifnot var progress == 1 -> mm_permission
+  ifnot var mm_poison >= 2 -> mm_loc_frank_look
+  if var murdersus == 6 -> mm_loc_frank_clean
+  mesbox "The Sinclair family crest. It's shiny and freshly polished and has a slight smell of poison."
+  end
+
+mm_loc_frank_look:
+  mes "The Sinclair Family Crest is hung up here."
+  end
+
+mm_loc_frank_clean:
+  set mm_poison 3
+  mesbox "It looks like the Sinclair family crest but it is very dirty. You can barely make it out under all of the grime. It's certainly clear nobody's cleaned it recently."
+  end
+
+mm_barrel_frank:
+  ifnot var progress == 1 -> mm_permission
+  if has murderpot -> mm_barrel_frank_have
+  if has murderpotdust -> mm_barrel_frank_have
+  give murderpot 1
+  mesbox "There's something shiny hidden at the bottom. You take Frank's silver pot."
+  end
+
+mm_barrel_frank_have:
+  mes "I already have Frank's pot."
+  end
+
+mm_flour_frank:
+  swap murderpot murderpotdust
+  swap pot_flour pot_empty
+  mes "You sprinkle the flour on Frank's pot."
+  mes "The Pot is now coated with a thin layer of flour."
+  end
+
+mm_paper_frank:
+  swap murderpotdust murderpot
+  swap murderpaper murderfingerprintf
+  mes "You use the flypaper on the flour covered pot."
+  mes "You have a clean impression of Frank's finger prints."
+  end
+
+mm_print_frank:
+  if var murdersus == 6 -> mm_print_frank_match
+  take murderfingerprintf 1
+  mesbox "They don't seem to be the same. I guess that clears Frank of the crime. You destroy the useless fingerprint."
+  end
+
+mm_print_frank_match:
+  mes "The finger prints are an exact match to Frank's."
+  set mm_prints 1
+  swap murderfingerprint1 murderfingerprint
+  end
+
+mm_proof_print_frank:
+  player "I have the finger prints of the culprit!"
+  player "I have Frank's finger prints here. You can see for yourself they match the finger prints on the murder weapon exactly."
+  mesbox "You show the guard the finger prints evidence."
+  npc "... I'm impressed. How on earth did you think of something like that? I've never heard of such a technique for finding criminals before!"
+  npc "This will come in very handy in the future but we can't arrest someone on just this. I'm afraid you'll still need to find more evidence before we can close this case completely."
+  end
+
+mm_proof_poison_frank:
+  player "I have proof that Frank is lying about the poison."
+  npc "Oh really? How did you get that?"
+  mesbox "You tell the guard about the tarnished Sinclair Crest."
+  npc "Hmm. That's some good detective work there. We need more evidence before we can close the case though. Keep up the good work!"
+  end
+
+mm_proof_all_frank:
+  player "I have conclusive proof who the killer was."
+  npc "You do? That's excellent work. Let's hear it then."
+  player "I don't think it was an intruder, and I don't think Lord Sinclair was killed by being stabbed."
+  npc "Hmmm? Really? Why not?"
+  player "Nobody heard the guard dog barking, which it would have if it had been an intruder who was responsible."
+  player "Nobody heard any signs of a struggle either. I think the knife was there to throw suspicion away from the real culprit."
+  npc "Yes, that makes sense. But who did do it then?"
+  mesbox "You prove to the guard the thread matches Frank's clothes."
+  npc "Yes, I'd have to agree with that... but we need more evidence!"
+  mesbox "You prove to the guard Frank did not use poison on the Sinclair Crest."
+  npc "Excellent work - have you considered a career as a detective? But I'm afraid it's still not quite enough..."
+  mesbox "You match Frank's finger prints with those on the dagger found in the body of Lord Sinclair."
+  npc "Yes. There's no doubt about it. It must have been Frank who killed his father. All of the guards must congratulate you on your excellent work in helping us to solve this case."
+  npc "We don't have many murders here in RuneScape and I'm afraid we wouldn't have been able to solve it by ourselves. We will hold him here under house arrest until such time as we bring him to trial."
+  goto mm_handover
+
+mm_proof_print:
+  if var murdersus == 1 -> mm_proof_print_anna
+  if var murdersus == 2 -> mm_proof_print_bob
+  if var murdersus == 3 -> mm_proof_print_carol
+  if var murdersus == 4 -> mm_proof_print_david
+  if var murdersus == 5 -> mm_proof_print_elizabeth
+  if var murdersus == 6 -> mm_proof_print_frank
+  end
+
+mm_proof_poison:
+  if var murdersus == 1 -> mm_proof_poison_anna
+  if var murdersus == 2 -> mm_proof_poison_bob
+  if var murdersus == 3 -> mm_proof_poison_carol
+  if var murdersus == 4 -> mm_proof_poison_david
+  if var murdersus == 5 -> mm_proof_poison_elizabeth
+  if var murdersus == 6 -> mm_proof_poison_frank
+  end
+
+mm_proof_all:
+  if var murdersus == 1 -> mm_proof_all_anna
+  if var murdersus == 2 -> mm_proof_all_bob
+  if var murdersus == 3 -> mm_proof_all_carol
+  if var murdersus == 4 -> mm_proof_all_david
+  if var murdersus == 5 -> mm_proof_all_elizabeth
+  if var murdersus == 6 -> mm_proof_all_frank
+  end

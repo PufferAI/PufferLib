@@ -1,0 +1,213 @@
+# Witch's House (front door 2900,3473 east wall: outside is west; shed 2934..2937 x 3459..3467, lostcity zone 0_45_54_54_3..57_11).
+# Dialogue and flow: lostcity-content quest_ball (quest_ball.rs2, witches_experiement.rs2, witches_diary.rs2) and
+# areas/area_taverly/scripts/boy.rs2, checked against wiki Witch's House. Stages (lostcity quest_ball.constant): 1 started, 2 magnet found,
+# 3 mouse door unlocked, 5 diary read after the door, 6 experiment defeated, then the cache endstate.
+# The shed key used from outside spawns the experiment (lostcity oplocu witchsheddoor, coord 0_45_54_55_6 = 2935,3462); each form's death
+# spawns the next (ai_queue3), the wolf's death sets stage 6. Cellar gate shock without leather gloves: 2 damage (lostcity hitpoints / 10 + 1, fixed at its 10-19 hitpoints value), never lethal.
+# The witch's patrol that catches the agent in the garden is absent (DEVIATIONS), and the boy takes the ball only from stage 6 (the ball
+# pickup itself is not gated: no opobj trigger).
+# Rewards: wiki Witch's House, Rewards: 4 QP, 6,325 Hitpoints XP (cache row).
+quest quest_witchshouse
+world cheese leather_gloves ball
+area wh_shed 2934 3459 2937 3467 0
+
+on talk ballboy -> wh_boy
+on oploc witchpot "Look-under" -> wh_pot
+on oploc witchhousedoor "Open" -> wh_front
+on useloc witches_doorkey witchhousedoor -> wh_front_key
+on oploc magnetcbshut "Open" -> wh_cupboard
+on oploc magnetcbopen "Search" -> wh_cupboard
+on useloc cheese wh_witchmousehole -> wh_cheese
+on usenpc magnet witchrat -> wh_magnet
+on oploc witchbackdoor "Open" -> wh_back
+on oploc shockgatel "Open" -> wh_gate
+on oploc shockgater "Open" -> wh_gate
+on oploc witchfountain "Check" -> wh_fountain
+on opheld witches_diary "Read" -> wh_diary
+on oploc witchsheddoor "Open" -> wh_shed
+on useloc witches_shedkey witchsheddoor -> wh_shed_key
+on kill shapeshifterglob -> wh_spider
+on kill shapeshifterspider -> wh_bear
+on kill shapeshifterbear -> wh_wolf
+on kill shapeshifterwolf -> wh_dead
+
+wh_boy:
+  if status quest_witchshouse done -> wh_boy_done
+  if status quest_witchshouse started -> wh_boy_ball
+  player "Hello young man."
+  mesbox "The boy sobs."
+  menu
+    "What's the matter?" -> wh_boy_matter
+    "Well if you're not going to answer, I'll go." -> wh_boy_go
+
+wh_boy_go:
+  player "Well if you're not going to answer, I'll go."
+  mesbox "The boy sniffs slightly."
+  end
+
+wh_boy_matter:
+  player "What's the matter?"
+  npc "I've kicked my ball over that hedge, into that garden! The old lady who lives there is scary... She's locked the ball in her wooden shed! Can you get my ball back for me please?"
+  menu
+    "Ok, I'll see what I can do." -> wh_boy_yes
+    "Get it back yourself." -> wh_boy_no
+
+wh_boy_no:
+  player "Get it back yourself."
+  npc "You're a meany!"
+  mesbox "The boy starts crying again."
+  end
+
+wh_boy_yes:
+  set progress 1
+  player "Ok, I'll see what I can do."
+  npc "Thanks mister!"
+  end
+
+wh_boy_done:
+  npc "Thank you for getting my ball back!"
+  end
+
+wh_boy_ball:
+  if has ball & var progress >= 6 -> wh_boy_give
+  npc "Have you got my ball back yet?"
+  player "Not yet."
+  npc "Well, it's in the shed in that garden."
+  end
+
+wh_boy_give:
+  player "Hi, I have got your ball back. It was MUCH harder than I thought it would be."
+  mesbox "You give the ball back."
+  npc "Thank you so much!"
+  take ball 1
+  complete
+  end
+
+wh_pot:
+  if has witches_doorkey -> wh_nothing
+  mesbox "You find a key hidden under the flower pot."
+  give witches_doorkey 1
+  end
+
+wh_nothing:
+  mes "You don't find anything interesting."
+  end
+
+wh_front:
+  ifnot side west -> wh_front_open
+  if has witches_doorkey -> wh_front_open
+  mes "The door is locked."
+  end
+
+wh_front_key:
+  goto wh_front_open
+
+wh_front_open:
+  ifnot side west -> wh_pass
+  if status quest_witchshouse unstarted -> wh_rude
+  if status quest_witchshouse done -> wh_rude
+  goto wh_pass
+
+wh_rude:
+  player "It would be rude to break into this house."
+  end
+
+wh_pass:
+  pass
+  end
+
+wh_cupboard:
+  if has magnet -> wh_nothing
+  mesbox "You find a magnet in the cupboard."
+  give magnet 1
+  ifnot var progress == 1 -> end
+  set progress 2
+  end
+
+wh_cheese:
+  take cheese 1
+  spawn witchrat 2903 3466 0
+  mesbox "A mouse runs out of the hole."
+  end
+
+wh_magnet:
+  if var progress >= 3 -> wh_magnet_done
+  if var progress < 2 -> wh_magnet_wrong
+  set progress 3
+  take magnet 1
+  mesbox "You attach the magnet to the mouse's harness. The mouse finishes the cheese and runs back into its hole. You hear some odd noises from inside the walls. There is a strange whirring noise from above the door frame."
+  end
+
+wh_magnet_done:
+  mes "You have already unlocked this door."
+  end
+
+wh_magnet_wrong:
+  mesbox "This doesn't seem to be the right magnet to open this door..."
+  end
+
+wh_back:
+  if var progress >= 3 -> wh_pass
+  mesbox "This door is locked."
+  player "Strange... I can't see any kind of lock or handle to open this door..."
+  end
+
+wh_gate:
+  ifnot worn leather_gloves -> wh_shock
+  pass
+  end
+
+wh_shock:
+  damage 2
+  mesbox "As your bare hands touch the gate you feel a shock."
+  end
+
+wh_fountain:
+  if has witches_shedkey -> wh_fountain_empty
+  mesbox "You search for the secret compartment mentioned in the diary. Inside it you find a small key. You take the key."
+  give witches_shedkey 1
+  end
+
+wh_fountain_empty:
+  mes "There is nothing in the fountain."
+  end
+
+wh_diary:
+  ifnot var progress == 3 -> end
+  set progress 5
+  end
+
+wh_shed:
+  if var progress >= 6 -> wh_pass
+  mes "The shed door is locked."
+  end
+
+wh_shed_key:
+  if in wh_shed -> wh_pass
+  spawn shapeshifterglob 2935 3462 0
+  pass
+  end
+
+wh_spider:
+  spawn shapeshifterspider 2935 3462 0
+  mes "The shapeshifters' body begins to deform!"
+  mes "The shapeshifter turns into a spider!"
+  end
+
+wh_bear:
+  spawn shapeshifterbear 2935 3462 0
+  mes "The shapeshifters' body begins to twist!"
+  mes "The shapeshifter turns into a bear!"
+  end
+
+wh_wolf:
+  spawn shapeshifterwolf 2935 3462 0
+  mes "The shapeshifters' body pulses!"
+  mes "The shapeshifter turns into a wolf!"
+  end
+
+wh_dead:
+  mes "You finally kill the shapeshifter once and for all."
+  if var progress >= 6 -> end
+  set progress 6
+  end

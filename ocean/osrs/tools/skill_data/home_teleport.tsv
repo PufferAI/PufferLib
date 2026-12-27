@@ -1,0 +1,7 @@
+# tick after the cast	seq gameval	spotanim gameval (- none)	spotanim height (model units, signed)	source
+# Lumbridge Home Teleport stages (OR SpellTeleportScript.kt HomeTeleportStage, weak queue from the cast; each stage sets the seq and the spotanim).
+1	aide_drawing_chalk_circle	aide_chalk_circle	0	OR HomeTeleportStage.DrawCircle tick 1
+7	aide_sitting_down_crosslegged	-	0	OR HomeTeleportStage.SitDown tick 7
+13	aide_player_getting_book	aide_player_book_get	0	OR HomeTeleportStage.GetBook tick 13
+17	aide_reciting_incantation	aide_player_book_portal	-10	OR HomeTeleportStage.Recite tick 17, spotanimHeight 65526: the client reads the mask int's high half sign-extended (rev 235 FloatProjection updateSpotAnimation var10 >> 16), so -10
+21	aide_player_teleporting	aide_player_teleport	0	OR HomeTeleportStage.Teleport tick 21

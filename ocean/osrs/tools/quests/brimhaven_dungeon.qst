@@ -1,0 +1,19 @@
+# The Brimhaven Dungeon entrance (wiki Dungeon entrance (Brimhaven Dungeon), Saniboch): 875 coins to Saniboch for each entry, through the
+# entrance's Pay or his. Paid, the entrance (cache multiloc dungeon_tree_closed on varbit karam_dungeon_doordata, 1 open) shows open with
+# Enter for that player; Enter closes it again and lands at shortest-path's 2713 9564 0. The 1,000,000-coin permanent access and
+# Saniboch's dialogue are not built. Refusal lines are unsourced and left out.
+on oploc dungeon_tree_unpaid "Pay" -> bd_pay
+on opnpc tribesman_doorman "Pay" -> bd_pay
+on oploc dungeon_tree_open "Enter" -> bd_enter
+
+bd_pay:
+  ifnot has coins 875 -> end
+  take coins 875
+  set karam_dungeon_doordata 1
+  end
+
+bd_enter:
+  set karam_dungeon_doordata 0
+  delay 0
+  tele 2713 9564 0
+  end

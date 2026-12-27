@@ -1,0 +1,498 @@
+# Sea Slug. Dialogue and mechanics: lostcity-content quest_seaslug (quest_seaslug.rs2) and its npc scripts in areas/area_ardougne_east
+# (caroline.rs2, holgart_ardougne.rs2) and areas/area_fishing_platform (holgart_platform.rs2, holgart_island.rs2, kent.rs2,
+# kennith.rs2, bailey.rs2). Progress is seaslugquest: 1 started, 2 Holgart wants swamp paste, 3 the boat repaired, 4 Kennith found,
+# 5 sailed to Kent, 6 Kent heard, 7 the torch lit, 8 Kennith afraid, 9 the panel kicked open, 10 Kennith waiting, 11 Kennith lowered,
+# 12 done (cache endstate). The cache's views follow it: Holgart at Witchaven (holgartland: no Travel before 3), on the platform
+# (slug2_holgart_jeb viewed as holgartplatform), by the island's sunk boat; Kennith (kennith_platform), talked to through the crates
+# (an ap trigger within 2 tiles); the badly repaired wall (slug_breakable_panel) broken from 9. The boat crossings teleport (lostcity
+# p_telejump): the platform 2782,3273, the island 2800,3320, Witchaven's shore 2722,3305. Raw swamp paste is swamp tar and flour mixed
+# here; it warms into swamp paste over a fire through the cooking recipe (recipe_ticks.tsv).
+# Not built: the fishermen's dialogues, the Travel ops, the sea slug's bite on a ground slug (the npc's Take only).
+# Rewards: wiki Sea Slug, Rewards: 1 QP, 7,175 Fishing XP (cache row), an oyster pearl.
+quest quest_seaslug
+world swamp_tar pot_flour swamppaste damp_sticks broken_glass
+reward bigoysterpearls 1
+
+on talk caroline -> ss_caroline
+on talk holgartlandnotravel -> ss_holgart_land
+on talk holgartlandtravel -> ss_holgart_land
+on talk holgartplatform -> ss_holgart_platform
+on talk holgartsunkboat -> ss_holgart_island
+on talk kent -> ss_kent
+on talk bailey -> ss_bailey
+on talk kennith_platform ap -> ss_kennith_ap
+on opnpc seaslug "Take" -> ss_slug
+on useheld pot_flour swamp_tar -> ss_paste
+on useheld broken_glass damp_sticks -> ss_dry
+on opheld dry_sticks "Rub-together" -> ss_rub
+on oploc seaslug_ladder "Climb-up" -> ss_ladder
+on oploc seaslug_wall_closed "Kick" -> ss_panel
+on oploc seaslug_crane "Rotate" -> ss_crane
+
+ss_caroline:
+  if var progress >= 12 -> ss_caroline_after
+  if var progress == 11 -> ss_caroline_saved
+  if var progress >= 1 -> ss_caroline_news
+  player "Hello there."
+  npc "Is there any chance you could help me?"
+  player "What's wrong?"
+  npc "It's my husband, he works on a fishing platform. Once a month he takes our son, Kennith, out with him."
+  npc "They usually write to me regularly, but I've heard nothing all week. It's very strange."
+  player "Maybe the post was lost!"
+  npc "Maybe, but no-one's heard from the other fishermen on the platform. Their families are becoming quite concerned."
+  npc "Is there any chance you could visit the platform and find out what's going on?"
+  menu
+    "I suppose so, how do I get there?" -> ss_caroline_yes
+    "I'm sorry, I'm too busy." -> ss_caroline_no
+
+ss_caroline_yes:
+  player "I suppose so, how do I get there?"
+  npc "That's very good of you traveller. My friend Holgart will take you there."
+  player "Ok, I'll go and see if they're ok."
+  set progress 1
+  npc "I'll reward you for your time. It'll give me peace of mind to know Kennith and my husband, Kent, are safe."
+  end
+
+ss_caroline_no:
+  player "I'm sorry, I'm too busy."
+  npc "That's a shame."
+  player "Bye."
+  npc "Bye."
+  end
+
+ss_caroline_news:
+  player "Hello Caroline."
+  npc "Brave adventurer, have you any news about my son and his father?"
+  player "I'm working on it now Caroline."
+  npc "Please bring them back safe and sound."
+  player "I'll do my best."
+  end
+
+ss_caroline_saved:
+  player "Hello."
+  npc "Brave traveller, you've returned!"
+  npc "Kennith told me about the strange goings-on at the platform. I had no idea it was so serious."
+  npc "I could have lost my son and my husband if it wasn't for you."
+  player "We found Kent stranded on an island."
+  npc "Yes, Holgart told me and sent a rescue party out. Kent's back home now, resting with Kennith. I don't think he'll be doing any fishing for a while."
+  npc "Here, take these Oyster pearls as a reward. They're worth quite a bit and can be used to make lethal crossbow bolts."
+  complete
+  player "Thanks!"
+  npc "Thank you. Take care of yourself traveller."
+  end
+
+ss_caroline_after:
+  player "Hello again."
+  npc "Hello traveller, how are you?"
+  player "Not bad thanks, yourself?"
+  npc "I'm good. Busy as always looking after Kent and Kennith but no complaints."
+  end
+
+ss_holgart_land:
+  if var progress >= 12 -> ss_holgart_fancy
+  if var progress == 5 -> ss_holgart_back_kent
+  if var progress >= 3 -> ss_holgart_strange
+  if var progress == 2 -> ss_holgart_paste
+  if var progress == 1 -> ss_holgart_boat
+  player "Hello there."
+  npc "Well hello m'laddy, beautiful day isn't it."
+  player "Not bad I suppose."
+  npc "Just smell that sea air... beautiful."
+  player "Hmm... lovely..."
+  end
+
+ss_holgart_boat:
+  player "Hello."
+  npc "Hello m'hearty."
+  player "I would like a ride on your boat to the fishing platform."
+  npc "I'm afraid it isn't sea worthy, it's full of holes. To fill the holes I'll need some swamp paste."
+  player "Swamp paste?"
+  npc "Yes, swamp tar mixed with flour and heated over a fire."
+  player "Where can I find swamp tar?"
+  npc "Unfortunately the only supply of swamp tar is in the swamps below Lumbridge. It's too far for an old man like me to travel."
+  npc "If you make me some swamp paste I'll give you a ride in my boat."
+  player "I'll see what I can do."
+  set progress 2
+  end
+
+ss_holgart_paste:
+  player "Hello Holgart."
+  npc "Hello m'hearty. Did you manage to make some swamp paste?"
+  if has swamppaste -> ss_holgart_paste_given
+  player "I'm afraid not."
+  npc "It's simply swamp tar mixed with flour heated over a fire. Unfortunately the only supply of swamp tar is in the swamps below Lumbridge."
+  npc "I can't fix my row boat without it."
+  player "Ok, I'll try to find some."
+  end
+
+ss_holgart_paste_given:
+  player "Yes, I have some here."
+  mes "You give Holgart the swamp paste."
+  take swamppaste 1
+  set progress 3
+  npc "Superb, this looks great."
+  mesbox "Holgart smears the paste over the under side of his boat."
+  npc "That's the job done, now we can go. Jump aboard!"
+  menu
+    "I'll come back later." -> ss_holgart_later
+    "Okay, lets do it." -> ss_to_platform_go
+
+ss_holgart_later:
+  player "I'll come back later."
+  npc "Okay then. I'll wait here for you."
+  end
+
+ss_to_platform_go:
+  player "Okay, lets do it."
+  goto ss_to_platform
+
+ss_holgart_strange:
+  player "Hello Holgart."
+  npc "Hello again land lover. There's some strange goings on, on that platform, I tell you."
+  menu
+    "Will you take me there?" -> ss_holgart_take
+    "I'm keeping away from there." -> ss_holgart_away
+
+ss_holgart_take:
+  player "Will you take me there?"
+  npc "Of course m'hearty. If that's what you want."
+  goto ss_to_platform
+
+ss_holgart_away:
+  player "I'm keeping away from there."
+  npc "Fair enough m'hearty."
+  end
+
+ss_holgart_back_kent:
+  player "Holgart, can you take me back out to Kent?"
+  npc "Righty ho traveller. Let's go."
+  goto ss_to_island
+
+ss_holgart_fancy:
+  if var slug2_main >= 2 -> smn_holgart
+  player "Hello again Holgart."
+  npc "Well hello again m'hearty. Your land loving legs getting bored? Fancy some cold wet underfoot?"
+  player "Pardon?"
+  npc "Fancy going out to sea?"
+  menu
+    "I'll come back later." -> ss_holgart_later_after
+    "Okay, let's do it." -> ss_holgart_hold_on
+
+ss_holgart_later_after:
+  player "I'll come back later."
+  npc "Okay then. I'll wait here for you."
+  end
+
+ss_holgart_hold_on:
+  player "Okay, let's do it."
+  npc "Hold on tight!"
+  goto ss_to_platform
+
+ss_to_platform:
+  mes "You board the small row boat."
+  ifnot has torch_lit -> ss_to_platform_cross
+  swap torch_lit torch_unlit
+  mes "Your torch goes out on the crossing."
+  goto ss_to_platform_cross
+
+ss_to_platform_cross:
+  delay 2
+  tele 2782 3273 0
+  mesbox "You arrive at the fishing platform."
+  end
+
+ss_to_island:
+  mes "You board the row boat."
+  delay 2
+  tele 2800 3320 0
+  mesbox "You arrive on a small island."
+  end
+
+ss_to_shore:
+  mes "You board the small row boat."
+  delay 2
+  tele 2722 3305 0
+  mesbox "You arrive back on shore."
+  end
+
+ss_holgart_platform:
+  if var progress == 4 -> ss_holgart_something
+  if var progress == 11 -> ss_holgart_kid
+  player "Hey, Holgart."
+  npc "Have you had enough of this place yet? It's really starting to scare me."
+  menu
+    "No, I'm going to stay a while." -> ss_holgart_stay
+    "Okay, let's go back." -> ss_holgart_back
+
+ss_holgart_stay:
+  player "No, I'm going to stay a while."
+  npc "Okay... you're the boss."
+  end
+
+ss_holgart_back:
+  player "Okay, let's go back."
+  npc "Okay m'hearty, jump on."
+  goto ss_to_shore
+
+ss_holgart_something:
+  player "Holgart, something strange is going on here."
+  npc "You're telling me, none of the sailors seem to remember who I am."
+  player "Apparently Kennith's father left for help a couple of days ago."
+  npc "That's a worry, no-one's heard from him on shore. Come on, we'd better go look for him."
+  set progress 5
+  goto ss_to_island
+
+ss_holgart_kid:
+  player "Did you get the kid back to shore?"
+  npc "Yes, he's safe and sound with his parents. Your turn to return to land now adventurer."
+  player "Looking forward to it."
+  goto ss_to_shore
+
+ss_holgart_island:
+  if var progress == 5 -> ss_holgart_island_where
+  player "We'd better get back to the platform so we can see what's going on."
+  npc "You're right. It all sounds pretty creepy."
+  goto ss_to_platform
+
+ss_holgart_island_where:
+  player "Where are we?"
+  npc "Someway off mainland still. You'd better see if me old matey's okay."
+  end
+
+ss_kent:
+  if var progress == 5 -> ss_kent_found
+  player "Hello."
+  npc "Oh my, I must get back to shore."
+  end
+
+ss_kent_found:
+  npc "Oh thank Saradomin! I thought I'd be left out here forever."
+  player "Your wife sent me out to find you and your boy. Kennith's fine by the way, he's on the platform."
+  npc "I knew the row boat wasn't sea worthy. I couldn't risk bringing him along but you must get him off that platform."
+  player "What's going on here?"
+  npc "Five days ago we pulled in a huge catch. As well as fish we caught small slug like creatures, hundreds of them."
+  npc "That's when the fishermen began to act strange."
+  npc "It was the sea slugs, they attach themselves to your body and somehow take over the mind of the carrier."
+  npc "I told Kennith to hide until I returned but I was washed up here."
+  npc "Please go back and get my boy, you can send help for me later."
+  set progress 6
+  npc "Traveller wait!"
+  mes "Kent reaches behind your neck."
+  mes "*slooop*"
+  mes "He pulls a sea slug from under your top."
+  npc "A few more minutes and that thing would have full control of your body."
+  player "Yuck! Thanks Kent."
+  end
+
+ss_bailey:
+  if var progress >= 12 -> ss_bailey_after
+  if var progress == 11 -> ss_bailey_saved
+  if var progress >= 7 -> ss_bailey_torch
+  if var progress == 6 -> ss_bailey_kent
+  ifnot var progress >= 3 -> end
+  player "Hello."
+  npc "Well hello there. What are you doing here?"
+  player "I'm trying to find out what happened to a boy named Kennith."
+  npc "Oh you mean Kent's son. He's around somewhere, probably hiding if he knows what's good for him."
+  player "Hiding from what?"
+  npc "Haven't you seen all those things out there?"
+  player "The sea slugs?"
+  npc "Ever since we pulled up that haul, something strange has been going on."
+  npc "The fishermen spend all day pulling in hauls of fish, only to throw back the fish and keep those nasty sea slugs."
+  npc "What am I supposed to do with those? I haven't figured out how to kill one yet, if I put them near the stove they squirm and jump away."
+  player "I doubt they would taste too good."
+  end
+
+ss_bailey_kent:
+  player "Hello."
+  npc "Oh, thank the gods it's you. They've all gone mad I tell you, one of the fishermen tried to throw me into the sea!"
+  player "They're all being controlled by the sea slugs."
+  npc "I figured as much."
+  player "I need to get Kennith off this platform, but I can't get past the fishermen."
+  npc "The sea slugs are scared of heat, I figured that out when I tried to cook them."
+  if has torch_unlit -> ss_bailey_light_it
+  npc "Here."
+  give torch_unlit 1
+  objbox torch_unlit "Bailey gives you a torch."
+  npc "I doubt the fishermen will come near you if you can get this torch lit."
+  npc "The only problem is all the wood and flint are damp... I can't light a thing!"
+  end
+
+ss_bailey_light_it:
+  player "I'd better find a way to light this torch, and soon."
+  end
+
+ss_bailey_torch:
+  if has torch_lit -> ss_bailey_lit
+  if has torch_unlit -> ss_bailey_light_it
+  player "I've managed to lose my torch."
+  npc "That was silly, fortunately I have another. Here, take it."
+  give torch_unlit 1
+  end
+
+ss_bailey_lit:
+  player "I've managed to light the torch."
+  npc "Well done traveller, you'd better get Kennith out of here soon."
+  npc "The fishermen are becoming stranger by the minute, and they keep pulling up those blasted sea slugs."
+  end
+
+ss_bailey_saved:
+  player "Hello Bailey."
+  npc "Hello again. I saw you managed to get Kennith off the platform. Well done. He wasn't safe around those slugs."
+  player "Are you going to come back with us?"
+  npc "No, these fishermen are my friends, I'm sure they can be saved. I'm going to stay and try to get rid of all these slugs."
+  player "You're braver than most. Take care of yourself Bailey."
+  npc "You too traveller."
+  end
+
+ss_bailey_after:
+  if var slug2_main >= 2 -> smn_bailey
+  player "Hello Bailey."
+  npc "Well hello again traveller. What brings you back out here?"
+  player "Just looking around."
+  npc "Well don't go touching any of those blasted slugs."
+  end
+
+ss_crates:
+  aprange 2
+  end
+
+ss_kennith_ap:
+  ifnot near 2 -> ss_crates
+  if var progress == 3 -> ss_kennith_first
+  if var progress == 4 -> ss_kennith_working
+  if var progress == 7 -> ss_kennith_scared
+  if var progress == 9 -> ss_kennith_opening
+  mes "He doesn't seem interested in talking."
+  end
+
+ss_kennith_first:
+  player "Are you okay young one?"
+  npc "No, I want my daddy!"
+  player "Where is your father?"
+  npc "He went to get help days ago."
+  npc "The nasty fishermen tried to throw me and daddy into the sea. So he told me to hide here."
+  player "That's good advice, you stay here and I'll go try and find your father."
+  set progress 4
+  end
+
+ss_kennith_working:
+  player "Are you okay?"
+  npc "I want to see daddy!"
+  player "I'm working on it."
+  end
+
+ss_kennith_scared:
+  player "Hello Kennith, are you okay?"
+  npc "No, I want my daddy."
+  player "You'll be able to see him soon. First we need to get you back to land, come with me to the boat."
+  npc "No!"
+  player "What, why not?"
+  npc "I'm scared of those nasty sea slugs. I won't go near them."
+  player "Okay, you wait here and I'll go figure another way to get you out."
+  set progress 8
+  end
+
+ss_kennith_opening:
+  player "Kennith, I've made an opening in the wall. You can come out through there."
+  npc "Are there any sea slugs on the other side?"
+  player "Not one."
+  npc "How will I get downstairs?"
+  player "I'll figure that out in a moment."
+  npc "Ok, when you have I'll come out."
+  set progress 10
+  end
+
+ss_slug:
+  mes "You pick up the sea slug."
+  mes "It sinks its teeth deep into your hand."
+  mes "You drop the sea slug."
+  damage 3
+  end
+
+ss_paste:
+  mes "You mix the flour with the swamp tar."
+  mes "It mixes into a paste."
+  take swamp_tar 1
+  swap pot_flour pot_empty
+  give rawswamppaste 1
+  end
+
+ss_dry:
+  mes "You hold the glass to the sun above the damp sticks."
+  delay 1
+  mes "The glass acts like a lens and drys the sticks out."
+  swap damp_sticks dry_sticks
+  end
+
+ss_rub:
+  ifnot stat firemaking >= 30 -> ss_rub_level
+  ifnot chance firemaking 64 512 -> ss_rub_fail
+  mes "You rub together the dry sticks and the sticks catch alight."
+  ifnot has torch_unlit -> ss_rub_out
+  mes "You place the smoulding twigs to your torch."
+  mes "Your torch lights."
+  swap torch_unlit torch_lit
+  goto ss_rub_stage
+
+ss_rub_out:
+  mes "The sticks smoke momentarily then die out"
+  goto ss_rub_stage
+
+ss_rub_stage:
+  ifnot var progress == 6 -> end
+  set progress 7
+  end
+
+ss_rub_level:
+  mes "You rub together the dry sticks but nothing happens."
+  mes "You need a Firemaking level of 30 or above."
+  end
+
+ss_rub_fail:
+  mes "You rub together the dry sticks and the sticks smoke momentarily then die out."
+  end
+
+ss_ladder:
+  ifnot var progress >= 6 -> ss_ladder_climb
+  if var progress >= 12 -> ss_ladder_climb
+  if has torch_lit -> ss_ladder_torch
+  mes "You attempt to climb up the ladder."
+  delay 2
+  mes "The fishermen approach you..."
+  mes "and smack you on the head with a fishing rod!"
+  damage 4
+  end
+
+ss_ladder_torch:
+  mes "The fishermen seem afraid of your torch."
+  goto ss_ladder_climb
+
+ss_ladder_climb:
+  traverse
+  end
+
+ss_panel:
+  mes "You kick the loose panel."
+  ifnot var progress == 8 -> ss_panel_nothing
+  delay 2
+  mes "The wood is rotten and crumbles away..."
+  delay 2
+  mes "leaving an opening big enough for Kennith to climb through."
+  set progress 9
+  end
+
+ss_panel_nothing:
+  delay 3
+  mes "But nothing interesting happens."
+  end
+
+ss_crane:
+  mes "You rotate the crane around."
+  ifnot var progress == 10 -> end
+  mes "Kennith comes out through the broken panel."
+  mes "He climbs onto the fishing net."
+  mes "You rotate the crane back around..."
+  mes "and lower Kennith to the row boat waiting below."
+  set progress 11
+  end

@@ -1,0 +1,1464 @@
+# The Lost Tribe. Dialogue: wiki Transcript:The Lost Tribe, Transcript:Sigmund, Transcript:Mistag, Transcript:Kazgar (truth).
+# Mechanics: cache varbits on varp 465 (lost_tribe_quest 0..11 = cache endstate, lost_tribe_returned_brooch, lost_tribe_ham,
+# lost_tribe_mistag_denial, lost_tribe_contact, lost_tribe_hole_2_dug, lost_tribe_sigmund_accused), multilocs
+# lost_tribe_cellar_wall (0 shelves, 1..3 rubble, 4..12 hole), lost_tribe_cellar_wall_back, lost_tribe_cellar_rubble (1..10 floor
+# rubble, gone at 11), lost_tribe_hole_2_walldecor (varbit 538), and multinpcs lost_tribe_sigmund (0..9 castle, gone at 10+),
+# lost_tribe_sigmund_ham (10+ HAM hideout), lost_tribe_mistag (0..8 1op, 9..11 2ops Follow, 12 3ops Cellar/Watermill),
+# lost_tribe_guide (Kazgar, 9..11 2ops Follow, 12 3ops Mines/Watermill).
+# Stages (lost_tribe_quest): 1 started (witness rolled in lost_tribe_contact 0..3: Cook, Hans, Bob, Father Aereck), 2 witness told of
+# goblin, 3 Duke gave permission, 4 cellar rubble mined (Mining 17, hole Squeeze-through unlocked at Agility 13 with lit light source),
+# 5 brooch shown to Duke, 6 Goblin symbol book read from Varrock Palace library bookcase (lost_tribe_bookcase), 7 Goblin Generals taught
+# Goblin Bow & Salute (void goblin_emotes = 7), 8 Mistag greeted with Goblin Bow, 9 Duke reported missing silverware (Kazgar appears,
+# Mistag gains Follow; pickpocket Sigmund at Thieving 13 -> chest -> HAM robes -> HAM hideout crate -> silverware), 10 silverware
+# returned & Sigmund fired (Peace treaty given), 11 Peace Summit cutscene complete (1 QP, 3,000 Mining XP, Ring of Life).
+# Emote deviation (same as Below Ice Mountain): no emote action head exists, so Mistag's first-contact dialogue offers a menu choice
+# between Goblin Bow and Goblin Salute. Tunnel ceiling/floor traps sit on the exact cache lost_tribe_trap_ceiling/floor tiles.
+# Post-quest: Kazgar and Mistag guide between Lumbridge cellar tunnels and Dorgeshuun Mines, Mistag exchanges brooch for a mining helmet
+# and buys iron/silver ore, Nardok's Bone Weapons shop unlocks, and Death to the Dorgeshuun stage 12 hooks are wired.
+quest quest_losttribe
+reward ring_of_life 1
+unlock dorgeshuun_mines quest_losttribe
+var tlt_witness 3
+var tlt_reldo_asked 1
+var tlt_duke_told_gen 1
+world bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+world lit_black_candle lit_candle torch_lit oil_lamp_lit candle_lantern_lit candle_lantern_black_lit oil_lantern_lit
+world bullseye_lantern_lit tog_sapphire_lantern_lit cave_goblin_mining_helmet_lit unlit_candle unlit_black_candle torch_unlit
+world iron_ore silver_ore coins
+
+objset tlt_lights lit_black_candle lit_candle torch_lit oil_lamp_lit candle_lantern_lit candle_lantern_black_lit oil_lantern_lit bullseye_lantern_lit tog_sapphire_lantern_lit cave_goblin_mining_helmet_lit
+
+area tlt_cellar 3205 9608 3220 9626 0
+area tlt_tunnel_fork 3225 9608 3233 9618 0
+area tlt_ceil1 3249 9646 3250 9646 0
+area tlt_ceil2 3255 9616 3256 9616 0
+area tlt_ceil3 3260 9636 3260 9637 0
+area tlt_ceil4 3269 9617 3269 9618 0
+area tlt_ceil5 3273 9641 3273 9642 0
+area tlt_floor1 3238 9622 3239 9622 0
+area tlt_floor2 3244 9635 3244 9636 0
+area tlt_floor3 3275 9630 3275 9631 0
+area tlt_floor4 3287 9631 3288 9631 0
+area tlt_floor5 3301 9618 3302 9618 0
+
+on talk lost_tribe_sigmund_there -> tlt_sigmund
+on opnpc lost_tribe_sigmund_there "Pickpocket" -> tlt_sigmund_pickpocket
+on talk lost_tribe_sigmund_ham_there -> tlt_sigmund_ham
+on talk hans -> tlt_hans
+on talk bob -> tlt_bob
+on talk lumbridge_guide2_woman -> tlt_donie_gee
+on talk lumbridge_guide2_man -> tlt_donie_gee
+on usenpc lost_tribe_brooch duke_of_lumbridge -> tlt_duke_brooch_use
+on usenpc lost_tribe_brooch reldo_normal -> tlt_reldo_brooch_use
+on oploc lost_tribe_bookcase "Search" -> tlt_bookcase
+on opheld lost_tribe_brooch "Look-at" -> tlt_brooch_look
+on opheld lost_tribe_book "Read" -> tlt_book_read
+on oploc lost_tribe_chest "Open" -> tlt_chest
+on useloc lost_tribe_chest_key lost_tribe_chest -> tlt_chest
+on oploc lost_tribe_crate "Search" -> tlt_crate
+on talk lost_tribe_mistag_1op -> tlt_mistag_1op
+on talk lost_tribe_mistag_2ops -> tlt_mistag_2op
+on talk lost_tribe_mistag_3ops -> tlt_mistag_2op
+on opnpc lost_tribe_mistag_2ops "Follow" -> tlt_mistag_follow
+on opnpc lost_tribe_mistag_3ops "Cellar" -> tlt_mistag_follow
+on usenpc lost_tribe_brooch lost_tribe_mistag_1op -> tlt_mistag_brooch_early
+on usenpc lost_tribe_brooch lost_tribe_mistag_2ops -> tlt_mistag_brooch
+on usenpc lost_tribe_brooch lost_tribe_mistag_3ops -> tlt_mistag_brooch
+on usenpc lost_tribe_treaty lost_tribe_mistag_2ops -> tlt_mistag_treaty
+on talk lost_tribe_guide_2ops -> tlt_kazgar_talk
+on talk lost_tribe_guide_3ops -> tlt_kazgar_talk
+on opnpc lost_tribe_guide_2ops "Follow" -> tlt_kazgar_follow
+on opnpc lost_tribe_guide_3ops "Mines" -> tlt_kazgar_follow
+on talk dttd_bone_dealer -> tlt_nardok_talk
+on opnpc dttd_bone_dealer "Trade" -> tlt_nardok_trade
+on oploc lost_tribe_cavewall_hole_walldecor "Squeeze-through" -> tlt_squeeze_hole
+on oploc swamp_cavewall_northmarker "Look-at" -> tlt_mark_n
+on oploc swamp_cavewall_southmarker "Look-at" -> tlt_mark_s
+on oploc swamp_cavewall_eastmarker "Look-at" -> tlt_mark_e
+on oploc swamp_cavewall_westmarker "Look-at" -> tlt_mark_w
+on useloc bronze_pickaxe lost_tribe_cellar_hole_blocking -> tlt_mine_rubble
+on useloc iron_pickaxe lost_tribe_cellar_hole_blocking -> tlt_mine_rubble
+on useloc steel_pickaxe lost_tribe_cellar_hole_blocking -> tlt_mine_rubble
+on useloc black_pickaxe lost_tribe_cellar_hole_blocking -> tlt_mine_rubble
+on useloc mithril_pickaxe lost_tribe_cellar_hole_blocking -> tlt_mine_rubble
+on useloc adamant_pickaxe lost_tribe_cellar_hole_blocking -> tlt_mine_rubble
+on useloc rune_pickaxe lost_tribe_cellar_hole_blocking -> tlt_mine_rubble
+on useloc dragon_pickaxe lost_tribe_cellar_hole_blocking -> tlt_mine_rubble
+on useloc bronze_pickaxe lost_tribe_hole_2 -> tlt_mine_hole2
+on useloc iron_pickaxe lost_tribe_hole_2 -> tlt_mine_hole2
+on useloc steel_pickaxe lost_tribe_hole_2 -> tlt_mine_hole2
+on useloc black_pickaxe lost_tribe_hole_2 -> tlt_mine_hole2
+on useloc mithril_pickaxe lost_tribe_hole_2 -> tlt_mine_hole2
+on useloc adamant_pickaxe lost_tribe_hole_2 -> tlt_mine_hole2
+on useloc rune_pickaxe lost_tribe_hole_2 -> tlt_mine_hole2
+on useloc dragon_pickaxe lost_tribe_hole_2 -> tlt_mine_hole2
+on useloc bronze_pickaxe goblin_cavewall_anotherhole_filler -> tlt_mine_hole2
+on useloc iron_pickaxe goblin_cavewall_anotherhole_filler -> tlt_mine_hole2
+on useloc steel_pickaxe goblin_cavewall_anotherhole_filler -> tlt_mine_hole2
+on useloc black_pickaxe goblin_cavewall_anotherhole_filler -> tlt_mine_hole2
+on useloc mithril_pickaxe goblin_cavewall_anotherhole_filler -> tlt_mine_hole2
+on useloc adamant_pickaxe goblin_cavewall_anotherhole_filler -> tlt_mine_hole2
+on useloc rune_pickaxe goblin_cavewall_anotherhole_filler -> tlt_mine_hole2
+on useloc dragon_pickaxe goblin_cavewall_anotherhole_filler -> tlt_mine_hole2
+on enter tlt_tunnel_fork -> tlt_spawn_brooch
+on enter tlt_ceil1 -> tlt_trap_ceil
+on enter tlt_ceil2 -> tlt_trap_ceil
+on enter tlt_ceil3 -> tlt_trap_ceil
+on enter tlt_ceil4 -> tlt_trap_ceil
+on enter tlt_ceil5 -> tlt_trap_ceil
+on enter tlt_floor1 -> tlt_trap_floor
+on enter tlt_floor2 -> tlt_trap_floor
+on enter tlt_floor3 -> tlt_trap_floor
+on enter tlt_floor4 -> tlt_trap_floor
+on enter tlt_floor5 -> tlt_trap_floor
+
+# ---- Sigmund ----
+
+tlt_sigmund:
+  if var progress >= 10 -> tlt_sigmund_ignoring
+  npc "Can I help you?"
+  if var progress == 0 -> tlt_sigmund_m0
+  if var progress == 1 -> tlt_sigmund_m1
+  if var progress == 2 -> tlt_sigmund_m2
+  if var progress == 3 -> tlt_sigmund_m3
+  if var progress == 4 -> tlt_sigmund_m4
+  if var progress == 5 -> tlt_sigmund_m5
+  if var progress == 6 -> tlt_sigmund_m6
+  if var progress == 7 -> tlt_sigmund_m7
+  if var progress == 8 -> tlt_sigmund_m8
+  goto tlt_sigmund_m9
+
+tlt_sigmund_ignoring:
+  mes "Sigmund is ignoring you."
+  end
+
+tlt_sigmund_ham:
+  if var dttd_main == 3 -> dttd_sigmund_ham
+  npc "...And I would have gotten away with it too, if it wasn't for that pesky adventurer!"
+  end
+
+tlt_sigmund_who:
+  player "Who are you?"
+  npc "I'm the Duke's advisor."
+  player "Can you give me any advice then?"
+  npc "I only advise the Duke. But if you want to make yourself useful, there are evil goblins to slay on the other side of the river."
+  end
+
+tlt_sigmund_m0:
+  menu "Select an option"
+    "Do you have any quests for me?" -> tlt_sigmund_start
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_start:
+  player "Do you have any quests for me?"
+  ifnot status quest_runemysteries done -> tlt_sigmund_no_rm
+  ifnot status quest_goblindiplomacy done -> tlt_sigmund_no_gd
+  npc "There was recently some damage to the castle cellar. Part of the wall has collapsed."
+  npc "The Duke insists that it was an earthquake, but I think some kind of monsters are to blame."
+  menu "Start The Lost Tribe quest?"
+    "Yes." -> tlt_sigmund_yes
+    "No." -> tlt_sigmund_no
+
+tlt_sigmund_no_rm:
+  npc "I hear the Duke has a task for an adventurer. Otherwise, if you want to make yourself useful, there are always evil monsters to slay."
+  player "Okay, I might just do that."
+  end
+
+tlt_sigmund_no_gd:
+  npc "I think you should deal with the goblins in Goblin Village first. Come back when you know more about them."
+  end
+
+tlt_sigmund_no:
+  player "Sorry, I'm not interested."
+  end
+
+tlt_sigmund_yes:
+  player "So what do you need me to do?"
+  set progress 1
+  roll tlt_witness 4
+  npc "You should ask people around the town about it. Maybe someone saw something."
+  if var tlt_witness == 1 -> tlt_set_w0
+  if var tlt_witness == 2 -> tlt_set_w1
+  if var tlt_witness == 3 -> tlt_set_w2
+  set lost_tribe_contact 3
+  end
+
+tlt_set_w0:
+  set lost_tribe_contact 0
+  end
+
+tlt_set_w1:
+  set lost_tribe_contact 1
+  end
+
+tlt_set_w2:
+  set lost_tribe_contact 2
+  end
+
+tlt_sigmund_m1:
+  menu "Select an option"
+    "What was I doing again?" -> tlt_sigmund_r1
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_r1:
+  player "What was I doing again?"
+  npc "I asked you to talk to people around Lumbridge to see if any of them know what happened in the cellar."
+  end
+
+tlt_sigmund_m2:
+  menu "Select an option"
+    "Someone says they saw something in the cellar." -> tlt_sigmund_r2
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_r2:
+  if var lost_tribe_contact == 0 -> tlt_sig_w0
+  if var lost_tribe_contact == 1 -> tlt_sig_w1
+  if var lost_tribe_contact == 2 -> tlt_sig_w2
+  player "Father Aereck says he saw something in the cellar. Like a goblin with big eyes."
+  goto tlt_sig_w_end
+
+tlt_sig_w0:
+  player "The cook says he saw something in the cellar. Like a goblin with big eyes."
+  goto tlt_sig_w_end
+
+tlt_sig_w1:
+  player "Hans says he saw something in the cellar. Like a goblin with big eyes."
+  goto tlt_sig_w_end
+
+tlt_sig_w2:
+  player "Bob says he saw something in the cellar. Like a goblin with big eyes."
+  goto tlt_sig_w_end
+
+tlt_sig_w_end:
+  npc "A goblin? This validates my suspicion! We should tell the Duke!"
+  end
+
+tlt_sigmund_m3:
+  menu "Select an option"
+    "What was I doing again?" -> tlt_sigmund_r3
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_r3:
+  player "What was I doing again?"
+  npc "The Duke asked you to investigate the damage in the cellar. I hope you can find the monsters that are behind this!"
+  end
+
+tlt_sigmund_m4:
+  menu "Select an option"
+    "I dug through the rubble..." -> tlt_sigmund_r4
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_r4:
+  player "I dug through the rubble in the cellar and found a tunnel!"
+  npc "See, it was goblins! You should tell the Duke."
+  end
+
+tlt_sigmund_m5:
+  menu "Select an option"
+    "What was I doing again?" -> tlt_sigmund_r5
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_r5:
+  player "What was I doing again?"
+  npc "The Duke wants you to ask the librarian in Varrock about that brooch you found."
+  end
+
+tlt_sigmund_m6:
+  menu "Select an option"
+    "I found out about the symbol..." -> tlt_sigmund_r6
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_r6:
+  player "I found out about the symbol. It was the symbol of one of the ancient goblin tribes!"
+  npc "At last, proof that goblins are behind this! You should tell the Duke at once!"
+  end
+
+tlt_sigmund_m7:
+  menu "Select an option"
+    "I spoke to the generals in the Goblin Village..." -> tlt_sigmund_r7
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_r7:
+  player "I spoke to the goblin generals in the goblin village. They told me about an ancient goblin tribe that went to live underground."
+  npc "I don't see how there can be any more doubt. You should tell the Duke at once!"
+  end
+
+tlt_sigmund_m8:
+  menu "Select an option"
+    "What was I doing again?" -> tlt_sigmund_r8
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_r8:
+  player "What was I doing again?"
+  npc "You should tell the Duke what you discovered in the caves!"
+  end
+
+tlt_sigmund_m9:
+  if var lost_tribe_ham >= 1 -> tlt_sigmund_m9_ham
+  menu "Select an option"
+    "Tell me about the silverware that was stolen." -> tlt_sigmund_silver
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_m9_ham:
+  menu "Select an option"
+    "You're a H.A.M. member, aren't you?" -> tlt_sigmund_accuse
+    "Tell me about the silverware that was stolen." -> tlt_sigmund_silver
+    "Who are you?" -> tlt_sigmund_who
+
+tlt_sigmund_accuse:
+  player "You're a H.A.M member, aren't you?"
+  set lost_tribe_sigmund_accused 1
+  npc "What?"
+  npc "Well, so what if I am? It's not a crime."
+  end
+
+tlt_sigmund_silver:
+  player "Tell me about the silverware that was stolen."
+  npc "The priceless Lumbridge Silverware! It comes out only on special occasions. It was kept in storage in the cellar, but now the goblins have stolen it."
+  player "So why did no one notice earlier?"
+  npc "That doesn't matter. You'll never find it, because the goblins took it. So you can't stop the war!"
+  ifnot has lost_tribe_silverware -> end
+  player "Actually I have found it! You put it in the H.A.M. cave!"
+  npc "I... I... You're lying! I don't know what you're talking about."
+  end
+
+tlt_sigmund_pickpocket:
+  ifnot var progress == 9 -> tlt_sig_pp_no
+  if has lost_tribe_chest_key -> tlt_sig_pp_have
+  if stat thieving < 13 -> tlt_sig_pp_lvl
+  if slots < 1 -> tlt_no_space
+  delay 2
+  give lost_tribe_chest_key 1
+  objbox lost_tribe_chest_key "You steal a little key."
+  end
+
+tlt_sig_pp_no:
+  npc "What do you think you're doing?!"
+  end
+
+tlt_sig_pp_have:
+  mes "You already have Sigmund's key."
+  end
+
+tlt_sig_pp_lvl:
+  mes "You need a Thieving level of 13 to pickpocket Sigmund."
+  end
+
+tlt_no_space:
+  mes "You don't have enough inventory space."
+  end
+
+# ---- Lumbridge Witnesses ----
+
+tlt_witness_saw:
+  if var progress == 2 -> tlt_witness_again
+  npc "Last night I was in the kitchen and I heard a noise from the cellar. I opened the trapdoor and saw a creature dart into a hole in the wall."
+  npc "It looked a bit like a goblin, but it had big bulging eyes. It wasn't wearing armour, but it had this odd helmet with a light on it."
+  npc "The tunnel was too dark for me to follow it, so I went to tell the Duke. But when we went down to the cellar the hole had been blocked up, and no one believes me."
+  player "I believe you."
+  set progress 2
+  npc "Thank you! If you can convince the Duke I'm telling the truth then we can get to the bottom of this mystery."
+  end
+
+tlt_witness_again:
+  npc "I told you about the creature I saw. You should go and tell the Duke."
+  end
+
+tlt_cook_pre:
+  if status quest_cooksassistant started -> tlt_cook_started_menu
+  npc "What am I to do?"
+  menu "Select an option"
+    "Do you know what happened in the castle cellar?" -> tlt_cook_cellar
+    "What's wrong?" -> cook_wrong
+    "You're a cook, why don't you bake me a cake?" -> cook_cake
+    "Nice hat!" -> cook_hat
+
+tlt_cook_started_menu:
+  npc "How are you getting on with finding the ingredients?"
+  menu "Select an option"
+    "Do you know what happened in the castle cellar?" -> tlt_cook_cellar
+    "About those ingredients..." -> cook_again
+
+tlt_cook_after:
+  npc "How is the adventuring going, my friend?"
+  menu "Select an option"
+    "Do you have any other quests for me?" -> cook_other_quests
+    "Do you know what happened in the castle cellar?" -> tlt_cook_cellar
+    "I am getting strong and mighty." -> cook_mighty
+    "I keep on dying." -> cook_dying
+    "Can I use your range?" -> cook_range
+
+tlt_cook_cellar:
+  player "Do you know what happened in the castle cellar?"
+  if var lost_tribe_contact == 0 -> tlt_witness_saw
+  npc "Oh no, it's terrible, isn't it? There was rock dust everywhere, it got on all my ingredients!"
+  end
+
+tlt_hans:
+  if var dttd_main == 2 & var dttd_tour_citizens == 0 -> dttd_hans_tour
+  npc "Hello. What are you doing here?"
+  if var progress >= 1 & var progress <= 2 -> tlt_hans_quest_menu
+  menu "Select an option"
+    "I have come to kill everyone in this castle!" -> tlt_hans_kill
+    "I don't know. I'm lost. Where am I?" -> tlt_hans_lost
+    "Nothing." -> tlt_hans_nothing
+
+tlt_hans_quest_menu:
+  menu "Select an option"
+    "Do you know what happened in the cellar?" -> tlt_hans_cellar
+    "I have come to kill everyone in this castle!" -> tlt_hans_kill
+    "I don't know. I'm lost. Where am I?" -> tlt_hans_lost
+    "Nothing." -> tlt_hans_nothing
+
+tlt_hans_cellar:
+  player "Do you know what happened in the castle cellar?"
+  if var lost_tribe_contact == 1 -> tlt_witness_saw
+  npc "The wall collapsed. I had to spend all day clearing it up! The Duke says it was an earthquake."
+  end
+
+tlt_hans_kill:
+  player "I have come to kill everyone in this castle!"
+  npc "Help! Help!"
+  end
+
+tlt_hans_lost:
+  player "I don't know. I'm lost. Where am I?"
+  npc "You are in Lumbridge Castle."
+  end
+
+tlt_hans_nothing:
+  player "Nothing."
+  end
+
+tlt_bob:
+  if var dttd_main == 2 & var dttd_tour_shop == 0 -> dttd_bob_tour
+  if var progress >= 1 & var progress <= 2 -> tlt_bob_quest_menu
+  menu "Select an option"
+    "Give me a quest!" -> tlt_bob_quest
+    "Have you anything to sell?" -> tlt_bob_sell
+
+tlt_bob_quest_menu:
+  menu "Select an option"
+    "Do you know what happened in the castle cellar?" -> tlt_bob_cellar
+    "Give me a quest!" -> tlt_bob_quest
+    "Have you anything to sell?" -> tlt_bob_sell
+
+tlt_bob_cellar:
+  player "Do you know what happened in the castle cellar?"
+  if var lost_tribe_contact == 2 -> tlt_witness_saw
+  npc "No. But we should find whoever is responsible and slay them! With an axe!"
+  end
+
+tlt_bob_quest:
+  player "Give me a quest!"
+  npc "Get yer own!"
+  end
+
+tlt_bob_sell:
+  player "Have you anything to sell?"
+  npc "Yes! I buy and sell axes! Take your pick (or axe)!"
+  openshop 3
+  end
+
+tlt_aereck_menu:
+  npc "Welcome to the church of holy Saradomin."
+  menu "Select an option"
+    "Do you know what happened in the castle cellar?" -> tlt_aereck_cellar
+    "Who's Saradomin?" -> rg_aereck_who
+    "Nice place you've got here." -> rg_aereck_nice
+    "I'm looking for a quest!" -> rg_aereck_quest
+
+tlt_aereck_cellar:
+  player "Do you know what happened in the castle cellar?"
+  if var lost_tribe_contact == 3 -> tlt_witness_saw
+  npc "It's a shame, isn't it? The castle is even older than this church, and so it's terrible that it would be damaged, even if it's only the cellar."
+  end
+
+tlt_donie_gee:
+  if var dttd_main == 2 & var dttd_tour_citizens == 0 -> dttd_citizen_tour
+  npc "Hello there, can I help you?"
+  if var progress >= 1 & var progress <= 2 -> tlt_dg_quest_menu
+  menu "Select an Option"
+    "Where am I?" -> tlt_dg_where
+    "How are you today?" -> tlt_dg_how
+
+tlt_dg_quest_menu:
+  menu "Select an Option"
+    "Where am I?" -> tlt_dg_where
+    "How are you today?" -> tlt_dg_how
+    "Do you know what happened in the castle cellar?" -> tlt_dg_cellar
+
+tlt_dg_where:
+  player "Where am I?"
+  npc "This is the town of Lumbridge, my friend."
+  end
+
+tlt_dg_how:
+  player "How are you today?"
+  npc "Aye, not too bad thank you."
+  end
+
+tlt_dg_cellar:
+  player "Do you know what happened in the castle cellar?"
+  npc "I heard the wall collapsed or something. I don't know why. Perhaps you could get to the bottom of this mystery!"
+  end
+
+# ---- Duke Horacio (branched from rune_mysteries.qst) ----
+
+tlt_duke_menu:
+  if var progress == 1 -> tlt_duke_m1
+  if var progress == 2 -> tlt_duke_m2
+  if var progress == 3 -> tlt_duke_m3
+  if var progress == 4 -> tlt_duke_m4
+  if var progress == 5 -> tlt_duke_m5
+  if var progress == 6 -> tlt_duke_m6
+  if var progress == 7 -> tlt_duke_m7
+  if var progress == 8 -> tlt_duke_m8
+  if var progress == 9 -> tlt_duke_m9
+  goto tlt_duke_m10
+
+tlt_duke_m1:
+  ifnot has antidragonbreathshield -> tlt_duke_m1_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What happened in the cellar?" -> tlt_duke_cellar
+
+tlt_duke_m1_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What happened in the cellar?" -> tlt_duke_cellar
+
+tlt_duke_cellar:
+  player "What happened in the cellar?"
+  npc "The wall collapsed because of an earthquake. I'm waiting for a team of builders to come and repair it."
+  end
+
+tlt_duke_m2:
+  ifnot has antidragonbreathshield -> tlt_duke_m2_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I know what happened in the cellar." -> tlt_duke_witness
+
+tlt_duke_m2_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I know what happened in the cellar." -> tlt_duke_witness
+
+tlt_duke_witness:
+  if var lost_tribe_contact == 0 -> tlt_dw_0
+  if var lost_tribe_contact == 1 -> tlt_dw_1
+  if var lost_tribe_contact == 2 -> tlt_dw_2
+  player "Father Aereck says he saw something in the cellar. Like a goblin with big eyes."
+  goto tlt_dw_convince
+
+tlt_dw_0:
+  player "The cook says he saw something in the cellar. Like a goblin with big eyes."
+  goto tlt_dw_convince
+
+tlt_dw_1:
+  player "Hans says he saw something in the cellar. Like a goblin with big eyes."
+  goto tlt_dw_convince
+
+tlt_dw_2:
+  player "Bob says he saw something in the cellar. Like a goblin with big eyes."
+  goto tlt_dw_convince
+
+tlt_dw_convince:
+  npc "Yes, he mentioned that to me. But I think he was imagining things. Goblins live in natural caves but everyone knows they don't have the wit to make their own tunnels."
+  npc lost_tribe_sigmund_there "Yes your grace, but if there is any possibility that this is a goblin incursion then we should take that possibility very seriously!"
+  player "I think we should at least investigate."
+  if status quest_dragonslayer1 done -> tlt_dw_ds1
+  npc lost_tribe_sigmund_there "Your grace, this adventurer took that talisman you discovered to Sedridor. I think you should listen to him."
+  goto tlt_dw_permit
+
+tlt_dw_ds1:
+  npc lost_tribe_sigmund_there "Your grace, this is the adventurer who defeated the dragon Elvarg. I think you should listen to him."
+  goto tlt_dw_permit
+
+tlt_dw_permit:
+  npc "Hmm, very well. I give you permission to investigate this mystery. If there is a blocked tunnel then perhaps you should try to un-block it."
+  set progress 3
+  end
+
+tlt_duke_m3:
+  ifnot has antidragonbreathshield -> tlt_duke_m3_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What was I doing again?" -> tlt_duke_r3
+
+tlt_duke_m3_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What was I doing again?" -> tlt_duke_r3
+
+tlt_duke_r3:
+  player "What was I doing again?"
+  npc "You were helping to investigate what happened in the cellar. Come back when you've found something out."
+  end
+
+tlt_duke_m4:
+  ifnot has antidragonbreathshield -> tlt_duke_m4_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I dug through the rubble..." -> tlt_duke_dug
+
+tlt_duke_m4_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I dug through the rubble..." -> tlt_duke_dug
+
+tlt_duke_brooch_use:
+  if var progress == 4 -> tlt_duke_brooch
+  npc "That is an interesting brooch, though we have already discussed it."
+  end
+
+tlt_duke_dug:
+  player "I dug through the rubble in the cellar and found a tunnel!"
+  if has lost_tribe_brooch -> tlt_duke_brooch
+  npc lost_tribe_sigmund_there "You see, your grace? It is a goblin attack!"
+  npc "That tunnel could have many origins. I suggest you investigate further."
+  end
+
+tlt_duke_brooch:
+  player "On the ground I found this brooch."
+  npc "I've never seen anything like that before. It doesn't come from Lumbridge. What do you think, Sigmund?"
+  npc lost_tribe_sigmund_there "It is unknown to me, your grace. But the fact it is there is enough to prove the story. It must have been dropped by a goblin as it fled."
+  npc "I've never heard of a goblin wearing something so well-crafted."
+  npc lost_tribe_sigmund_there "Then it must have been stolen!"
+  npc "But it wasn't stolen from us. Where could it be from?"
+  npc lost_tribe_sigmund_there "That doesn't matter! You said yourself that goblins couldn't have made that, so they must have stolen it from somewhere."
+  npc lost_tribe_sigmund_there "Horrible, thieving goblins have broken into our cellar! We must retaliate immediately!"
+  npc lost_tribe_sigmund_there "First we should wipe out the goblins east of the river, then we can march on the goblin village to the north-west..."
+  npc "I will not commit troops until I have proof that goblins are behind this."
+  npc "Please find out what you can about this brooch. The librarian in Varrock might be able to help identify the symbol."
+  set progress 5
+  end
+
+tlt_duke_m5:
+  ifnot has antidragonbreathshield -> tlt_duke_m5_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What was I doing again?" -> tlt_duke_r5
+
+tlt_duke_m5_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What was I doing again?" -> tlt_duke_r5
+
+tlt_duke_r5:
+  player "What was I doing again?"
+  npc "Please find out what you can about that brooch. The librarian in Varrock might be able to help identify the symbol."
+  end
+
+tlt_duke_m6:
+  ifnot has antidragonbreathshield -> tlt_duke_m6_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I found out about the symbol..." -> tlt_duke_symbol
+
+tlt_duke_m6_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I found out about the symbol..." -> tlt_duke_symbol
+
+tlt_duke_symbol:
+  player "I found out about the symbol. It was the symbol of one of the ancient goblin tribes!"
+  npc lost_tribe_sigmund_there "You see, your grace? I told you goblins were behind this!"
+  npc "I still find it surprising that such a well-crafted brooch would have a goblin symbol on it. Perhaps you should find out more about this ancient tribe."
+  end
+
+tlt_duke_m7:
+  ifnot has antidragonbreathshield -> tlt_duke_m7_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I spoke to the generals in the goblin village..." -> tlt_duke_generals
+
+tlt_duke_m7_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I spoke to the generals in the goblin village..." -> tlt_duke_generals
+
+tlt_duke_generals:
+  player "I spoke to the goblin generals in the goblin village. They told me about an ancient goblin tribe that went to live underground."
+  npc lost_tribe_sigmund_there "What more proof do we need? Nasty, smelly goblins have been living under our feet all this time! We must crush them at once!"
+  npc "Hmm, perhaps you are right. I will send word to the army to prepare for an underground assault."
+  npc "I would still like you to find out more about this tribe. It cannot hurt to know one's enemy."
+  set tlt_duke_told_gen 1
+  end
+
+tlt_duke_m8:
+  ifnot has antidragonbreathshield -> tlt_duke_m8_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I've made contact with the cave goblins..." -> tlt_duke_contact
+
+tlt_duke_m8_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I've made contact with the cave goblins..." -> tlt_duke_contact
+
+tlt_duke_contact:
+  player "I've made contact with the cave goblins. They say they were following a seam and broke into the cellar by mistake."
+  npc lost_tribe_sigmund_there "And I suppose you believe them, goblin-lover?"
+  player "Well, they seemed friendlier than most goblins, and nothing was taken from the cellar."
+  npc "Actually, something was taken. Sigmund has informed me that some of the castle silverware is missing from the cellar."
+  npc "Unless it is returned, I am afraid I will have no option but war."
+  set progress 9
+  end
+
+tlt_duke_m9:
+  if has lost_tribe_silverware -> tlt_duke_m9_silver
+  if var lost_tribe_ham >= 1 -> tlt_duke_m9_ham
+  ifnot has antidragonbreathshield -> tlt_duke_m9_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What was I doing again?" -> tlt_duke_r9
+
+tlt_duke_m9_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What was I doing again?" -> tlt_duke_r9
+
+tlt_duke_r9:
+  player "What was I doing again?"
+  npc "We are preparing to go to war with the underground goblins over the missing silverware. If you think the cave goblins are innocent you should present evidence quickly!"
+  end
+
+tlt_duke_m9_ham:
+  ifnot has antidragonbreathshield -> tlt_duke_m9_ham_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "Did you know Sigmund is a member of HAM?" -> tlt_duke_ham
+
+tlt_duke_m9_ham_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "Did you know Sigmund is a member of HAM?" -> tlt_duke_ham
+
+tlt_duke_ham:
+  player "Did you know Sigmund is a member of HAM?"
+  npc "Hmm, I had suspected it. But however much I disapprove of the HAM movement it's not actually illegal. I'll keep an eye on him though."
+  end
+
+tlt_duke_m9_silver:
+  ifnot has antidragonbreathshield -> tlt_duke_m9_silver_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I found the missing silverware in the HAM cave!" -> tlt_duke_silverware
+
+tlt_duke_m9_silver_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "I found the missing silverware in the HAM cave!" -> tlt_duke_silverware
+
+tlt_duke_silverware:
+  ifnot has lost_tribe_silverware -> end
+  player "I found the missing silverware in the HAM cave!"
+  npc "Sigmund! Is this your doing?"
+  npc lost_tribe_sigmund_there "Of...of course not! The goblins must have, um, dropped the silverware as they ran away."
+  npc "Don't lie to me! I knew you were a HAM member but I didn't think you would stoop to this. You are dismissed from my service."
+  npc lost_tribe_sigmund_there "But don't you see it was for the best? For goblins to be living under our feet like this... ugh. It doesn't matter how civilized they are: all sub-human species must be wiped out!"
+  npc "That's enough! Get out of my castle now!"
+  take lost_tribe_silverware 1
+  set progress 10
+  npc "I see I was ill-advised. Unless there is an act of aggression by the cave goblins there is no need for war."
+  give lost_tribe_treaty 1
+  objbox lost_tribe_treaty "The Duke writes a document and signs it."
+  npc "This peace treaty specifies the border between Lumbridge and the Cave Goblin realm. Please take it to the cave goblins and tell them I would like to meet with their leader to sign it."
+  end
+
+tlt_duke_m10:
+  ifnot has antidragonbreathshield -> tlt_duke_m10_sh
+  menu "Select an option"
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What was I doing again?" -> tlt_duke_r10
+
+tlt_duke_m10_sh:
+  menu "Select an option"
+    "I seek a shield that will protect me from dragonbreath." -> duke_shield
+    "Have you any quests for me?" -> duke_quest_any
+    "Where can I find money?" -> duke_money
+    "What was I doing again?" -> tlt_duke_r10
+
+tlt_duke_r10:
+  player "What was I doing again?"
+  npc "You were taking the peace treaty to the cave goblins."
+  if has lost_tribe_treaty -> end
+  player "I, er, lost the treaty."
+  if slots < 1 -> tlt_no_space
+  npc "*sigh* All right, here's another copy."
+  give lost_tribe_treaty 1
+  objbox lost_tribe_treaty "The Duke hands you another copy of the peace treaty."
+  end
+
+# ---- Cellar Rubble, Hole, Tunnel Brooch, Markers & Traps ----
+
+tlt_mine_rubble:
+  if var progress < 3 -> tlt_mine_early
+  if stat mining < 17 -> tlt_mine_low
+  delay 3
+  set progress 4
+  mesbox "You dig a narrow tunnel through the rocks."
+  end
+
+tlt_mine_early:
+  mesbox "I should probably figure out what happened before vandalizing the castle more."
+  end
+
+tlt_mine_low:
+  mesbox "You need a Mining level of 17 to dig through the rubble."
+  end
+
+tlt_mine_hole2:
+  if var lost_tribe_hole_2_dug == 1 -> tlt_hole2_done
+  if stat mining < 17 -> tlt_mine_low
+  delay 3
+  set lost_tribe_hole_2_dug 1
+  mesbox "You clear the rubble from the tunnel."
+  end
+
+tlt_hole2_done:
+  mes "The tunnel is already clear."
+  end
+
+tlt_squeeze_hole:
+  if stat agility < 13 -> tlt_squeeze_low
+  if in tlt_cellar -> tlt_squeeze_in
+  traverse
+  end
+
+tlt_squeeze_low:
+  mes "You need an Agility level of 13 to squeeze through the hole."
+  end
+
+tlt_squeeze_in:
+  ifnot carries tlt_lights -> tlt_squeeze_dark
+  traverse
+  if has lost_tribe_brooch -> end
+  if obj_at lost_tribe_brooch 3229 9611 0 -> end
+  if var lost_tribe_returned_brooch == 1 -> end
+  drop_at lost_tribe_brooch 3229 9611 0
+  end
+
+tlt_squeeze_dark:
+  mes "It's too dark in there. You'll need a light source."
+  end
+
+tlt_spawn_brooch:
+  if var progress < 4 -> end
+  if has lost_tribe_brooch -> end
+  if obj_at lost_tribe_brooch 3229 9611 0 -> end
+  if var lost_tribe_returned_brooch == 1 -> end
+  drop_at lost_tribe_brooch 3229 9611 0
+  end
+
+tlt_brooch_look:
+  objbox lost_tribe_brooch "A stone brooch carved with a strange goblin symbol."
+  end
+
+tlt_mark_n:
+  mesbox "There is a goblin symbol carved into the rock: Rekeshuun (North)."
+  end
+
+tlt_mark_s:
+  mesbox "There is a goblin symbol carved into the rock: Idithuun (South)."
+  end
+
+tlt_mark_e:
+  mesbox "There is a goblin symbol carved into the rock: Ekeleshuun (East)."
+  end
+
+tlt_mark_w:
+  mesbox "There is a goblin symbol carved into the rock: Narogoshuun (West)."
+  end
+
+tlt_trap_ceil:
+  mes "Rocks fall from the ceiling!"
+  damage_roll 6
+  goto tlt_douse_flames
+
+tlt_trap_floor:
+  mes "The floor collapses beneath you!"
+  damage_roll 6
+  tele 3159 9546 0
+  goto tlt_douse_flames
+
+tlt_douse_flames:
+  if has lit_candle -> tlt_douse_candle
+  if has lit_black_candle -> tlt_douse_black
+  if has torch_lit -> tlt_douse_torch
+  end
+
+tlt_douse_candle:
+  swap lit_candle unlit_candle
+  mes "Your candle goes out!"
+  if has lit_black_candle -> tlt_douse_black
+  if has torch_lit -> tlt_douse_torch
+  end
+
+tlt_douse_black:
+  swap lit_black_candle unlit_black_candle
+  mes "Your black candle goes out!"
+  if has torch_lit -> tlt_douse_torch
+  end
+
+tlt_douse_torch:
+  swap torch_lit torch_unlit
+  mes "Your torch goes out!"
+  end
+
+# ---- Varrock Library (Reldo & Goblin Symbol Book) ----
+
+tlt_reldo_menu:
+  menu "Select an option"
+    "What can you tell me about this brooch?" -> tlt_reldo_brooch
+    "I'm in search of a quest." -> sa_reldo_quest
+    "Do you have anything to trade?" -> sa_reldo_trade
+    "What do you do?" -> sa_reldo_do
+
+tlt_reldo_brooch_use:
+  ifnot var progress == 5 -> tlt_reldo_brooch_other
+  goto tlt_reldo_brooch
+
+tlt_reldo_brooch_other:
+  npc "That's a fascinating brooch, though I've already told you all I know about it."
+  end
+
+tlt_reldo_brooch:
+  player "What can you tell me about this brooch?"
+  npc "I've never seen that symbol before. Where did you find it?"
+  player "In a cave beneath Lumbridge."
+  npc "Very odd. Have you any idea how it got there?"
+  player "A goblin might have dropped it."
+  npc "I've never heard of a goblin carrying a brooch like this. But just a minute..."
+  npc "The other day I filed a book about ancient goblin tribes. It's somewhere at the west end of the library, I think. Maybe that will be of some use."
+  set tlt_reldo_asked 1
+  end
+
+tlt_bookcase:
+  if var progress < 5 -> tlt_bookcase_nothing
+  if var progress == 5 & var tlt_reldo_asked == 0 -> tlt_bookcase_ask
+  if has lost_tribe_book -> tlt_bookcase_have
+  if slots < 1 -> tlt_no_space
+  player "'A History of the Goblin Race'. This must be it."
+  give lost_tribe_book 1
+  objbox lost_tribe_book "You take the book from the bookcase."
+  end
+
+tlt_bookcase_nothing:
+  mes "A large collection of books."
+  end
+
+tlt_bookcase_ask:
+  mes "There are many books here. Perhaps you should ask Reldo which one to look for."
+  end
+
+tlt_bookcase_have:
+  mes "You already have 'A History of the Goblin Race'."
+  end
+
+tlt_book_read:
+  mesbox "A History of the Goblin Race: Rekeshuun (North), Idithuun (South), Ekeleshuun (East), Narogoshuun (West), and the lost Dorgeshuun tribe."
+  ifnot var progress == 5 -> end
+  ifnot has lost_tribe_brooch -> end
+  player "Hey... The symbol of the 'Dorgeshuun' tribe looks just like the symbol on the brooch I found."
+  set progress 6
+  end
+
+# ---- Goblin Village Generals (branched from goblin_diplomacy.qst) ----
+
+tlt_generals_done:
+  if var progress < 6 -> end
+  menu "Select an option"
+    "Have you ever heard of the Dorgeshuun?" -> tlt_gen_dorgeshuun
+    "So how is life for the goblins?" -> tlt_gen_life
+
+tlt_gen_life:
+  player "So how is life for the goblins?"
+  npc general_wartface_green "Good! Everyone like brown armour now."
+  npc general_bentnoze_red "Yeah, brown good colour."
+  end
+
+tlt_gen_dorgeshuun:
+  player "Have you ever heard of the Dorgeshuun?"
+  npc general_bentnoze_red "Dorgeshuun? That old goblin legend. Lost tribe."
+  npc general_wartface_green "In time of much-war there many tribes. Big High War-God send Dorgesh tribe to fight beardy-short-people in mountains."
+  npc general_bentnoze_red "No no, he send them to fight tall people with biting blades, that what I hear."
+  npc general_wartface_green "It was beardy-short-people, that how legend go."
+  goto tlt_gen_m1
+
+tlt_gen_m1:
+  menu "Select an option"
+    "Make up your minds!" -> tlt_gen_minds
+    "Do you want me to decide for you again?" -> tlt_gen_decide
+    "It doesn't really matter." -> tlt_gen_matter
+
+tlt_gen_minds:
+  player "Make up your minds!"
+  npc general_bentnoze_red "It was tall people! That what old storyteller say!"
+  npc general_wartface_green "No, beardy-short-people. That how legend always go, stupid."
+  npc general_bentnoze_red "You stupid!"
+  goto tlt_gen_m1
+
+tlt_gen_decide:
+  player "Do you want me to decide for you again?"
+  npc general_bentnoze_red "That most stupid idea yet. If it happen it either happen one way or the other. You can't just decide which."
+  npc general_wartface_green "Yeah even goblins know that."
+  goto tlt_gen_m1
+
+tlt_gen_matter:
+  player "It doesn't really matter. What happened to them?"
+  npc general_wartface_green "Well, they say, 'We not want to fight,' so god punish them."
+  npc general_bentnoze_red "That silly. No goblin ever say that."
+  npc general_wartface_green "What happen then?"
+  npc general_bentnoze_red "They lose battle, that why god punish them."
+  npc general_wartface_green "Ha ha! If they lost battle they all be dead!"
+  npc general_bentnoze_red "No no, they losing so they run away, and Big High War-God punish them for running away."
+  goto tlt_gen_m2
+
+tlt_gen_m2:
+  menu "Select an option"
+    "Who were they fighting again?" -> tlt_gen_who
+    "What kind of god would punish them for refusing to fight?" -> tlt_gen_god
+    "Well either way they refused to fight." -> tlt_gen_refused
+
+tlt_gen_who:
+  player "Who were they fighting again?"
+  npc general_wartface_green "It was beardy-short-people in mountains."
+  npc general_bentnoze_red "No no, it was tall people."
+  goto tlt_gen_m2
+
+tlt_gen_god:
+  player "What kind of god would punish them for refusing to fight?"
+  npc general_bentnoze_red "Shh! Must not question Big High War-God!"
+  npc general_wartface_green "No, because he much bigger than us."
+  goto tlt_gen_m2
+
+tlt_gen_refused:
+  player "Well either way they refused to fight."
+  npc general_wartface_green "Yeah I suppose so."
+  npc general_bentnoze_red "Anyway then Big High War-God punish them. He turn their insides to stone."
+  npc general_wartface_green "Ha ha ha! That silly!"
+  npc general_bentnoze_red "Not as silly as green armour! What happen then?"
+  npc general_wartface_green "He put them inside stone! Big hole open in ground and they all go into cave."
+  npc general_bentnoze_red "That not punishment! Caves nice and cool."
+  npc general_wartface_green "But then he close cave so they not get out! You not want to stay in cave all the time."
+  goto tlt_gen_m3
+
+tlt_gen_m3:
+  menu "Select an option"
+    "Why were they punished again?" -> tlt_gen_why
+    "So do goblins make their own tunnels?" -> tlt_gen_tunnels
+    "Well I found a brooch underground..." -> tlt_gen_brooch
+
+tlt_gen_why:
+  player "Why were they punished again?"
+  npc general_wartface_green "It because they run away from fight."
+  npc general_bentnoze_red "No, it because they refuse to fight night before battle."
+  goto tlt_gen_m3
+
+tlt_gen_tunnels:
+  player "So do goblins make their own tunnels?"
+  npc general_bentnoze_red "What? Make our own tunnels?"
+  npc general_wartface_green "We hadn't thought of that."
+  goto tlt_gen_m3
+
+tlt_gen_brooch:
+  player "Well I found a brooch underground, and I looked up the symbol and it was the symbol of the Dorgeshuun."
+  npc general_bentnoze_red "That not look like goblin brooch."
+  npc general_wartface_green "Goblins not wear jewellery."
+  npc general_bentnoze_red "Well if it Dorgeshuun tribe they not know who won big wars. You should greet them with goblin victory dance!"
+  npc general_wartface_green "No no, you greet them with goblin tribal bow."
+  npc general_bentnoze_red "Doing bow make you look like a wimp."
+  npc general_wartface_green "It how tribes greet each other in old days."
+  npc general_bentnoze_red "Only if they wimpy tribes! Goblin salute strong!"
+  goto tlt_gen_m4
+
+tlt_gen_m4:
+  menu "Select an option"
+    "So why is the Dorgeshuun tribe underground?" -> tlt_gen_under
+    "Wait, you say YOU won the big wars?" -> tlt_gen_won
+    "Well why not show me both greetings?" -> tlt_gen_both
+
+tlt_gen_under:
+  player "So why is the Dorgeshuun tribe underground?"
+  npc general_bentnoze_red "They punished by Big High War-God."
+  goto tlt_gen_m4
+
+tlt_gen_won:
+  player "Wait, you say YOU won the big wars?"
+  npc general_bentnoze_red "Well we must have done! We goblins! Goblins always win!"
+  npc general_wartface_green "Actually we not know who won."
+  npc general_bentnoze_red "It was goblins I say!"
+  goto tlt_gen_m4
+
+tlt_gen_both:
+  player "Well why not show me both greetings?"
+  npc general_wartface_green "That good idea. Watch."
+  mesbox "The goblins show you the Goblin Victory Salute and Goblin Bow."
+  if var progress == 6 -> tlt_gen_advance
+  goto tlt_gen_done_menu
+
+tlt_gen_advance:
+  set progress 7
+  goto tlt_gen_done_menu
+
+tlt_gen_done_menu:
+  menu "Select an option"
+    "Thanks." -> tlt_gen_thanks
+    "Wait, you say YOU won the big wars?" -> tlt_gen_won
+
+tlt_gen_thanks:
+  player "Thanks."
+  npc general_bentnoze_red "Bye then."
+  npc general_wartface_green "Bye."
+  end
+
+# ---- Sigmund's Chest & H.A.M. Hideout Crate ----
+
+tlt_chest:
+  if var lost_tribe_ham >= 1 -> tlt_chest_empty
+  ifnot has lost_tribe_chest_key -> tlt_chest_locked
+  if slots < 2 -> tlt_no_space
+  take lost_tribe_chest_key 1
+  give ham_shirt 1
+  give ham_robe 1
+  give ham_hood 1
+  set lost_tribe_ham 1
+  objbox ham_shirt "In the chest you find a set of H.A.M. robes!"
+  player "Sigmund must be a member of the Humans Against Monsters cult!"
+  end
+
+tlt_chest_empty:
+  mesbox "The chest is empty."
+  end
+
+tlt_chest_locked:
+  mesbox "You don't have the key to open this chest."
+  end
+
+tlt_crate:
+  ifnot var progress == 9 -> tlt_crate_empty
+  if var lost_tribe_ham == 0 -> tlt_crate_empty
+  if has lost_tribe_silverware -> tlt_crate_have
+  if slots < 1 -> tlt_no_space
+  give lost_tribe_silverware 1
+  objbox lost_tribe_silverware "You find the Lumbridge Silverware!"
+  end
+
+tlt_crate_empty:
+  mes "You search the crate, but find nothing."
+  end
+
+tlt_crate_have:
+  mes "You already have the Lumbridge Silverware."
+  end
+
+# ---- Mistag, Kazgar, Peace Summit & Nardok ----
+
+tlt_mistag_1op:
+  if var progress == 8 -> tlt_mistag_s8
+  npc "Who...who are you? How did you get in here?"
+  npc "Help! A surface-dweller this deep in our mines? We will all be destroyed!"
+  ifnot var progress == 7 -> end
+  menu "Greet Mistag"
+    "Perform the Goblin Bow." -> tlt_mistag_bow
+    "Perform the Goblin Salute." -> tlt_mistag_salute
+    "Leave him alone." -> end
+
+tlt_mistag_salute:
+  npc "Eeek! The war-dance!"
+  end
+
+tlt_mistag_bow:
+  npc "A human knows ancient greeting?"
+  npc "Perhaps you are friend after all!"
+  npc "Greetings, friend. I am sorry I panicked when I saw you."
+  npc "Our legends tell of the surface as a place of horror and violence, where the gods forced us to fight in terrible battles."
+  npc "When I saw a surface-dweller appear I was afraid it was a return to the old days!"
+  player "Did you break in to the castle cellar?"
+  npc "It was an accident. We were following a seam of iron and suddenly we found ourselves in a room!"
+  npc "We blocked up our tunnel behind us and ran back here. Then we did what cave goblins always do when there is a problem: we hid and hoped it would go away."
+  npc "We meant no harm! Please tell the ruler of the above-people that we want to make peace."
+  set progress 8
+  end
+
+tlt_mistag_s8:
+  npc "Hello, friend?"
+  menu "Select an option"
+    "May I mine the rocks here?" -> tlt_mistag_mine_no
+    "Why do the Dorgeshuun live underground?" -> tlt_mistag_why
+    "What happened to your arm?" -> tlt_mistag_arm
+    "Can you show me the way out of the mines?" -> tlt_mistag_out_hurry
+
+tlt_mistag_mine_no:
+  player "May I mine the rocks here?"
+  npc "No offence, but we will not let you mine here until there is peace between the humans and the Dorgeshuun."
+  end
+
+tlt_mistag_out_hurry:
+  player "Can you show me the way out of the mines?"
+  ifnot carries tlt_lights -> tlt_guide_dark
+  npc "Certainly. Please hurry, you must avert the war!"
+  mes "Mistag shows you the way through the tunnels."
+  tele 3232 9610 0
+  end
+
+tlt_mistag_2op:
+  if var progress == 10 -> tlt_mistag_treaty_check
+  if var progress == 9 -> tlt_mistag_s9
+  if status quest_deathtothedorgeshuun unstarted -> dttd_mistag_menu
+  npc "Hello, friend?"
+  menu "Select an Option"
+    "Can I sell you some ore?" -> tlt_mistag_sell
+    "Why do the Dorgeshuun live underground?" -> tlt_mistag_why
+    "What happened to your arm?" -> tlt_mistag_arm
+    "Can you show me the way out of the mines?" -> tlt_mistag_out
+
+tlt_mistag_s9:
+  npc "Hello, friend?"
+  menu "Select an option"
+    "Some silverware has gone missing from the castle cellar..." -> tlt_mistag_silver_nice
+    "Where is the silverware you stole from the castle cellar?" -> tlt_mistag_silver_rude
+    "Can you show me the way out of the mines?" -> tlt_mistag_out_hurry
+    "Why do the Dorgeshuun live underground?" -> tlt_mistag_why
+
+tlt_mistag_silver_nice:
+  player "Some silverware has gone missing from the castle, and the Duke thinks you stole it!"
+  set lost_tribe_mistag_denial 1
+  npc "Oh no! We would never do such a thing!"
+  npc "I assure you we took nothing from the cellar. You must convince the Duke we are innocent!"
+  end
+
+tlt_mistag_silver_rude:
+  player "Where's the silverware you stole from the castle cellar?"
+  set lost_tribe_mistag_denial 1
+  npc "What? We didn't take anything!"
+  player "You expect me to believe that? Perhaps Sigmund was right: you're just thieving little goblins!"
+  npc "Why would we want to steal silver? As you see we have much silver already in our mines!"
+  player "Well, the Duke says he will attack you unless the silverware is returned."
+  npc "The last thing we want is war! If we had anything of yours, we would return it at once. But we don't!"
+  end
+
+tlt_mistag_treaty_check:
+  if has lost_tribe_treaty -> tlt_mistag_treaty
+  npc "Hello, friend? Have you brought word from the Duke of Lumbridge?"
+  player "He wrote a peace treaty, but I seem to have misplaced it."
+  npc "Please hurry back to the Duke and get another copy! I can show you out if you need."
+  menu "Select an option"
+    "Can you show me the way out of the mines?" -> tlt_mistag_out_hurry
+    "I'll find my own way." -> end
+
+tlt_mistag_treaty:
+  ifnot var progress == 10 -> end
+  ifnot has lost_tribe_treaty -> end
+  npc "Hello, friend?"
+  player "I have a peace treaty from the Duke of Lumbridge."
+  npc "A peace treaty? Then you will not invade?"
+  player "No. As long as you stick to the terms of this treaty there will be no conflict. The Duke of Lumbridge wants to meet your ruler to sign it."
+  npc "I will summon Ur-tag, our headman, at once."
+  take lost_tribe_treaty 1
+  tele 3207 3221 0
+  mesbox "~ The Signing of the Lumbridge-Dorgeshuun Treaty ~"
+  player "Your grace, I present Ur-tag, headman of the Dorgeshuun."
+  npc duke_of_lumbridge "Welcome, Ur-tag. I am sorry that your race came under suspicion."
+  npc duke_of_lumbridge "I assure you that the warmongering element has been dealt with."
+  npc lost_tribe_cutscene_urtag "I apologize for the damage to your cellar. I will send workers to repair the hole."
+  npc duke_of_lumbridge "No, let it stay. It can be a route of commerce between our lands."
+  npc duke_of_lumbridge "Lumbridge is in your debt. Please accept this ring as a token of my thanks."
+  npc duke_of_lumbridge "It is enchanted to save you in your hour of need."
+  npc lost_tribe_cutscene_urtag "I too thank you. Accept the freedom of the Dorgeshuun mines."
+  npc lost_tribe_cutscene_urtag "These are strange times. I never dreamed that I would see the surface, still less that I would be on friendly terms with its people."
+  npc lost_tribe_cutscene_sigmund "Prattle on, goblin."
+  npc lost_tribe_cutscene_sigmund "Soon you will be destroyed!"
+  complete
+  end
+
+tlt_mistag_sell:
+  player "Can I sell you some ore?"
+  if has silver_ore -> tlt_mistag_buy_silver
+  if has iron_ore -> tlt_mistag_buy_iron
+  npc "Certainly. I will buy any iron or silver ore you mine. Speak to me again when you have some."
+  end
+
+tlt_mistag_buy_silver:
+  npc "I will give you 75 gold pieces for your silver ore."
+  menu "Select an option"
+    "Okay." -> tlt_mistag_sell_silver
+    "No." -> end
+
+tlt_mistag_sell_silver:
+  ifnot has silver_ore -> end
+  take silver_ore 1
+  give coins 75
+  player "Okay."
+  end
+
+tlt_mistag_buy_iron:
+  npc "I will give you 17 gold pieces for your iron ore."
+  menu "Select an option"
+    "Okay." -> tlt_mistag_sell_iron
+    "No." -> end
+
+tlt_mistag_sell_iron:
+  ifnot has iron_ore -> end
+  take iron_ore 1
+  give coins 17
+  player "Okay."
+  end
+
+tlt_mistag_why:
+  player "Why do the Dorgeshuun live underground?"
+  npc "Our ancient legends say that goblins were created by an evil god in order to fight in a huge war. This god sent the Dorgeshuun tribe to fight a battle where all would die."
+  npc "But our ancestors escaped by hiding in a deep hole in the ground where our god could not find us. Eventually an earthquake sealed the hole and they were forever safe."
+  menu "Select an option"
+    "The war is over now, so you can return to the surface." -> tlt_mistag_surface
+    "What was the name of your god?" -> tlt_mistag_god
+
+tlt_mistag_surface:
+  player "The war is over now, so you can return to the surface."
+  npc "Even if the gods are no longer at war, I find it hard to believe that a tribe of peaceful goblins would be safe above. I have heard of humans coming down into the caves to slaughter our people!"
+  npc "But even if we could return, we would not want to. We are adapted to living underground, and we have built a home for ourselves that we do not want to leave."
+  end
+
+tlt_mistag_god:
+  player "What was the name of your god?"
+  npc "Our ancestors did not speak his name, thinking that to do so would attract his attention. His name has been unspoken for so long that it is now entirely forgotten."
+  npc "That is for the best. We have survived perfectly well without gods, and we do not want a return to the old ways."
+  end
+
+tlt_mistag_arm:
+  player "What happened to your arm?"
+  npc "I lost it in a mining accident a few years ago."
+  npc "This area is very unstable. That's why we put markers on the wall showing the safest path."
+  end
+
+tlt_mistag_out:
+  player "Can you show me the way out of the mines?"
+  ifnot carries tlt_lights -> tlt_guide_dark
+  npc "Certainly. Come back soon!"
+  mes "Mistag shows you the way through the tunnels."
+  tele 3232 9610 0
+  end
+
+tlt_mistag_follow:
+  ifnot carries tlt_lights -> tlt_guide_dark
+  mes "Mistag shows you the way through the tunnels."
+  tele 3232 9610 0
+  end
+
+tlt_mistag_brooch_early:
+  player "Is this your brooch?"
+  npc "We have more important things to think about than a brooch right now. We must prevent a war!"
+  end
+
+tlt_mistag_brooch:
+  ifnot status quest_losttribe done -> tlt_mistag_brooch_early
+  player "Is this your brooch?"
+  if var lost_tribe_returned_brooch == 1 -> tlt_mistag_brooch_again
+  ifnot has lost_tribe_brooch -> end
+  npc "Yes! I thought I'd lost it. Thank you."
+  npc "Have one of these helmets. It will be useful if you want to work in the mine."
+  take lost_tribe_brooch 1
+  set lost_tribe_returned_brooch 1
+  give cave_goblin_mining_helmet_unlit 1
+  objbox cave_goblin_mining_helmet_unlit "Mistag gives you a mining helmet."
+  end
+
+tlt_mistag_brooch_again:
+  npc "You returned my brooch earlier."
+  end
+
+tlt_kazgar_talk:
+  npc "Hello, surface-dweller."
+  menu "Select an option"
+    "Who are you?" -> tlt_kazgar_who
+    "Can you show me the way to the mines?" -> tlt_kazgar_go
+    "Good bye, cave-dweller." -> tlt_kazgar_bye
+
+tlt_kazgar_who:
+  player "Who are you?"
+  npc "Mistag posted me here when surface-dwellers started visiting the mine. If you have business in the Dorgeshuun mines I will guide you through the tunnels."
+  menu "Select an option"
+    "Can you show me the way to the mines?" -> tlt_kazgar_go
+    "Maybe some other time." -> tlt_kazgar_later
+
+tlt_kazgar_go:
+  player "Can you show me the way to the mines?"
+  ifnot carries tlt_lights -> tlt_guide_dark
+  npc "All right. Follow me."
+  mes "Kazgar shows you the way through the tunnels."
+  tele 3319 9616 0
+  end
+
+tlt_kazgar_follow:
+  ifnot carries tlt_lights -> tlt_guide_dark
+  mes "Kazgar shows you the way through the tunnels."
+  tele 3319 9616 0
+  end
+
+tlt_kazgar_later:
+  player "Maybe some other time."
+  end
+
+tlt_kazgar_bye:
+  player "Good bye, cave-dweller."
+  end
+
+tlt_guide_dark:
+  npc "You'll need a light source to travel through the tunnels."
+  end
+
+tlt_nardok_talk:
+  ifnot status quest_losttribe done -> tlt_nardok_locked
+  npc "Welcome to Nardok's Bone Weapons! Would you like to see my wares?"
+  menu "Select an option"
+    "Yes please." -> tlt_nardok_shop_talk
+    "No thank you." -> end
+
+tlt_nardok_shop_talk:
+  openshop 3
+  end
+
+tlt_nardok_trade:
+  ifnot status quest_losttribe done -> tlt_nardok_locked
+  openshop
+  end
+
+tlt_nardok_locked:
+  npc "I'm sorry, I can't trade with surface-dwellers until there is peace between our peoples."
+  end

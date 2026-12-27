@@ -1,0 +1,642 @@
+# Shield of Arrav. Dialogue and flow: lostcity-content quest_blackarmgang (quest_blackarmgang.rs2, arrav_book.rs2) and
+# areas/area_varrock/scripts/{reldo,baraek,straven,tramp,katrine,curator,king_roald}.rs2, checked against wiki Shield of Arrav.
+# Progress is the cache varbit shieldofarrav (1 started, 2 done); the gangs are the cache varps phoenixgang (lostcity 1 started, 2 book
+# read, 3 Reldo, 4 Baraek, 8 Straven's task, 9 joined) and blackarmgang (1 started, 2 Katrine's task, 3 joined). One agent joins each gang:
+# the Phoenix agent finds half a shield in the Phoenix chest, the Black Arm agent the other in the Black Arm cupboard. The ending is
+# live OSRS (wiki Shield of Arrav quick guide, Half certificate), not lostcity's 2004 one: each agent gives the curator its own half and
+# gets 2 tradeable half certificates (Phoenix arravcertificate_lft, Black Arm arravcertificate_rht), the partners swap one, use the halves
+# on each other for the full certificate and take it to the King. The crossbows and the half certificates change hands. Jonny the Beard's intelligence
+# report is his drop table's (world). Opening the chest or cupboard searches it in one op (world.bin has no open loc def). Door sides: the weapon store
+# (3240..3252 x 3378..3385) is the inside of its south-wall door. The Black Arm door (north of Katrine's room, into the ladder room) opens for
+# gang members only, either way (lostcity quest_blackarmgang.rs2 oploc1 blackarmdoor; wiki: Katrine's room is open to all).
+# The curator's Talk-to stamps The Dig Site's letter first (lostcity curator.rs2 order), in dig_site.qst.
+# Rewards: wiki Shield of Arrav, Rewards: 1 QP, 600 coins per player.
+quest quest_shieldofarrav
+world coins intelligence_report phoenix_crossbow arravcertificate_lft arravcertificate_rht
+reward coins 600
+area sa_store 3240 3378 3252 3385 0
+objset sa_halves arravshield1 arravshield2
+
+on talk reldo_normal -> sa_reldo
+on oploc questbookcase "Search" -> sa_bookcase
+on opheld the_shield_of_arrav "Read" -> sa_book
+on talk baraek -> sa_baraek
+on talk straven -> sa_straven
+on oploc phoenixdoor "Open" -> sa_phoenix_door
+on oploc phoenixshutchest "Open" -> sa_phoenix_chest
+on oploc phoenixdoor2 "Open" -> sa_store_door
+on useloc phoenixkey2 phoenixdoor2 -> sa_store_key
+on talk tramppg -> sa_tramp
+on talk katrine -> sa_katrine
+on oploc blackarmdoor "Open" -> sa_blackarm_door
+on oploc blackarmcupboardshut "Open" -> sa_cupboard
+on talk curator -> sa_curator
+on talk king_roald -> sa_king
+on usenpc arravcertificate king_roald -> sa_king
+on useheld arravcertificate_lft arravcertificate_rht -> sa_join
+
+sa_reldo:
+  if var phoenixgang == 2 -> sa_reldo_book
+  npc "Hello stranger."
+  if var ds2 == 125 & var ds2_mory < 10 -> ds2_reldo
+  if var twocats_quest == 20 -> tc_reldo_menu
+  if var lost_tribe_quest == 5 & has lost_tribe_brooch -> tlt_reldo_menu
+  if var squire == 1 -> sa_reldo_squire
+  ifnot var phoenixgang == 0 & var blackarmgang == 0 -> sa_reldo_plain
+  menu
+    "I'm in search of a quest." -> sa_reldo_quest
+    "Do you have anything to trade?" -> sa_reldo_trade
+    "What do you do?" -> sa_reldo_do
+
+sa_reldo_plain:
+  menu
+    "Do you have anything to trade?" -> sa_reldo_trade
+    "What do you do?" -> sa_reldo_do
+
+sa_reldo_squire:
+  ifnot var phoenixgang == 0 & var blackarmgang == 0 -> sa_reldo_squire_plain
+  menu
+    "I'm in search of a quest." -> sa_reldo_quest
+    "Do you have anything to trade?" -> sa_reldo_trade
+    "What do you do?" -> sa_reldo_do
+    "What do you know about the Imcando dwarves?" -> ks_reldo_imcando
+
+sa_reldo_squire_plain:
+  menu
+    "Do you have anything to trade?" -> sa_reldo_trade
+    "What do you do?" -> sa_reldo_do
+    "What do you know about the Imcando dwarves?" -> ks_reldo_imcando
+
+sa_reldo_trade:
+  player "Do you have anything to trade?"
+  npc "Only knowledge."
+  player "How much do you want for that then?"
+  npc "No, sorry, that was just my little joke. I'm not the trading type."
+  player "Ah well."
+  end
+
+sa_reldo_do:
+  player "What do you do?"
+  npc "I am the palace librarian."
+  player "Ah. That's why you're in the library then."
+  npc "Yes."
+  npc "Although I would probably be in here even if I didn't work here. I like reading. Someday I hope to catalogue all of the information stored in these books so all may read it."
+  end
+
+sa_reldo_quest:
+  player "I'm in search of a quest."
+  npc "Hmmm. I don't... believe there are any here..."
+  npc "Let me think actually..."
+  npc "Ah yes. I know. If you look in a book called 'The Shield of Arrav', you'll find a quest in there."
+  set phoenixgang 1
+  set progress 1
+  npc "I'm not sure where the book is mind you... but I'm sure it's around here somewhere."
+  end
+
+sa_reldo_book:
+  player "Ok. I've read the book. Do you know where I can find the Phoenix Gang?"
+  npc "No, I don't. I think I know someone who might however."
+  set phoenixgang 3
+  npc "If I were you I would talk to Baraek, the fur trader in the market place. I've heard he has connections with the Phoenix Gang."
+  player "Thanks, I'll try that!"
+  end
+
+sa_bookcase:
+  ifnot var phoenixgang == 1 -> sa_bookcase_plain
+  if has the_shield_of_arrav -> sa_bookcase_owned
+  player "Aha! 'The Shield Of Arrav'! Exactly what I was looking for."
+  mesbox "You take the book from the bookcase."
+  give the_shield_of_arrav 1
+  end
+
+sa_bookcase_plain:
+  mes "A large collection of books."
+  end
+
+sa_bookcase_owned:
+  mes "You already own 'The Shield of Arrav', the book that was kept here."
+  end
+
+sa_book:
+  ifnot var phoenixgang == 1 -> end
+  set phoenixgang 2
+  end
+
+sa_baraek:
+  ifnot var phoenixgang == 3 -> sa_baraek_plain
+  menu
+    "Can you tell me where I can find the Phoenix Gang?" -> sa_baraek_phoenix
+    "Can you sell me some furs?" -> sa_baraek_fur
+    "Hello. I am in search of a quest." -> sa_baraek_quest
+
+sa_baraek_plain:
+  menu
+    "Can you sell me some furs?" -> sa_baraek_fur
+    "Hello. I am in search of a quest." -> sa_baraek_quest
+
+sa_baraek_fur:
+  player "Can you sell me some furs?"
+  npc "Yeah, sure. They're 20 gold coins each."
+  end
+
+sa_baraek_quest:
+  player "Hello. I am in search of a quest."
+  npc "Sorry kiddo, I'm a fur trader not a damsel in distress."
+  end
+
+sa_baraek_phoenix:
+  player "Can you tell me where I can find the Phoenix Gang?"
+  npc "Sh sh sh, not so loud! You don't want to get me in trouble!"
+  player "So DO you know where they are?"
+  npc "I may do."
+  npc "But I don't want to get into trouble for revealing their hideout."
+  npc "Of course, if I was, say 20 gold coins richer I may happen to be more inclined to take that sort of risk..."
+  menu
+    "Okay. Have 20 gold coins." -> sa_baraek_pay
+    "No. I don't like things like bribery." -> sa_baraek_bribery
+    "Yes. I'd like to be 20 gold coins richer too." -> sa_baraek_richer
+
+sa_baraek_bribery:
+  player "No. I don't like things like bribery."
+  npc "Heh. If you wanna deal with the Phoenix Gang they're involved in much worse than a bit of bribery."
+  end
+
+sa_baraek_richer:
+  player "Yes. I'd like to be 20 gold coins richer too."
+  end
+
+sa_baraek_pay:
+  player "Okay. Have 20 gold coins."
+  ifnot has coins 20 -> sa_baraek_broke
+  take coins 20
+  set phoenixgang 4
+  npc "Ok, to get to the gang hideout, enter Varrock through the south gate. Then, if you take the first turning east, somewhere along there is an alleyway to the south. The door at the end of there is the entrance to the Phoenix"
+  npc "Gang. They're operating there under the name of the VTAM Corporation. Be careful. The Phoenixes ain't the types to be messed about."
+  player "Thanks!"
+  end
+
+sa_baraek_broke:
+  player "Uh....oops. My mistake. I don't have 20 coins. Silly me."
+  end
+
+sa_straven:
+  if var phoenixgang >= 9 -> sa_straven_member
+  if var blackarmgang >= 3 -> sa_straven_dog
+  if var phoenixgang == 8 -> sa_straven_mission
+  player "What's through that door?"
+  goto sa_straven_cant
+
+sa_straven_cant:
+  npc straven "Hey! You can't go in there. Only authorised personnel of the VTAM Corporation are allowed beyond this point."
+  ifnot var phoenixgang == 4 -> sa_straven_cant2
+  menu
+    "I know who you are!" -> sa_straven_know
+    "How do I get a job with the VTAM corporation?" -> sa_straven_job
+    "Why not?" -> sa_straven_why
+
+sa_straven_cant2:
+  menu
+    "How do I get a job with the VTAM corporation?" -> sa_straven_job
+    "Why not?" -> sa_straven_why
+
+sa_straven_job:
+  player "How do I get a job with the VTAM corporation?"
+  npc straven "Get a copy of the Varrock Herald. If we have any positions right now, they'll be advertised in there."
+  end
+
+sa_straven_why:
+  player "Why not?"
+  npc straven "Sorry. That's classified information."
+  end
+
+sa_straven_know:
+  player "I know who you are!"
+  npc straven "I see. Carry on?"
+  player "This is the headquarters of the Phoenix Gang, the most powerful crime syndicate this city has ever seen!"
+  npc straven "And supposing we were this crime gang, what would you want with us?"
+  menu
+    "I'd like to offer you my services." -> sa_straven_offer
+    "I want nothing. I was just making sure you were them." -> sa_straven_nothing
+
+sa_straven_nothing:
+  player "I want nothing. I was just making sure you were them."
+  npc straven "Well then get lost and stop wasting my time."
+  end
+
+sa_straven_offer:
+  player "I'd like to offer you my services."
+  npc straven "You mean you'd like to join the Phoenix Gang?"
+  npc straven "Well, the Phoenix Gang doesn't let people join just like that."
+  npc straven "You can't be too careful, you understand."
+  npc straven "Generally someone has to prove their loyalty before they can join."
+  player "How would I go about doing that?"
+  npc straven "Let me think... I have an idea."
+  npc straven "A rival gang of ours, called the Black Arm Gang is supposedly meeting a contact from Port Sarim today. In the Blue Moon Inn"
+  set phoenixgang 8
+  npc straven "by the south entrance to this city. The name of the contact is Jonny the Beard. Kill him and bring back his intelligence report."
+  player "Ok, I'll get right on it."
+  end
+
+sa_straven_mission:
+  npc straven "How's your little mission going?"
+  ifnot has intelligence_report -> sa_straven_noreport
+  player "I have the intelligence report!"
+  npc straven "Let's see it then."
+  mesbox "You hand over the report. The man reads the report."
+  npc straven "Yes. Yes, this is very good."
+  npc straven "Ok! You can join the Phoenix Gang! I am Straven, one of the gang leaders."
+  player "Nice to meet you."
+  npc straven "Take this key."
+  set phoenixgang 9
+  take intelligence_report 1
+  give phoenixkey2 1
+  objbox phoenixkey2 "Straven hands you a key."
+  npc straven "This key will give you access to our weapons supply depot round the front of this building."
+  end
+
+sa_straven_noreport:
+  player "I haven't managed to find the report yet..."
+  npc straven "You need to kill Jonny the Beard, who should be in the Blue Moon Inn."
+  end
+
+sa_straven_member:
+  if status quest_shieldofarrav done -> hq_straven
+  if owns phoenixkey2 -> hq_straven
+  player "I lost my key to the weapons supply depot."
+  npc straven "Take this key."
+  give phoenixkey2 1
+  objbox phoenixkey2 "Straven hands you a key."
+  end
+
+sa_straven_dog:
+  mes "Straven won't talk to a Black Arm."
+  end
+
+sa_phoenix_door:
+  ifnot side north -> sa_phoenix_open
+  if var phoenixgang >= 9 -> sa_phoenix_open
+  if var phoenixgang == 8 -> sa_straven_mission
+  if var blackarmgang >= 3 -> sa_straven_dog
+  goto sa_straven_cant
+
+sa_phoenix_open:
+  mes "The door automatically opens for you."
+  pass
+  end
+
+sa_phoenix_chest:
+  mesbox "You search the chest."
+  if status quest_shieldofarrav done -> sa_chest_empty
+  if has arravshield1 -> sa_chest_empty
+  ifnot var phoenixgang >= 9 -> sa_chest_empty
+  objbox arravshield1 "You find half a shield, which you take."
+  give arravshield1 1
+  end
+
+sa_chest_empty:
+  mesbox "The chest is empty."
+  end
+
+sa_store_door:
+  if in sa_store -> sa_store_out
+  mes "The door is securely locked."
+  end
+
+sa_store_out:
+  mes "You slip out through the door."
+  pass
+  end
+
+sa_store_key:
+  if in sa_store -> sa_store_out
+  mes "You unlock the door."
+  pass
+  end
+
+sa_tramp:
+  npc "Spare some change guv?"
+  menu
+    "Sorry, I haven't got any." -> sa_tramp_none
+    "Go get a job!" -> sa_tramp_job
+    "Ok. Here you go." -> sa_tramp_give
+    "Is there anything down this alleyway?" -> sa_tramp_alley
+
+sa_tramp_none:
+  player "Sorry, I haven't got any."
+  npc "Thanks anyway."
+  end
+
+sa_tramp_job:
+  player "Go get a job!"
+  npc "You startin? I hope your nose falls off!"
+  end
+
+sa_tramp_give:
+  player "Ok. Here you go."
+  ifnot has coins -> sa_tramp_broke
+  take coins 1
+  npc "Hey, thanks a lot!"
+  menu
+    "No problem." -> sa_tramp_np
+    "Don't I get some sort of quest hint or something now?" -> sa_tramp_hint
+
+sa_tramp_broke:
+  player "Oh wait. I haven't got any, sorry."
+  npc "Thanks anyway."
+  end
+
+sa_tramp_np:
+  player "No problem."
+  end
+
+sa_tramp_hint:
+  player "So...don't I get some sort of quest hint or something now?"
+  npc "No, that's not why I'm asking for money. I just need to eat..."
+  end
+
+sa_tramp_alley:
+  player "Is there anything down this alleyway?"
+  npc "Yes, there is actually. A notorious gang of thieves and hoodlums, called the Black Arm Gang."
+  menu
+    "Thanks for the warning!" -> sa_tramp_warning
+    "Do you think they would let me join?" -> sa_tramp_join
+
+sa_tramp_warning:
+  player "Thanks for the warning!"
+  npc "Don't worry about it."
+  end
+
+sa_tramp_join:
+  player "Do you think they would let me join?"
+  if var blackarmgang >= 3 -> sa_tramp_member
+  if var phoenixgang >= 9 -> sa_tramp_phoenix
+  ifnot var blackarmgang == 0 -> sa_tramp_katrine
+  set blackarmgang 1
+  set progress 1
+  goto sa_tramp_katrine
+
+sa_tramp_katrine:
+  npc "You never know. You'll find a lady down there called Katrine. Speak to her."
+  npc "But don't upset her, she's pretty dangerous."
+  end
+
+sa_tramp_member:
+  npc "I was under the impression you were already a member..."
+  end
+
+sa_tramp_phoenix:
+  npc "No. You're a collaborator with the Phoenix Gang. There's no way they'll let you join now."
+  end
+
+sa_katrine:
+  if var phoenixgang >= 9 -> sa_katrine_phoenix
+  if var blackarmgang == 2 -> sa_katrine_got
+  if var blackarmgang >= 3 -> sa_katrine_member
+  player "What is this place?"
+  npc "It's a private business. Can I help you at all?"
+  ifnot var blackarmgang == 1 -> sa_katrine_plain
+  menu
+    "I've heard you're the Black Arm Gang." -> sa_katrine_heard
+    "What sort of business?" -> sa_katrine_business
+    "I'm looking for fame and riches." -> sa_katrine_fame
+
+sa_katrine_plain:
+  menu
+    "What sort of business?" -> sa_katrine_business
+    "I'm looking for fame and riches." -> sa_katrine_fame
+
+sa_katrine_phoenix:
+  npc "You've got some guts coming here, Phoenix guy!"
+  mesbox "Katrine spits."
+  npc "Now get lost!"
+  end
+
+sa_katrine_business:
+  player "What sort of business?"
+  npc "A small, family business. We give financial advice to other companies."
+  end
+
+sa_katrine_fame:
+  player "I'm looking for fame and riches."
+  npc "And you expect to find it up the back streets of Varrock?"
+  end
+
+sa_katrine_heard:
+  player "I've heard you're the Black Arm Gang."
+  npc "Who told you that?"
+  menu
+    "I'd rather not reveal my sources." -> sa_katrine_sources
+    "It was the tramp outside." -> sa_katrine_tramp
+    "Everyone knows - it's no great secret." -> sa_katrine_everyone
+
+sa_katrine_sources:
+  player "I'd rather not reveal my sources."
+  npc "Yes, I can understand that. So what do you want with us?"
+  goto sa_katrine_want
+
+sa_katrine_tramp:
+  player "It was the tramp outside."
+  npc "Is that guy still out there? He's getting to be a nuisance. Remind me to send someone to kill him."
+  npc "So now you've found us, what do you want?"
+  goto sa_katrine_want
+
+sa_katrine_everyone:
+  player "Everyone knows. It's no great secret."
+  npc "I thought we were safe back here!"
+  player "Oh no, not at all... It's so obvious! Even the town guard have caught on..."
+  npc "Wow! We MUST be obvious! I guess they'll be expecting bribes again soon in that case."
+  npc "Thanks for the information."
+  npc "Is there anything else you want to tell me?"
+  goto sa_katrine_want
+
+sa_katrine_want:
+  menu
+    "I want to become a member of your gang." -> sa_katrine_member_ask
+    "I want some hints for becoming a thief." -> sa_katrine_hints
+    "I'm looking for the door out of here." -> sa_katrine_door
+
+sa_katrine_hints:
+  player "I want some hints for becoming a thief."
+  npc "Well, I'm sorry luv, I'm not giving away any of my secrets."
+  npc "Not to people who ain't Black Arm members anyway."
+  end
+
+sa_katrine_door:
+  player "I'm looking for the door out of here."
+  mesbox "Katrine groans."
+  npc "Try... the one you just came in?"
+  end
+
+sa_katrine_member_ask:
+  player "I want to become a member of your gang."
+  npc "How unusual."
+  npc "Normally we recruit for our gang by watching local thugs and thieves in action. People don't normally waltz in here saying 'hello, can I play'."
+  npc "How can I be sure you can be trusted?"
+  menu
+    "Well, you can give me a try can't you?" -> sa_katrine_try
+    "Well, people tell me I have an honest face." -> sa_katrine_honest
+
+sa_katrine_try:
+  player "Well, you can give me a try can't you?"
+  npc "I'm not so sure."
+  goto sa_katrine_task
+
+sa_katrine_honest:
+  player "Well, people tell me I have an honest face!"
+  npc "... How unusual. Someone honest wanting to join a gang of thieves. Excuse me if I remain unconvinced."
+  goto sa_katrine_task
+
+sa_katrine_task:
+  npc "Thinking about it... I may have a solution actually."
+  npc "Our rival gang - the Phoenix Gang - has a weapons stash a little east of here."
+  npc "We're fresh out of crossbows, so if you could steal a couple of crossbows for us it would be very much appreciated."
+  npc "Then I'll be happy to call you a Black Arm."
+  menu
+    "Ok, no problem." -> sa_katrine_ok
+    "Sounds a little tricky. Got anything easier?" -> sa_katrine_tricky
+
+sa_katrine_ok:
+  player "Ok, no problem."
+  set blackarmgang 2
+  npc "Great! You'll find the Phoenix gang's weapon stash just next to a temple, due east of here."
+  end
+
+sa_katrine_tricky:
+  player "Sounds a little tricky..."
+  player "Got anything easier?"
+  npc "If you're not up to a little bit of danger I don't think you've got anything to offer our gang."
+  end
+
+sa_katrine_got:
+  npc "Have you got those crossbows for me yet?"
+  if has phoenix_crossbow 2 -> sa_katrine_bows
+  if has phoenix_crossbow -> sa_katrine_one
+  player "No, I haven't found them yet."
+  npc "I need two crossbows stolen from the Phoenix Gang weapons stash, which if you head east for a bit, is a building on the south side of the road."
+  npc "Come back when you got 'em."
+  end
+
+sa_katrine_one:
+  player "I have one..."
+  npc "I need two. Come back when you have them."
+  end
+
+sa_katrine_bows:
+  player "Yes, I have."
+  mesbox "You give the crossbows to Katrine."
+  take phoenix_crossbow 2
+  set blackarmgang 3
+  npc "Ok. You can join our gang now. Feel free to enter any the rooms of the ganghouse."
+  end
+
+sa_katrine_member:
+  goto hq_katrine
+
+sa_blackarm_door:
+  if var blackarmgang >= 3 -> sa_blackarm_open
+  mes "This door seems to be locked from the inside."
+  end
+
+sa_blackarm_open:
+  mes "You hear heavy bolts being drawn back as the door is unlocked."
+  pass
+  end
+
+sa_cupboard:
+  if status quest_shieldofarrav done -> sa_cupboard_bare
+  if has arravshield2 -> sa_cupboard_bare
+  ifnot var blackarmgang >= 3 -> sa_cupboard_bare
+  objbox arravshield2 "You find half a shield, which you take."
+  give arravshield2 1
+  end
+
+sa_cupboard_bare:
+  mesbox "The cupboard is bare."
+  end
+
+sa_curator:
+  if var itexamlevel == 1 & has digplainletter -> ds_curator
+  if var phoenixgang == 9 & has arravshield1 -> sa_curator_shield
+  ifnot var blackarmgang == 3 & has arravshield2 -> sa_curator_plain
+  goto sa_curator_shield
+
+sa_curator_shield:
+  player "I have retrieved the shield of Arrav and I would like to claim my reward."
+  npc "The shield of Arrav? Let me see that!"
+  mesbox "The curator peers at the shield."
+  npc "This is incredible!"
+  npc "That shield has been missing for over twenty-five years!"
+  npc "Leave the shield here with me and I'll write you out a certificate saying that you have returned the shield, so that you can claim your reward from the King."
+  mesbox "You hand over your half of the shield."
+  ifnot var phoenixgang == 9 -> sa_curator_rht
+  take arravshield1 1
+  give arravcertificate_lft 2
+  goto sa_curator_written
+
+sa_curator_rht:
+  take arravshield2 1
+  give arravcertificate_rht 2
+  goto sa_curator_written
+
+sa_curator_written:
+  mesbox "The curator writes out two half certificates."
+  npc "Take these to the king and he'll pay you both handsomely."
+  end
+
+sa_join:
+  take arravcertificate_lft 1
+  take arravcertificate_rht 1
+  give arravcertificate 1
+  objbox arravcertificate "You put the two halves of the certificate together."
+  end
+
+sa_curator_plain:
+  ifnot carries sa_halves -> gl_curator
+  player "I have half the shield of Arrav here. Can I get a reward?"
+  npc "Well it might be worth a small reward. The entire shield would be worth much more."
+  player "Ok, I'll hang onto it. And see if I can find the other half."
+  end
+
+sa_king:
+  if var ds2 == 150 -> ds2_roald_warn
+  if var ds2 == 155 -> ds2_roald_council
+  if var myq3_main_quest == 290 -> doh_king_roald
+  if var myq3_main_quest == 300 -> doh_king_roald_done
+  ifnot has arravcertificate -> sa_king_plain
+  player "Greetings, your majesty."
+  player "Your majesty. I have come to claim the reward for the return of the Shield Of Arrav."
+
+  if status quest_shieldofarrav done -> sa_king_done
+  ifnot var phoenixgang >= 9 -> sa_king_ba
+  goto sa_king_reward
+
+sa_king_ba:
+  ifnot var blackarmgang >= 3 -> sa_king_name
+  goto sa_king_reward
+
+sa_king_name:
+  npc king_roald "The name on this certificate isn't yours! I can't give you the reward unless you do the quest yourself!"
+  end
+
+sa_king_done:
+  npc king_roald "You have already claimed the reward. You can't claim it twice!"
+  mesbox "Why don't you give this certificate to the person who helped you get the shield?"
+  end
+
+sa_king_reward:
+  objbox arravcertificate "You show the certificate to the king."
+  npc king_roald "My goodness! This claim is for the reward offered by my father many years ago!"
+  npc king_roald "I never thought I'd see anyone claim this reward!"
+  npc king_roald "I see you are claiming half the reward, so I will give you half of the bounty. That comes to exactly 600 gold coins!"
+  objbox coins "You hand over a certificate. The king gives you 600 gold coins."
+  take arravcertificate 1
+  complete
+  end
+
+sa_king_plain:
+  ifnot carries sa_halves -> pip_roald
+  player "Your majesty, I have recovered the Shield Of Arrav; I would like to claim the reward."
+  npc king_roald "The Shield of Arrav, eh? Yes, I do recall my father, King Roald, put a reward out for that."
+  npc king_roald "Very well."
+  npc king_roald "If you get the authenticity of the shield verified by the curator at the museum and then return here with authentication, I will grant you your reward."
+  end

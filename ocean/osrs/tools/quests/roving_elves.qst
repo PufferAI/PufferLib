@@ -1,0 +1,813 @@
+# Roving Elves. Dialogue: wiki Transcript:Roving Elves, Transcript:Islwyn, Transcript:Eluned, Transcript:Ilfeen.
+# Mechanics: wiki Roving Elves, Moss Guardian, Islwyn, Eluned, Ilfeen, Crystal bow, Crystal shield; 2009scape rovingelves/*.java.
+# Progress is cache varp roving_elves_quest (0..6, endstate 6):
+# 0 unstarted, 1 started (talked to Islwyn, told to speak to Eluned), 2 talked to Eluned (retrieve consecration seed from Moss Guardian),
+# 3 Moss Guardian defeated (consecration seed dropped), 4 Eluned enchanted consecration seed, 5 seed planted in Waterfall Dungeon chalice
+# room, 6 complete (1 QP, 10,000 Strength XP via cache row, crystal bow or crystal shield reward, unlocks crystal equipment).
+# Cache multinpcs: roving_bowyer (varbit roving_bowyer: 0 roving_islwyn_1op, 1 roving_islwyn_2ops with Trade),
+# roving_female_woodelf (varbit roving_female_woodelf: 0 roving_female_woodelf_1op, 1 roving_female_woodelf_2op with Enchant),
+# roving_update_female_woodelf (varbit roving_update_female_woodelf: 0 roving_ilfeen_1op, 1 roving_ilfeen_2ops with Enchant at 4+ chants).
+# Post-quest: Islwyn sells crystal bow (900k) and crystal shield (750k); Ilfeen enchants crystal weapon seed into bow (900k..180k) or
+# shield (750k..150k) using cache varbit roving_ilfeen_chantcount (0..4) and gives Crystal singing for beginners; Eluned enchants
+# crystal teleport seed into teleport crystal (4) (750..150) using cache varbit mourning_eluned_chant (0..4); Revert returns a weapon seed.
+quest quest_rovingelves
+world spade coins crystal_seed_old elf_crystal_tiny
+unlock crystal_equipment quest_rovingelves
+wear crystal_equipment crystal_bow crystal_bow_2500 crystal_bow_inactive crystal_shield crystal_shield_2500 crystal_shield_inactive
+area re_chalice_room 2599 9906 2608 9916 0
+
+on talk roving_islwyn_1op -> re_islwyn
+on talk roving_islwyn_2ops -> re_islwyn
+on opnpc roving_islwyn_2ops "Trade" -> re_islwyn_buy
+on talk roving_female_woodelf_1op -> re_eluned
+on talk roving_female_woodelf_2op -> re_eluned
+on opnpc roving_female_woodelf_2op "Enchant" -> re_eluned_enchant_op
+on usenpc elf_crystal_tiny roving_female_woodelf_1op -> re_eluned_enchant_use
+on usenpc elf_crystal_tiny roving_female_woodelf_2op -> re_eluned_enchant_use
+on usenpc roving_old_consecration_seed roving_female_woodelf_1op -> re_eluned
+on talk roving_ilfeen_1op -> re_ilfeen
+on talk roving_ilfeen_2ops -> re_ilfeen
+on opnpc roving_ilfeen_2ops "Enchant" -> re_ilfeen_enchant_op
+on usenpc crystal_seed_old roving_ilfeen_1op -> re_ilfeen_seed_use
+on usenpc crystal_seed_old roving_ilfeen_2ops -> re_ilfeen_seed_use
+on kill roving_mossgiant -> re_moss_dead
+on opheld roving_new_consecration_seed "Plant" -> re_plant_seed
+on useheld spade roving_new_consecration_seed -> re_plant_seed
+on oploc roving_fire_remains "Search" -> re_fire_remains
+on opheld roving_crystal_book "Read" -> re_read_book
+on opheld crystal_bow_2500 "Check" -> re_check_bow
+on opheld crystal_bow "Check" -> re_check_bow
+on opheld crystal_shield_2500 "Check" -> re_check_shield
+on opheld crystal_shield "Check" -> re_check_shield
+on opheld crystal_bow_2500 "Revert" -> re_revert_bow_2500
+on opheld crystal_bow "Revert" -> re_revert_bow
+on opheld crystal_bow_inactive "Revert" -> re_revert_bow_in
+on opheld crystal_shield_2500 "Revert" -> re_revert_shield_2500
+on opheld crystal_shield "Revert" -> re_revert_shield
+on opheld crystal_shield_inactive "Revert" -> re_revert_shield_in
+
+re_islwyn:
+  if status quest_rovingelves done -> re_islwyn_done
+  ifnot status quest_regicide done -> re_islwyn_no_reg
+  ifnot status quest_waterfall done -> re_islwyn_no_wf
+  if var progress == 0 -> re_start_intro
+  if var progress == 1 -> re_islwyn_1
+  if var progress == 4 -> re_islwyn_4
+  if var progress == 5 -> re_islwyn_5
+  if has roving_old_consecration_seed -> re_islwyn_seed
+  player "Hello again."
+  npc "Good day. Have you spoken to Eluned yet?"
+  player "Yes, she told me to retrieve a crystal seed from Glarial's old tomb."
+  npc "Well I wish I could help but my kind have no place in the east any more."
+  end
+
+re_islwyn_no_reg:
+  player "Hello there."
+  npc "Leave me be, I have no time for humans."
+  end
+
+re_islwyn_no_wf:
+  player "Hello there."
+  npc "Leave me be, I have no time for easterners. Between your lot and them gnomes, all you do is take and destroy. No thought for others."
+  mesbox "You must complete Waterfall Quest before starting Roving Elves."
+  end
+
+re_start_intro:
+  player "Hello there."
+  npc roving_islwyn_1op "You, you're the human that killed Tyras. Arianwyn told us about you."
+  player "That's me. Could you take me to Arianwyn?"
+  npc roving_islwyn_1op "Why should we? All you human do is take and destroy with no care for others. We don't need your help. You've done enough damage."
+  player "Well I admit that I've made a few mistakes, but my intentions were good, I swear."
+  npc roving_islwyn_1op "Maybe, but it's not a risk worth taking. It was the acts of humans that led my grandmother's death. You will bring similar ruin to us."
+  player "Your grandmother?"
+  npc roving_islwyn_1op "Glarial, wife to King Baxtorian. At one time my grandparents ruled over a great elven kingdom. But your kind put an end to that."
+  player "Glarial? I know that name, I visited her tomb. I moved her remains to Baxtorian Falls, I thought that was where she would want to be."
+  npc roving_islwyn_1op "You... you moved her into the waterfall? That... that's the perfect place for her to be."
+  npc roving_female_woodelf_1op "Maybe this human isn't as bad as you think Islwyn."
+  npc roving_islwyn_1op "Maybe..."
+  npc roving_islwyn_1op "Very well human, we will take you to Arianwyn. But first, there is something you must do. If my grandmother has been moved, then her new tomb must be consecrated. Do this, and you will earn my trust."
+  menu "Start the Roving Elves quest?"
+    "Yes." -> re_start_yes
+    "No." -> re_start_no
+
+re_start_yes:
+  player "Deal, what do I need to do?"
+  set progress 1
+  npc roving_islwyn_1op "I don't know the consecration process myself. You should speak to Eluned. She is wise in the ways of the ritual."
+  player "Will do."
+  end
+
+re_start_no:
+  player "I'd rather not."
+  npc roving_islwyn_1op "If you wish to see Arianwyn, this is the only way. Come find us if you change your mind."
+  end
+
+re_islwyn_1:
+  player "So what do I need to do?"
+  npc "I don't know the consecration process myself. You should speak to Eluned. She is wise in the ways of the ritual."
+  player "Will do."
+  end
+
+re_islwyn_seed:
+  player "Hello again."
+  npc "Good day. Have you spoken to Eluned yet?"
+  player "Yes, she told me to retrieve a crystal seed from Glarial's old tomb. I have it right here."
+  npc "Good, you should go and show it to her."
+  player "Okay, will do."
+  end
+
+re_islwyn_4:
+  player "Hello there."
+  npc "Good day. I hear you managed to retrieve the crystal seed."
+  player "Indeed I did, all I need to do now is plant it in her new resting place."
+  npc "This is good to hear. It put me at ease to know she is in my grandfather's home. I will rest even easier once it has been consecrated."
+  end
+
+re_islwyn_5:
+  player "Hello Islwyn."
+  npc "You have returned! Is it done?"
+  player "It is, your grandmother's resting place has been consecrated."
+  npc "Thank you, I admit I was wrong about you. You have showed care and compassion that I didn't think possible for a human. As promised, we will take you to Arianwyn. But first, a reward for you."
+  objbox crystal_bow_2500 "Islwyn shows you a crystal bow and a crystal shield."
+  npc "We elves use equipment formed out of crystal itself, far superior to your human weapons. However, the crystal does degrade with use and will eventually revert to seed."
+  npc "Both the shield and bow I am carrying have been used, so are not at their full potential. They should still be quite useful though."
+  player "Fascinating. What do you mean by 'revert to seed'?"
+  npc "All elven crystal starts as a seed. It can then be sung into various shapes through the power of the voice. Eventually, it reverts back to seed, ready for the next song."
+  npc "Keep an eye out for an elf named Ilfeen as you wander the forest. She can chant crystal seeds into new items for you."
+  player "I will, thanks."
+  npc "Anyway, I'm sure you will learn more about crystal seeds as you spend time with our kind. For now though, which one of these creations would you like?"
+  menu "Select an Option"
+    "Shields are for wimps! Give me the bow!" -> re_reward_bow
+    "I don't like running and hiding behind mushrooms. Shield please!" -> re_reward_shield
+    "I need some time to decide." -> re_reward_later
+
+re_reward_bow:
+  player "Shields are for wimps! Give me the bow!"
+  npc "All right. If you ever need a replacement I can sell you another. Remember, the better the condition of crystal equipment, the more potential it has."
+  ifnot slots >= 1 -> re_reward_bow_full
+  give crystal_bow_2500 1
+  set roving_bowyer 1
+  set roving_female_woodelf 1
+  complete
+  end
+
+re_reward_bow_full:
+  objbox crystal_bow_2500 "Islwyn tries to give you a crystal bow but you don't have enough room for it."
+  end
+
+re_reward_shield:
+  player "I don't like running and hiding behind mushrooms. Shield please!"
+  npc "All right. If you ever need a replacement I can sell you another. Remember, the better the condition of crystal equipment, the more potential it has."
+  ifnot slots >= 1 -> re_reward_shield_full
+  give crystal_shield_2500 1
+  set roving_bowyer 1
+  set roving_female_woodelf 1
+  complete
+  end
+
+re_reward_shield_full:
+  objbox crystal_shield_2500 "Islwyn tries to give you a crystal shield but you don't have enough room for it."
+  end
+
+re_reward_later:
+  player "I need some time to decide."
+  npc "Very well. Come find me when you are ready."
+  end
+
+re_islwyn_done:
+  if status quest_mourningsendpart1 unstarted & status quest_bigchompybirdhunting done & status quest_sheepherder done -> mep1_islwyn_offer
+  player "Hello again."
+  npc "Hello there. Are you after some crystal equipment?"
+  goto re_islwyn_buy
+
+re_islwyn_buy:
+  menu "Select an option"
+    "I'd like to buy a bow." -> re_buy_bow
+    "I'd like to buy a shield." -> re_buy_shield
+    "What should I do with crystal seeds?" -> re_islwyn_seeds
+    "Actually, I don't want anything." -> re_islwyn_nothing
+
+re_buy_bow:
+  player "I'd like to buy a bow."
+  ifnot has coins 900000 -> re_buy_bow_poor
+  ifnot slots >= 1 -> re_buy_full
+  npc "They're 900,000 coins each for new ones."
+  menu "Select an option"
+    "Here's 900,000 coins." -> re_buy_bow_confirm
+    "That's outrageously expensive." -> re_buy_expensive
+
+re_buy_bow_poor:
+  npc "Well sorry, but you'll have to get 900,000 coins. Oh well... See you later."
+  end
+
+re_buy_bow_confirm:
+  ifnot has coins 900000 -> re_buy_bow_poor
+  ifnot slots >= 1 -> re_buy_full
+  take coins 900000
+  give crystal_bow_2500 1
+  objbox crystal_bow_2500 "Islwyn gives you a crystal bow."
+  npc "Good hunting."
+  player "Thanks, goodbye."
+  end
+
+re_buy_shield:
+  player "I'd like to buy a shield."
+  ifnot has coins 750000 -> re_buy_shield_poor
+  ifnot slots >= 1 -> re_buy_full
+  npc "They're 750,000 coins each for new ones."
+  menu "Select an option"
+    "Here's 750,000 coins." -> re_buy_shield_confirm
+    "That's outrageously expensive." -> re_buy_expensive
+
+re_buy_shield_poor:
+  npc "Well sorry, but you'll have to get 750,000 coins. Oh well... See you later."
+  end
+
+re_buy_shield_confirm:
+  ifnot has coins 750000 -> re_buy_shield_poor
+  ifnot slots >= 1 -> re_buy_full
+  take coins 750000
+  give crystal_shield_2500 1
+  objbox crystal_shield_2500 "Islwyn gives you a crystal shield."
+  npc "Looking after yourself."
+  player "Thanks, goodbye."
+  end
+
+re_buy_full:
+  npc "Well sorry, but you don't have space to hold it."
+  end
+
+re_buy_expensive:
+  player "Your prices are outrageously expensive! Do I look like a banker to you?"
+  npc "Sorry but they are very expensive to make. But it's your decision."
+  player "But that's more expensive than a dwarf multicannon!"
+  npc "Sloppy bearded mechanics wouldn't know decent craftsmanship if it bit them on the ankle! Besides, they are far too bulky."
+  player "Which - the dwarf or the cannon?"
+  npc "Erm, are you trying to be funny?"
+  player "Sadly sarcasm is lost on these elves. Oh well."
+  end
+
+re_islwyn_seeds:
+  player "What should I do with crystal seeds?"
+  npc "Ilfeen can chant them into new items for you. She'll be wandering the forest somewhere."
+  player "I'll keep an eye out for her, thanks."
+  npc "No problem."
+  end
+
+re_islwyn_nothing:
+  player "Actually, I don't want anything."
+  npc "Fair enough."
+  end
+
+re_eluned:
+  if var mourning_quest_main == 40 & has mourning_crystal_sample -> mep2_eluned_chant
+  if status quest_rovingelves done -> re_eluned_done
+  ifnot status quest_regicide done -> re_eluned_no_reg
+  ifnot status quest_waterfall done -> re_eluned_no_wf
+  if var progress == 0 -> re_start_intro
+  if var progress == 1 -> re_eluned_1
+  if var progress == 4 -> re_eluned_4
+  if var progress == 5 -> re_eluned_5
+  if has roving_old_consecration_seed -> re_eluned_enchant_seed
+  npc "Hello, any luck finding the consecration seed?"
+  player "No not yet."
+  npc "You should be able to find it in her old resting place, I think you said it was south east of Baxtorian Falls. You'll need to defeat one of the old tomb's guardians to obtain it."
+  npc "Bring it to me as soon as you find it, then I can re-enchant it."
+  player "Okay, I'll see what I can do."
+  end
+
+re_eluned_no_reg:
+  player "Hello there."
+  npc "Sorry, I can't stop to talk."
+  end
+
+re_eluned_no_wf:
+  player "Good day."
+  npc "Hello there, it's a lovely day for a walk in the woods. So what can I help you with?"
+  player "I'm just looking around."
+  end
+
+re_eluned_1:
+  player "Hey there, Islwyn said you might be able to help me. He told me you'd know how to consecrate ground for an elven burial. I need to consecrate Glarial's new resting place."
+  npc "That I do. It is elvish tradition to plant a specially enchanted crystal seed at the graves of our ancestors. The seed will create guardians to protect the area."
+  npc "Unfortunately, the crystal seed must be tuned to the person it's protecting, a new seed won't do. But you should be able to recover the seed from her old tomb."
+  npc "I'm not very familiar with the lands to the east so I couldn't tell you where her old tomb is I'm afraid."
+  player "That's okay, I've been there before. It's just south east of Baxtorian Falls."
+  set progress 2
+  npc "Excellent. Now, the tomb's guardians will be protecting the seed, you'll need to defeat one of them to get it. Once you have it, return to me and I will re-enchant it."
+  player "Okay, I'll be back as soon as I have it."
+  end
+
+re_eluned_enchant_seed:
+  player "Hello."
+  npc "Hello, any luck finding the consecration seed?"
+  player "Yes I have it here."
+  objbox roving_old_consecration_seed "You hand the crystal seed to Eluned."
+  npc "..."
+  player "How odd. I can see her lips moving... But there's no sound."
+  swap roving_old_consecration_seed roving_new_consecration_seed
+  set progress 4
+  objbox roving_new_consecration_seed "Eluned hands you an enchanted crystal seed."
+  npc "Plant this seed in Glarial's new tomb, close to her remains. With it in place, she will rest in peace."
+  player "Okay, will do."
+  end
+
+re_eluned_4:
+  if owns roving_new_consecration_seed -> re_eluned_4_has
+  player "Hello, I lost the crystal seed."
+  npc "Not to worry, now I know the harmonic of Glarial's crystal, I can reproduce another one."
+  ifnot slots >= 1 -> re_no_space
+  npc "..."
+  give roving_new_consecration_seed 1
+  objbox roving_new_consecration_seed "Eluned hands you another enchanted crystal seed."
+  end
+
+re_eluned_4_has:
+  player "Hello."
+  npc "Hey, how's it going? Have you managed to reconsecrate Glarial's resting place?"
+  player "No, not yet."
+  npc "Well when you're ready, plant the seed in Glarial's new tomb, close to her remains. With it in place, she will rest in peace."
+  player "Okay, will do."
+  end
+
+re_eluned_5:
+  player "Hello."
+  npc "Hey, how's it going? Have you managed to reconsecrate Glarial's resting place?"
+  player "Yes, it's done."
+  npc "Well done. You should let Islwyn know."
+  end
+
+re_eluned_done:
+  if has elf_crystal_tiny -> re_eluned_done_crystal
+  if status quest_mourningsendpart1 unstarted & status quest_bigchompybirdhunting done & status quest_sheepherder done -> mep1_eluned_offer
+  player "Hi there."
+  npc "Hi, I hear you finished consecrating Glarial's tomb. Well done."
+  player "It was a worthy deed."
+  npc "Indeed it was. Bring me any crystal teleport seeds if you need them enchanted."
+  end
+
+re_eluned_done_crystal:
+  npc "Hey adventurer, do you need me to re-enchant your teleport crystal?"
+  menu "Select an option"
+    "Yes please." -> re_eluned_enchant
+    "No thanks." -> end
+
+re_eluned_enchant_op:
+  ifnot has elf_crystal_tiny -> re_eluned_no_crystal
+  goto re_eluned_enchant
+
+re_eluned_enchant_use:
+  ifnot status quest_rovingelves done -> re_eluned_no_reg
+  ifnot has elf_crystal_tiny -> re_eluned_no_crystal
+  goto re_eluned_enchant
+
+re_eluned_no_crystal:
+  npc "You don't seem to have any crystals I can enchant. Return when you do."
+  end
+
+re_eluned_enchant:
+  if var mourning_eluned_chant == 0 -> re_eluned_c0
+  if var mourning_eluned_chant == 1 -> re_eluned_c1
+  if var mourning_eluned_chant == 2 -> re_eluned_c2
+  if var mourning_eluned_chant == 3 -> re_eluned_c3
+  npc "I ask 150 coins to cover my costs."
+  menu "Enchant your teleport crystal?"
+    "Yes - 150 coins." -> re_eluned_pay4
+    "No thanks." -> end
+
+re_eluned_c0:
+  npc "I ask 750 coins to cover my costs."
+  menu "Enchant your teleport crystal?"
+    "Yes - 750 coins." -> re_eluned_pay0
+    "No thanks." -> end
+
+re_eluned_c1:
+  npc "I ask 600 coins to cover my costs."
+  menu "Enchant your teleport crystal?"
+    "Yes - 600 coins." -> re_eluned_pay1
+    "No thanks." -> end
+
+re_eluned_c2:
+  npc "I ask 450 coins to cover my costs."
+  menu "Enchant your teleport crystal?"
+    "Yes - 450 coins." -> re_eluned_pay2
+    "No thanks." -> end
+
+re_eluned_c3:
+  npc "I ask 300 coins to cover my costs."
+  menu "Enchant your teleport crystal?"
+    "Yes - 300 coins." -> re_eluned_pay3
+    "No thanks." -> end
+
+re_eluned_pay0:
+  ifnot has elf_crystal_tiny -> re_eluned_no_crystal
+  ifnot has coins 750 -> re_eluned_poor
+  take coins 750
+  set mourning_eluned_chant 1
+  goto re_eluned_chant_finish
+
+re_eluned_pay1:
+  ifnot has elf_crystal_tiny -> re_eluned_no_crystal
+  ifnot has coins 600 -> re_eluned_poor
+  take coins 600
+  set mourning_eluned_chant 2
+  goto re_eluned_chant_finish
+
+re_eluned_pay2:
+  ifnot has elf_crystal_tiny -> re_eluned_no_crystal
+  ifnot has coins 450 -> re_eluned_poor
+  take coins 450
+  set mourning_eluned_chant 3
+  goto re_eluned_chant_finish
+
+re_eluned_pay3:
+  ifnot has elf_crystal_tiny -> re_eluned_no_crystal
+  ifnot has coins 300 -> re_eluned_poor
+  take coins 300
+  set mourning_eluned_chant 4
+  goto re_eluned_chant_finish
+
+re_eluned_pay4:
+  ifnot has elf_crystal_tiny -> re_eluned_no_crystal
+  ifnot has coins 150 -> re_eluned_poor
+  take coins 150
+  goto re_eluned_chant_finish
+
+re_eluned_chant_finish:
+  swap elf_crystal_tiny mourning_teleport_crystal_4
+  npc "..."
+  objbox mourning_teleport_crystal_4 "Although you can't hear anything, your crystals have been chanted."
+  player "Thank you."
+  end
+
+re_eluned_poor:
+  player "Actually, I don't have enough coins."
+  end
+
+re_ilfeen:
+  if status quest_rovingelves done -> re_ilfeen_done
+  if status quest_rovingelves started -> re_ilfeen_started
+  player "Hello there."
+  npc "Sorry, I don't have time to talk."
+  end
+
+re_ilfeen_started:
+  player "Hello."
+  npc "Hey, how's it going?"
+  player "Not bad, I'm trying to help an elf named Islwyn consecrate his grandmother's resting place. Do you know of anything that could help me?"
+  npc "Sorry, I know nothing of the consecration process. Eluned will know though, she travels with Islwyn."
+  player "Alright, thanks."
+  npc "No problem."
+  end
+
+re_ilfeen_done:
+  if has crystal_seed_old -> re_ilfeen_has_seed
+  ifnot owns roving_crystal_book -> re_ilfeen_book_offer
+  player "Hello again."
+  npc "Hey."
+  player "Are you still offering to chant seeds?"
+  npc "I am, but you'll need to supply the seed."
+  end
+
+re_ilfeen_book_offer:
+  player "Hello."
+  npc "Hey, you're the human that helped my friend Islwyn, aren't you? He told me that he'd given you some crystal equipment."
+  player "That's right, why?"
+  npc "When it reverts to seed, bring it to me and I'll chant it for you."
+  npc "If it helps I have a book here that will tell you about crystal chanting."
+  menu "Select an option"
+    "That sounds great." -> re_ilfeen_book_yes
+    "I don't need it, thanks." -> re_ilfeen_book_no
+
+re_ilfeen_book_yes:
+  player "That sounds great."
+  ifnot slots >= 1 -> re_no_space
+  give roving_crystal_book 1
+  objbox roving_crystal_book "You're handed a book."
+  player "Thanks, I'll read all about it."
+  npc "Well, good luck."
+  player "See you later."
+  end
+
+re_ilfeen_book_no:
+  player "I don't need it, thanks."
+  npc "Well, good luck."
+  player "See you later."
+  end
+
+re_ilfeen_has_seed:
+  player "Hello again."
+  npc "Hey."
+  player "It just happens I have a seed here, what can you do with it?"
+  npc "I can only make shields and bows. I've been trying halberds but so far only Islwyn has succeeded."
+  goto re_ilfeen_menu
+
+re_ilfeen_enchant_op:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  goto re_ilfeen_menu
+
+re_ilfeen_seed_use:
+  ifnot status quest_rovingelves done -> re_ilfeen_not_ready
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  goto re_ilfeen_menu
+
+re_ilfeen_not_ready:
+  npc "Sorry, I don't have time to talk."
+  end
+
+re_ilfeen_no_seed:
+  npc "You don't have any crystal weapon seeds for me to enchant."
+  end
+
+re_ilfeen_menu:
+  menu "Select an option"
+    "How much is the bow?" -> re_ilfeen_bow
+    "How much for a shield?" -> re_ilfeen_shield
+    "No thanks." -> end
+
+re_ilfeen_bow:
+  player "How much is the bow?"
+  if var roving_ilfeen_chantcount == 0 -> re_ilfeen_b0
+  if var roving_ilfeen_chantcount == 1 -> re_ilfeen_b1
+  if var roving_ilfeen_chantcount == 2 -> re_ilfeen_b2
+  if var roving_ilfeen_chantcount == 3 -> re_ilfeen_b3
+  npc "That will be 180,000 coins."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_bp4
+    "I can't afford that." -> end
+
+re_ilfeen_b0:
+  npc "As this is the first one I've made for you it will be 900,000 coins. The cost should get cheaper as I get to know your resonance."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_bp0
+    "I can't afford that." -> end
+
+re_ilfeen_b1:
+  npc "That will be 720,000 coins. The cost should get cheaper as I get to know your resonance."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_bp1
+    "I can't afford that." -> end
+
+re_ilfeen_b2:
+  npc "That will be 540,000 coins. The cost should get cheaper as I get to know your resonance."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_bp2
+    "I can't afford that." -> end
+
+re_ilfeen_b3:
+  npc "That will be 360,000 coins. The cost should get cheaper as I get to know your resonance."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_bp3
+    "I can't afford that." -> end
+
+re_ilfeen_bp0:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 900000 -> re_ilfeen_poor
+  take coins 900000
+  set roving_ilfeen_chantcount 1
+  goto re_ilfeen_bow_done
+
+re_ilfeen_bp1:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 720000 -> re_ilfeen_poor
+  take coins 720000
+  set roving_ilfeen_chantcount 2
+  goto re_ilfeen_bow_done
+
+re_ilfeen_bp2:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 540000 -> re_ilfeen_poor
+  take coins 540000
+  set roving_ilfeen_chantcount 3
+  goto re_ilfeen_bow_done
+
+re_ilfeen_bp3:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 360000 -> re_ilfeen_poor
+  take coins 360000
+  set roving_ilfeen_chantcount 4
+  set roving_update_female_woodelf 1
+  goto re_ilfeen_bow_done
+
+re_ilfeen_bp4:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 180000 -> re_ilfeen_poor
+  take coins 180000
+  set roving_update_female_woodelf 1
+  goto re_ilfeen_bow_done
+
+re_ilfeen_bow_done:
+  swap crystal_seed_old crystal_bow_2500
+  objbox crystal_bow_2500 "Ilfeen hands you a crystal bow."
+  player "Thanks."
+  end
+
+re_ilfeen_shield:
+  player "How much for a shield?"
+  if var roving_ilfeen_chantcount == 0 -> re_ilfeen_s0
+  if var roving_ilfeen_chantcount == 1 -> re_ilfeen_s1
+  if var roving_ilfeen_chantcount == 2 -> re_ilfeen_s2
+  if var roving_ilfeen_chantcount == 3 -> re_ilfeen_s3
+  npc "That will be 150,000 coins."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_sp4
+    "I can't afford that." -> end
+
+re_ilfeen_s0:
+  npc "As this is the first one I've made for you it will be 750,000 coins. The cost should get cheaper as I get to know your resonance."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_sp0
+    "I can't afford that." -> end
+
+re_ilfeen_s1:
+  npc "That will be 600,000 coins. The cost should get cheaper as I get to know your resonance."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_sp1
+    "I can't afford that." -> end
+
+re_ilfeen_s2:
+  npc "That will be 450,000 coins. The cost should get cheaper as I get to know your resonance."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_sp2
+    "I can't afford that." -> end
+
+re_ilfeen_s3:
+  npc "That will be 300,000 coins. The cost should get cheaper as I get to know your resonance."
+  menu "Select an option"
+    "I'll take it." -> re_ilfeen_sp3
+    "I can't afford that." -> end
+
+re_ilfeen_sp0:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 750000 -> re_ilfeen_poor
+  take coins 750000
+  set roving_ilfeen_chantcount 1
+  goto re_ilfeen_shield_done
+
+re_ilfeen_sp1:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 600000 -> re_ilfeen_poor
+  take coins 600000
+  set roving_ilfeen_chantcount 2
+  goto re_ilfeen_shield_done
+
+re_ilfeen_sp2:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 450000 -> re_ilfeen_poor
+  take coins 450000
+  set roving_ilfeen_chantcount 3
+  goto re_ilfeen_shield_done
+
+re_ilfeen_sp3:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 300000 -> re_ilfeen_poor
+  take coins 300000
+  set roving_ilfeen_chantcount 4
+  set roving_update_female_woodelf 1
+  goto re_ilfeen_shield_done
+
+re_ilfeen_sp4:
+  ifnot has crystal_seed_old -> re_ilfeen_no_seed
+  ifnot has coins 150000 -> re_ilfeen_poor
+  take coins 150000
+  set roving_update_female_woodelf 1
+  goto re_ilfeen_shield_done
+
+re_ilfeen_shield_done:
+  swap crystal_seed_old crystal_shield_2500
+  objbox crystal_shield_2500 "Ilfeen hands you a crystal shield."
+  player "Thanks."
+  end
+
+re_ilfeen_poor:
+  npc "You don't have enough coins."
+  end
+
+re_moss_dead:
+  ifnot var progress >= 2 & var progress < 4 -> end
+  if owns roving_old_consecration_seed -> end
+  if var progress == 2 -> re_moss_first
+  mes "A small grey seed drops on the ground."
+  drop roving_old_consecration_seed 1
+  end
+
+re_moss_first:
+  set progress 3
+  mes "A small grey seed drops on the ground."
+  drop roving_old_consecration_seed 1
+  end
+
+re_plant_seed:
+  ifnot has roving_new_consecration_seed -> end
+  ifnot has spade -> re_plant_no_spade
+  ifnot var progress == 4 -> re_plant_wrong_loc
+  ifnot in re_chalice_room -> re_plant_wrong_loc
+  mes "You dig a small hole with your spade."
+  delay 3
+  mes "You drop the crystal seed in the hole."
+  delay 3
+  take roving_new_consecration_seed 1
+  set progress 5
+  mes "The seed vanishes in a puff of smoke."
+  end
+
+re_plant_no_spade:
+  mesbox "You need a spade to be able to plant the seed."
+  end
+
+re_plant_wrong_loc:
+  mesbox "This seed may only be planted close to Glarial's remains."
+  end
+
+re_fire_remains:
+  set roving_found_fire 1
+  mesbox "The firepit is still warm, there must be travellers about. Maybe I should look for them."
+  end
+
+re_read_book:
+  mesbox "Crystal singing for beginners: All elven crystal begins as a seed and is sung into weapons or armour. As crystal equipment degrades it reverts to a seed, which a crystal singer can re-enchant."
+  end
+
+re_check_bow:
+  mes "Your crystal bow is charged and ready for use."
+  end
+
+re_check_shield:
+  mes "Your crystal shield is charged and ready for use."
+  end
+
+re_revert_bow_2500:
+  ifnot has crystal_bow_2500 -> end
+  menu "Revert crystal bow to a crystal weapon seed?"
+    "Yes." -> re_revert_bow_2500_yes
+    "No." -> end
+
+re_revert_bow_2500_yes:
+  ifnot has crystal_bow_2500 -> end
+  swap crystal_bow_2500 crystal_seed_old
+  mes "You revert your crystal bow into a crystal weapon seed."
+  end
+
+re_revert_bow:
+  ifnot has crystal_bow -> end
+  menu "Revert crystal bow to a crystal weapon seed?"
+    "Yes." -> re_revert_bow_yes
+    "No." -> end
+
+re_revert_bow_yes:
+  ifnot has crystal_bow -> end
+  swap crystal_bow crystal_seed_old
+  mes "You revert your crystal bow into a crystal weapon seed."
+  end
+
+re_revert_bow_in:
+  ifnot has crystal_bow_inactive -> end
+  menu "Revert crystal bow to a crystal weapon seed?"
+    "Yes." -> re_revert_bow_in_yes
+    "No." -> end
+
+re_revert_bow_in_yes:
+  ifnot has crystal_bow_inactive -> end
+  swap crystal_bow_inactive crystal_seed_old
+  mes "You revert your crystal bow into a crystal weapon seed."
+  end
+
+re_revert_shield_2500:
+  ifnot has crystal_shield_2500 -> end
+  menu "Revert crystal shield to a crystal weapon seed?"
+    "Yes." -> re_revert_shield_2500_yes
+    "No." -> end
+
+re_revert_shield_2500_yes:
+  ifnot has crystal_shield_2500 -> end
+  swap crystal_shield_2500 crystal_seed_old
+  mes "You revert your crystal shield into a crystal weapon seed."
+  end
+
+re_revert_shield:
+  ifnot has crystal_shield -> end
+  menu "Revert crystal shield to a crystal weapon seed?"
+    "Yes." -> re_revert_shield_yes
+    "No." -> end
+
+re_revert_shield_yes:
+  ifnot has crystal_shield -> end
+  swap crystal_shield crystal_seed_old
+  mes "You revert your crystal shield into a crystal weapon seed."
+  end
+
+re_revert_shield_in:
+  ifnot has crystal_shield_inactive -> end
+  menu "Revert crystal shield to a crystal weapon seed?"
+    "Yes." -> re_revert_shield_in_yes
+    "No." -> end
+
+re_revert_shield_in_yes:
+  ifnot has crystal_shield_inactive -> end
+  swap crystal_shield_inactive crystal_seed_old
+  mes "You revert your crystal shield into a crystal weapon seed."
+  end
+
+re_no_space:
+  mesbox "You don't have enough room in your inventory."
+  end

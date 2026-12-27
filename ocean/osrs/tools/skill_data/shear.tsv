@@ -1,0 +1,14 @@
+# sheep gameval	sheared gameval	regrow ticks	anim gameval	source
+# Shear (op or shears used on it) with shears held: the anim, wool two ticks later (OR Sheep.kt shearSheep: anim, delay(1), delay(1), npcChangeType(next_npc_stage, duration 50), invAddOrDrop wool),
+# every attempt succeeds (wiki Sheep Changes, Oct 2019: 100%). The sheared type is the server param next_npc_stage (OR .data/raw-cache/server/npcs.toml).
+sheepunsheered	sheepsheered	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheered next_npc_stage sheepsheered
+sheepunsheered2	sheepsheered2	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheered2 next_npc_stage sheepsheered2
+sheepunsheered3	sheepsheered3	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheered3 next_npc_stage sheepsheered3
+sheepunsheeredg	sheepsheeredg	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheeredg next_npc_stage sheepsheeredg
+sheepunsheered2g	sheepsheered2g	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheered2g next_npc_stage sheepsheered2g
+sheepunsheered3g	sheepsheered3g	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheered3g next_npc_stage sheepsheered3g
+sheepunsheeredw	sheepsheeredw	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheeredw next_npc_stage sheepsheeredw
+sheepunsheered2w	sheepsheered2w	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheered2w next_npc_stage sheepsheered2w
+sheepunsheered3w	sheepsheered3w	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheered3w next_npc_stage sheepsheered3w
+sheepunsheeredshaggy	sheepsheeredshaggy	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheeredshaggy next_npc_stage sheepsheeredshaggy
+sheepunsheeredshaggy2	sheepsheeredshaggy2	50	human_shearing	wiki Sheep Variants (wool replenished after 50 ticks); OR npcs.toml sheepunsheeredshaggy2 next_npc_stage sheepsheeredshaggy2

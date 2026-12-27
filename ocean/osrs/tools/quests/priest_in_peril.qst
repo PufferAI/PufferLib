@@ -1,0 +1,787 @@
+# Priest in Peril. Dialogue and mechanics: lostcity-content quest_priestperil (temple_doors.rs2, trapped_drezel.rs2, vampire_coffin.rs2,
+# evil_monks.rs2) and areas/area_mausoleum (drezel.rs2, monuments.rs2, well.rs2, gates.rs2, holy_barrier.rs2, temple_guardian.rs2),
+# areas/area_varrock/king_roald.rs2; checked against wiki Priest in Peril and its quick guide (50 rune or pure essence, any mix, unnoted).
+# Stages (lostcity priestperil.constant, the cache multinpc views agree): 1 started, 2 agreed to kill the dog, 3 dog dead, 4 back to Drezel,
+# 5 find his key, 6 cell unlocked, 7 blessed water poured, 8 meet in the mausoleum, 10..60 essence delivered one per stage, 60 done
+# (cache endstate), 61 Drezel's warning heard: the holy barrier into Morytania opens.
+# Live has one Open op on the temple doors, which knocks (quick guide); the cell gate is talked through via Drezel's Talk-to in ap range.
+# The guard dog is the cache multinpc priestperilguarddog (view priestperil_guardian_model until stage 2); the kill at stage 2 counts.
+# The golden key drops from the hooded monk (priestperilevilmonk3) before the cell is unlocked (lostcity ai_queue3, wiki: only the level 30
+# monk). Monuments: the iron key lies in one of the seven, chosen per agent on its first study or use (lostcity rolls a layout seed); the
+# others show their golden item. The gold souvenir swaps are left out. Trapdoors climb at once (no open state).
+# Rewards: wiki Priest in Peril, Rewards: Wolfbane, 1,406 Prayer XP and 1 QP (cache row).
+quest quest_priestinperil
+var pip_key 3
+var pip_hurt 3
+world bucket_empty bucket_water blankrune blankrune_high
+reward dagger_wolfbane 1
+area pip_mausoleum 3398 9880 3445 9912 0
+
+on oploc trapdoor "Open" at 3405 3507 0 -> pip_trapdoor
+on oploc pipeastsidetrapdoor "Open" -> pip_east_trapdoor
+on oploc priestperiltempledoorl "Open" -> pip_door
+on oploc priestperiltempledoorr "Open" -> pip_door
+on oploc pip_underground_door1 "Open" -> pip_gate1
+on oploc pip_underground_door2 "Open" -> pip_gate2
+on oploc pip_underground_wall_side_withportal "Pass-through" -> pip_barrier
+on kill priestperil_guardian_model -> pip_dog
+on kill priestperilevilmonk3 -> pip_monk
+on talk priestperiltrappedmonk_vis ap -> pip_drezel
+on usenpc bucket_murkywater priestperiltrappedmonk_vis ap -> pip_bless_use
+on usenpc blankrune priestperiltrappedmonk_vis -> pip_dz2_use
+on usenpc blankrune_high priestperiltrappedmonk_vis -> pip_dz2_use
+on oploc pip_prisondoor "Open" -> pip_cell
+on useloc pipkey_iron pip_prisondoor -> pip_cell_iron
+on useloc pipkey_gold pip_prisondoor -> pip_cell_gold
+on oploc priestperil_coffin_noanim "Open" -> pip_coffin
+on useloc bucket_blessedwater priestperil_coffin_noanim -> pip_coffin_blessed
+on useloc bucket_water priestperil_coffin_noanim -> pip_coffin_water
+on useloc bucket_murkywater priestperil_coffin_noanim -> pip_coffin_murky
+on oploc priestperil_well "Inspect" -> pip_well
+on useloc bucket_empty priestperil_well -> pip_well_fill
+on oploc priestperil_grave_base1 "Study" -> pip_study1
+on oploc priestperil_grave_base2 "Study" -> pip_study2
+on oploc priestperil_grave_base3 "Study" -> pip_study3
+on oploc priestperil_grave_base4 "Study" -> pip_study4
+on oploc priestperil_grave_base5 "Study" -> pip_study5
+on oploc priestperil_grave_base6 "Study" -> pip_study6
+on oploc priestperil_grave_base7 "Study" -> pip_study7
+on oploc priestperil_grave_base1 "Take-from" -> pip_take
+on oploc priestperil_grave_base2 "Take-from" -> pip_take
+on oploc priestperil_grave_base3 "Take-from" -> pip_take
+on oploc priestperil_grave_base4 "Take-from" -> pip_take
+on oploc priestperil_grave_base5 "Take-from" -> pip_take
+on oploc priestperil_grave_base6 "Take-from" -> pip_take
+on oploc priestperil_grave_base7 "Take-from" -> pip_take
+on useloc pipkey_gold priestperil_grave_base1 -> pip_use1
+on useloc pipkey_gold priestperil_grave_base2 -> pip_use2
+on useloc pipkey_gold priestperil_grave_base3 -> pip_use3
+on useloc pipkey_gold priestperil_grave_base4 -> pip_use4
+on useloc pipkey_gold priestperil_grave_base5 -> pip_use5
+on useloc pipkey_gold priestperil_grave_base6 -> pip_use6
+on useloc pipkey_gold priestperil_grave_base7 -> pip_use7
+
+pip_roald:
+  if var progress >= 60 -> pip_roald_busy
+  if var progress == 0 -> pip_roald_start
+  if var progress == 1 -> pip_roald_1
+  if var progress == 2 -> pip_roald_2
+  if var progress == 3 -> pip_roald_3
+  if var progress == 4 -> pip_roald_4
+  if var progress == 5 -> pip_roald_5
+  if var progress == 6 -> pip_roald_6
+  if var progress == 7 -> pip_roald_7
+  npc king_roald "Have you ensured Misthalin's border is fully secured?"
+  player "Not yet. I'm working on it though."
+  npc king_roald "Good, good."
+  end
+
+pip_roald_busy:
+  npc king_roald "Do you have anything of importance to say?"
+  player "...Not really."
+  npc king_roald "You will have to excuse me, then. I am very busy as I have a kingdom to run!"
+  end
+
+pip_roald_start:
+  npc king_roald "Well hello there. What do you want?"
+  player "I'm looking for a quest!"
+  npc king_roald "A quest you say? Hmm, what an odd request to make of the king. It's funny you should mention it though, as there is something you can do for me."
+  npc king_roald "Are you aware of the temple east of here. It stands on the River Salve and guards the entrance to the lands of Morytania?"
+  player "No, I don't think I know it..."
+  npc king_roald "Hmm, how strange that you don't. Well anyway, it has been some days since last I heard from Drezel, the priest who lives there."
+  npc king_roald "Be a sport and go make sure that nothing untoward has happened to the silly old codger for me, would you?"
+  menu
+    "Sure." -> pip_roald_sure
+    "No, that sounds boring." -> pip_roald_boring
+
+pip_roald_sure:
+  set progress 1
+  player "Sure. I don't have anything better to do right now."
+  npc king_roald "Many thanks adventurer! I would have sent one of my squires but they wanted payment for it!"
+  end
+
+pip_roald_boring:
+  player "No. That sounds boring."
+  npc king_roald "Yes, I dare say it does. I wouldn't even have mentioned it had you not seemed to be looking for something to do anyway."
+  end
+
+pip_roald_1:
+  npc king_roald "Well hello there. What do you want?"
+  npc king_roald "You have news of Drezel for me?"
+  player "Where am I supposed to go again?"
+  npc king_roald "The temple east of here where Drezel lives. It lies south of the cliffs, at the source of the River Salve."
+  npc king_roald "Don't worry, you can't miss it."
+  end
+
+pip_roald_2:
+  npc king_roald "You have news of Drezel for me?"
+  player "Well... I went to the temple like you asked me to... and I spoke to someone inside..."
+  npc king_roald "Ah, well that must have been Drezel then. What did he say?"
+  player "Well... he seemed to be having some kind of trouble. He asked for my help."
+  npc king_roald "Well I expect you to offer him your full assistance in whatever he needs."
+  player "Well... okay then."
+  end
+
+pip_roald_3:
+  npc king_roald "Well hello there. What do you want?"
+  npc king_roald "You have news of Drezel for me?"
+  player "Yeah, I spoke to the guys at the temple and they said they were being bothered by that dog in the crypt, so I went and killed it for them. No problem."
+  npc king_roald "YOU DID WHAT???"
+  npc king_roald "Are you mentally deficient??? That guard dog was protecting the route to Morytania! Without it we could be in severe peril of attack!"
+  player "Did I make a mistake?"
+  npc king_roald "YES YOU DID!!!!! You need to get there right now and find out what is happening! Before it is too late for us all!"
+  player "B-but Drezel TOLD me to...!"
+  npc king_roald "No, you absolute cretin! Obviously some fiend has done something to Drezel and tricked your feeble intellect into helping them kill that guard dog!"
+  set progress 4
+  npc king_roald "You get back there and do whatever is necessary to safeguard my kingdom from attack, or I will see you beheaded for high treason!"
+  player "Y-yes your highness."
+  end
+
+pip_roald_4:
+  npc king_roald "YOU! Why haven't you ensured the border with Morytania is secure yet?"
+  player "Okay, okay... I'm going, I'm going... There's no need to shout..."
+  npc king_roald "NO NEED TO SHOUT???"
+  npc king_roald "Listen, and listen well, and see if your puny mind can comprehend this: if the border is not protected, then we are all at the mercy of the vampires!"
+  npc king_roald "I would say that me shouting at you for your incompetence is the LEAST of your worries right now. NOW GO!"
+  end
+
+pip_roald_5:
+  npc king_roald "You have news of Drezel for me?"
+  player "I do indeed, sire. He has been imprisoned by some Zamorakian monks."
+  npc king_roald "What? This is wholly unacceptable! I order you to do all that you can to free Drezel immediately!"
+  player "I was doing that anyway."
+  npc king_roald "Ah, I see. In that case keep up the good work."
+  end
+
+pip_roald_6:
+  npc king_roald "Have you freed Drezel yet?"
+  player "Well, I found the key to his cell and unlocked it, but there's a vampire in there stopping him leaving."
+  npc king_roald "A vampire? Well, I order you to do something about it at once!"
+  player "Yeah, I was planning on doing that anyway."
+  npc king_roald "Good work! Always a place for quick thinkers in my kingdom!"
+  end
+
+pip_roald_7:
+  npc king_roald "Have you freed Drezel yet?"
+  player "Yes sire."
+  npc king_roald "Aha! Good work adventurer! What news of the border defences against Morytania?"
+  player "I, uh, don't know about that..."
+  npc king_roald "Well get back and find out at once! This is a matter of national security and if I find out we are vulnerable I will hold you personally responsible!"
+  player "Yes sire."
+  end
+
+pip_trapdoor:
+  mes "You climb down through the trapdoor..."
+  tele 3405 9906 0
+  end
+
+pip_east_trapdoor:
+  mes "You climb down through the trapdoor..."
+  tele 3440 9887 0
+  end
+
+pip_door:
+  ifnot side west -> pip_door_pass
+  if var progress >= 4 -> pip_door_pass
+  if var progress == 1 -> pip_knock_first
+  if var progress == 2 -> pip_knock_dog
+  if var progress == 3 -> pip_knock_killed
+  mesbox "You knock at the door...You hear a voice from inside. Who are you and what do you want?"
+  player "Ummmm....."
+  menu
+    "Hi, I just moved in next door..." -> pip_knock_moved
+    "I hear this place is of historic interest." -> pip_knock_historic
+    "The council sent me to check your pipes." -> pip_knock_pipes
+
+pip_door_pass:
+  pass
+  end
+
+pip_knock_first:
+  mesbox "You knock at the door...You hear a voice from inside. Who are you and what do you want?"
+  player "Ummmm....."
+  menu
+    "Roald sent me to check on Drezel." -> pip_knock_drezel
+    "Hi, I just moved in next door..." -> pip_knock_moved
+    "I hear this place is of historic interest." -> pip_knock_historic
+    "The council sent me to check your pipes." -> pip_knock_pipes
+
+pip_knock_drezel:
+  player "Roald sent me to check on Drezel."
+  mesbox "(Psst... Hey... Who's Roald? Who's Drezel?) (Uh... isn't Drezel that dude upstairs? Oh, wait, Roald's the King of Varrock right?) (He is??? Aw man... Hey, you deal with this okay?) He's just coming! Wait a second! Hello, my name is Drevil. (Drezel!) I mean Drezel. How can I help?"
+  player "Well, as I say, the King sent me to make sure everything's okay with you."
+  mesbox "And, uh, what would you do if everything wasn't okay with me?"
+  player "I'm not sure. Ask you what help you need I suppose."
+  mesbox "Ah, good, well, I don't think... (Psst... hey... the dog!) OH! Yes, of course! Will you do me a favour adventurer?"
+  menu
+    "Sure." -> pip_knock_sure
+    "Nope." -> pip_knock_nope
+
+pip_knock_sure:
+  player "Sure. I'm a helpful person!"
+  set progress 2
+  mesbox "HAHAHAHA! Really? Thanks buddy! You see that mausoleum out there? There's a horrible big dog underneath it that I'd like you to kill for me!"
+  mesbox "It's been really bugging me! Barking all the time and stuff! Please kill it for me buddy!"
+  player "Okey-dokey, one dead dog coming up."
+  end
+
+pip_knock_nope:
+  player "Nope. Something about all this is very suspicious..."
+  mesbox "Get lost then! I have important things to do, as sure as my name is Dibzil. (Drezel!)"
+  end
+
+pip_knock_moved:
+  player "Hi, I just moved in next door..."
+  player "Can I borrow a cup of coffee?"
+  mesbox "What next door? What's coffee? Who ARE you?"
+  end
+
+pip_knock_historic:
+  player "I hear this place is of historic interest."
+  player "Can I come in and have a wander around? Possibly look at some antiques or buy something from your gift shop?"
+  mesbox "(Pssst... Hey... Is this place of historic interest?) (I dunno. I guess it might be. Does it matter?) (I suppose not.) Clear off! You can't come in!"
+  end
+
+pip_knock_pipes:
+  player "The council sent me to check your pipes."
+  mesbox "They did? Ummm.... (Psst... Are there any pipes in here, you reckon?) (I dunno... I don't think so...) We don't have any thanks! Bye!"
+  end
+
+pip_knock_dog:
+  mesbox "You knock at the door...You hear a voice from inside. You again? What do you want now?"
+  player "What am I supposed to be doing again?"
+  mesbox "Ah! I want you to go kill the horrible dog in the mausoleum for me! You can use the entrance out there. You'll do this for good old Delzig, won't ya buddy? (Drezel!) *cough* for good old Drezel, right buddy?"
+  end
+
+pip_knock_killed:
+  mesbox "You knock at the door...You hear a voice from inside. You again? What do you want now?"
+  player "I killed that dog for you."
+  mesbox "HAHAHAHAHA! Really? Hey, that's great! Yeah thanks a lot buddy! HAHAHAHAHAHA"
+  player "What's so funny?"
+  mesbox "HAHAHAHA nothing buddy! We're just so grateful to you! HAHAHA Yeah, maybe you should go tell the King what a great job you did buddy! HAHAHA"
+  end
+
+pip_dog:
+  ifnot var progress == 2 -> end
+  set progress 3
+  end
+
+pip_monk:
+  ifnot var progress < 6 -> end
+  drop pipkey_gold 1
+  end
+
+pip_gate1:
+  if var progress >= 5 -> pip_door_pass
+  mes "This door is locked shut."
+  end
+
+pip_gate2:
+  if var progress >= 8 -> pip_door_pass
+  mes "This door is locked shut."
+  end
+
+pip_barrier:
+  if var progress >= 61 -> pip_barrier_pass
+  npc priestperiltrappedmonk2 "STOP!"
+  player "Can't I go through here?"
+  if status quest_priestinperil done -> pip_barrier_warn
+  npc priestperiltrappedmonk2 "No, you cannot! It is taking all of my willpower to hold that barrier in place. You must restore the sanctity of the Salve as soon as possible!"
+  end
+
+pip_barrier_warn:
+  npc priestperiltrappedmonk2 "Yes, now the Salve is restored you may, but speak to me first, as I have advice for you before you pass through."
+  end
+
+pip_barrier_pass:
+  mes "You pass through the holy barrier."
+  tele 3423 3485 0
+  end
+
+pip_drezel:
+  if in pip_mausoleum -> pip_dz2
+  if var progress == 4 -> pip_dz_meet
+  if var progress == 5 -> pip_dz_key
+  if var progress == 6 -> pip_dz_free
+  if var progress == 7 -> pip_dz_poured
+  npc "I will meet you downstairs by the monuments. I must see what damage has been done. Meet me there, I fear I may require more of your assistance."
+  player "Okay."
+  end
+
+pip_dz_meet:
+  player "Hello."
+  npc "Oh! You do not appear to be one of those Zamorakians who imprisoned me here! Who are you and why are you here?"
+  player "My name's adventurer. King Roald sent me to find out what was going on at the temple. I take it you are Drezel?"
+  npc "That is right! Oh, praise be to Saradomin! All is not yet lost! I feared that when those Zamorakians attack this place and imprisoned"
+  npc "me up here, Misthalin would be doomed! If they should manage to desecrate the holy river Salve, we would be defenceless against Morytania!"
+  player "How is a river a good defence then?"
+  npc "Well, it is a long tale, and I am not sure we have time!"
+  menu
+    "Tell me anyway." -> pip_dz_tale
+    "You're right, we don't." -> pip_dz_no_time
+
+pip_dz_no_time:
+  player "You're right, we don't. It doesn't matter anyway."
+  npc "Well, let's just say if we cannot undo whatever damage has been done here, the entire land is in grave peril!"
+  end
+
+pip_dz_tale:
+  player "Tell me anyway. I'd like to know the full facts before acting any further."
+  npc "Ah, Saradomin has granted you wisdom I see. Well, the story of the river Salve and of how it protects Misthalin is the story of this temple,"
+  npc "and of the seven warrior priests who died here long ago, from whom I am descended. Once long ago Misthalin did not have the borders that"
+  npc "it currently does. This entire area, as far West as Varrock itself was under the control of an evil god. There was frequent skirmishing"
+  npc "along the borders, as the brave heroes of Varrock fought to keep the evil creatures that now are trapped on the eastern side of the River Salve from over running"
+  npc "the human encampments, who worshipped Saradomin. Then one day, Saradomin himself appeared to one of our mighty heroes, whose name has been forgotten by history,"
+  npc "and told him that should we be able to take the pass that this temple now stands in, Saradomin would use his power to bless this river, and make it"
+  npc "impassable to all creatures with evil in their hearts. This unknown hero grouped together all of the mightiest fighters whose hearts were pure"
+  npc "that he could find, and the seven of them rode here to make a final stand. The enemies swarmed across the Salve but they did not yield."
+  npc "For ten days and nights they fought, never sleeping, never eating, fuelled by their desire to make the world a better place for humans to live."
+  npc "On the eleventh day they were to be joined by reinforcements from a neighbouring encampment, but when those reinforcements arrived all they found"
+  npc "were the bodies of these seven brave but unknown heroes, surrounded by the piles of the dead creatures of evil that had tried to defeat them."
+  npc "The men were saddened at the loss of such pure and mighty warriors, yet their sacrifice had not been in vain; for the water of the Salve"
+  npc "had indeed been filled with the power of Saradomin, and the evil creatures of Morytania were trapped beyond the river banks forever, by their own evil."
+  npc "In memory of this brave sacrifice my ancestors built this temple so that the land would always be free of the evil creatures"
+  npc "who wish to destroy it, and laid the bodies of those brave warriors in tombs of honour below this temple with golden gifts on the tombs as marks of respect."
+  npc "They also built a statue on the river mouth so that all who might try and cross into Misthalin from Morytania would know that these lands are protected"
+  npc "by the glory of Saradomin and that good will always defeat evil, no matter how the odds are stacked against them."
+  player "Ok. I can see how the river protects the border, but I can't see how anything could affect that from this temple."
+  npc "Well, as much as it saddens me to say so adventurer, Lord Saradomin's presence has not been felt on the land for many years now, and even"
+  npc "though all true Saradominists know that he watches over us, his power upon the land is not as strong as it once was."
+  npc "I fear that should those Zamorakians somehow pollute the Salve and desecrate his blessings, his power might not be able to stop"
+  npc "the army of evil that lurks to the east, longing for the opportunity to invade and destroy us all!"
+  npc "So, what do you say adventurer? Will you aid me and all of Misthalin in foiling this Zamorakian plot?"
+  menu
+    "Yes." -> pip_dz_yes
+    "No." -> pip_dz_no
+
+pip_dz_no:
+  player "No."
+  npc "Oooooh... I knew it was too good to be true... Then leave me to my fate villain, there's no need to taunt me as well as keeping me imprisoned."
+  end
+
+pip_dz_yes:
+  player "Yes, of course. Any threat to Misthalin must be neutralised immediately. So what can I do to help?"
+  npc "Well, the immediate problem is that I am trapped in this cell. I know that the key to free me is nearby, for none of the Zamorakians"
+  npc "who imprisoned me here were ever gone for long periods of time. Should you find the key however, as you may have noticed,"
+  npc "there is a vampire in that coffin over there. I do not know how they managed to find it, but it is one of the ones that somehow"
+  npc "survived the battle here all those years ago, and is by now quite, quite, mad. It has been trapped on this side of the river for centuries,"
+  npc "and as those fiendish Zamorakians pointed out to me with delight, as a descendant of one of those who trapped it here, it will recognise"
+  npc "the smell of my blood should I come anywhere near it. It will of course then wake up and kill me, very probably slowly and painfully."
+  player "Maybe I could kill it somehow then while it is asleep?"
+  npc "No adventurer, I do not think it would be wise for you to wake it at all. As I say, it is little more than a wild animal, and must"
+  npc "be extremely powerful to have survived until today. I suspect your best chance would be to incapacitate it somehow."
+  set progress 5
+  player "Okay, find the key to your cell, and do something about the vampire."
+  npc "When you have done both of those I will be able to inspect the damage which those Zamorakians have done to the purity of the Salve."
+  npc "Depending on the severity of the damage, I may require further assistance from you in restoring its purity."
+  player "Okay, well first thing's first; let's get you out of here."
+  end
+
+pip_dz_key:
+  npc "How goes it adventurer? Any luck in finding the key to the cell or a way of stopping the vampire yet?"
+  if has pipkey_iron -> pip_dz_key_iron
+  if has pipkey_gold -> pip_dz_key_gold
+  player "No, not yet..."
+  npc "Well don't give up adventurer! That key MUST be around here somewhere! I know none of those Zamorakians ever got very far from this building!"
+  player "How do you know that?"
+  npc "I could hear them laughing about some gullible fool that they tricked into killing the guard dog at the monument."
+  player "Oh."
+  npc "Honestly, what kind of idiot would go around killing things just because a stranger told them to? What kind of oafish, numb-skulled, dim-witted,"
+  player "Okay, OKAY, I get the picture!"
+  end
+
+pip_dz_key_iron:
+  player "I have this key I took from one of the monuments underground."
+  npc "Excellent work adventurer! Quickly, try it on the door, and see if it will free me!"
+  end
+
+pip_dz_key_gold:
+  player "I have this key I took from one of those Zamorakian monks!"
+  npc "Excellent work adventurer! Quickly, try it on the door, and see if it will free me!"
+  end
+
+pip_dz_free:
+  player "The key fitted the lock! You're free to leave now!"
+  npc "Well excellent work adventurer! Unfortunately, as you know, I cannot risk waking that vampire in the coffin."
+  if has bucket_blessedwater -> pip_dz_has_blessed
+  if has bucket_murkywater -> pip_bless
+  player "Do you have any ideas about dealing with the vampire?"
+  npc "Well, the water of the Salve should still have enough power to work against the vampire despite what those Zamorakians might have done to it..."
+  npc "Maybe you should try and get hold of some from somewhere?"
+  end
+
+pip_dz_has_blessed:
+  player "I have some blessed water from the Salve in this bucket. Do you think it would help against that vampire?"
+  npc "Yes! Great idea! If his coffin is doused in the blessed water he will be unable to leave it! Use it on his coffin, quickly!"
+  end
+
+pip_bless_use:
+  if in pip_mausoleum -> pip_nothing
+  goto pip_bless
+
+pip_bless:
+  player "I have some water from the Salve. It seems to have been desecrated though. Do you think you could bless it for me?"
+  npc "Yes, good thinking adventurer! Give it to me, I will bless it!"
+  mes "The priest blesses the water for you."
+  take bucket_murkywater 1
+  give bucket_blessedwater 1
+  end
+
+pip_dz_poured:
+  player "I poured the blessed water over the vampires coffin. I think that should trap him in there long enough for you to escape."
+  set progress 8
+  npc "Excellent work adventurer! I am free at last! Let me ensure that evil vampire is trapped for good. I will meet you down by the monument."
+  npc "Look for me down there. I need to assess what damage has been done to our holy barrier by those evil Zamorakians!"
+  end
+
+pip_dz2:
+  if var progress == 8 -> pip_dz2_meet
+  if var progress >= 61 -> pip_dz2_after
+  if status quest_priestinperil done -> pip_dz2_warning
+  ifnot var progress >= 10 -> end
+  if has blankrune -> pip_dz2_brought
+  if has blankrune_high -> pip_dz2_brought
+  player "What am I supposed to do again?"
+  npc "Bring me fifty Rune Essence so that I can undo the damage done by those Zamorakians."
+  end
+
+pip_dz2_brought:
+  player "I brought you some Rune Essence."
+  npc "Quickly, give it to me!"
+  goto pip_dz2_give
+
+pip_dz2_use:
+  ifnot in pip_mausoleum -> pip_nothing
+  ifnot var progress >= 10 -> pip_nothing
+  if status quest_priestinperil done -> pip_nothing
+  goto pip_dz2_give
+
+pip_dz2_give:
+  deliver blankrune progress 60
+  deliver blankrune_high progress 60
+  mes "You give the priest your blank runes."
+  if var progress >= 60 -> pip_dz2_finish
+  end
+
+pip_dz2_finish:
+  npc "Excellent! That should do it! I will bless these stones and place them within the well, and Misthalin should be protected once more!"
+  npc "Please take this dagger; it has been handed down within my family for generations and is filled with the power of Saradomin. You will find that"
+  npc "it has the power to prevent werewolves from adopting their wolf form in combat as long as you have it equipped."
+  complete
+  end
+
+pip_dz2_meet:
+  npc "Ah, adventurer. I see you finally made it down here. Things are worse than I feared. I'm not sure if I will be able to repair the damage."
+  player "Why, what's happened?"
+  npc "From what I can tell, after you killed the guard dog who protected the entrance to the monuments, those Zamorakians forced the door into the main chamber"
+  npc "and have used some kind of evil potion upon the well which leads to the source of the river Salve. As they have done this at the very mouth of the river"
+  npc "it will spread along the entire river, disrupting the blessing placed upon it and allowing the evil creatures of Morytania to invade at their leisure."
+  player "What can we do to prevent that?"
+  npc "Well, as you can see, I have placed a holy barrier on the entrance to this room from the South, but it is not very powerful and requires me to remain"
+  npc "here focussing upon it to keep it intact. Should an attack come, they would be able to break this defence very quickly indeed. What we need to do is"
+  npc "find some kind of way of removing or counteracting the evil magic that has been put into the river source at the well, so that the river will flow pure once again."
+  player "Couldn't you bless the river to purify it? Like you did with the water I took from the well?"
+  npc "No, that would not work, the power I have from Saradomin is not great enough to cleanse an entire river of this foul Zamorakian pollutant."
+  npc "I have only one idea how we could possibly cleanse the river."
+  player "What's that?"
+  npc "I have heard rumours recently that Mages have found some secret ore that absorbs magic into it and allows them to create runes."
+  npc "Should you be able to collect enough of this ore, it is possible it will soak up the evil potion that has been poured into the river, and purify it."
+  player "Kind of like a filter? Okay, I guess it's worth a try. How many should I get?"
+  set progress 10
+  npc "Well I have no knowledge of these ores other than speculation and gossip, but if the things I hear are true around fifty should be sufficient for the task."
+  end
+
+pip_dz2_warning:
+  player "So can I pass through that barrier now?"
+  npc "Ah, adventurer. For all the assistance you have given both myself and Misthalin in your actions, I cannot let you pass without warning you."
+  npc "Morytania is an evil land, filled with creatures and monsters more terrifying than any you have yet encountered. Although I will pray for you,"
+  npc "You should take some basic precautions before heading over the Salve into it. The first place you will come across is the Werewolf trading post."
+  npc "In many ways Werewolves are like you and me, except never forget that they are evil vicious beasts at heart. The dagger I have given you is named 'Wolfbane'"
+  npc "and it is a holy relic that prevents the werewolf people from changing form. I suggest if you battle with them that you keep it always equipped, for their"
+  npc "wolf form is incredibly powerful, and would savage you very quickly. Please adventurer, promise me this: I should hate for you to die foolishly."
+  player "Okay, I will keep it equipped whenever I fight werewolves."
+  set progress 61
+  end
+
+pip_dz2_after:
+  goto ns_drezel
+
+pip_cell:
+  if var progress >= 6 -> pip_door_pass
+  mes "The cell door is locked shut."
+  end
+
+pip_cell_iron:
+  if var progress >= 6 -> pip_cell_relock
+  ifnot var progress >= 4 -> pip_nothing
+  set progress 6
+  take pipkey_iron 1
+  npc priestperiltrappedmonk_vis "Oh! Thank you! You have found the key!"
+  mes "You unlock the cell door."
+  end
+
+pip_cell_relock:
+  npc priestperiltrappedmonk_vis "Aargh! What are you trying to lock me back in here for?"
+  end
+
+pip_cell_gold:
+  mesbox "The key is a similar size to the lock, but does not fit."
+  end
+
+pip_coffin:
+  if var progress >= 7 -> pip_coffin_dealt
+  player "It sounds like there's something alive inside it. I don't think it would be a very good idea to open it..."
+  end
+
+pip_coffin_dealt:
+  player "The vampire should be dealt with. I'd still best not risk it though."
+  end
+
+pip_coffin_blessed:
+  mes "You pour the blessed water over the coffin..."
+  take bucket_blessedwater 1
+  give bucket_empty 1
+  ifnot var progress < 7 -> end
+  set progress 7
+  end
+
+pip_coffin_water:
+  player "I don't think pouring normal water on the coffin is going to help..."
+  end
+
+pip_coffin_murky:
+  player "This water doesn't look particularly holy to me... I think I'd better check with the priest first."
+  end
+
+pip_well:
+  if status quest_priestinperil done -> pip_well_fresh
+  mesbox "You look down the well and see the filthy polluted water of the River Salve moving slowly along."
+  end
+
+pip_well_fresh:
+  mesbox "You look down the well and see the fresh water of the River Salve moving swiftly along."
+  end
+
+pip_well_fill:
+  mes "You fill the bucket from the well."
+  take bucket_empty 1
+  give bucket_murkywater 1
+  end
+
+pip_nothing:
+  mes "Nothing interesting happens."
+  end
+
+pip_fallen:
+  mes "A monument dedicated to the fallen."
+  end
+
+pip_dishonour:
+  mes "It would be wrong to dishonour this monument."
+  end
+
+pip_show_key:
+  objbox pipkey_iron "Saradomin is the key that unlocks the mysteries of life."
+  end
+
+pip_show_needle:
+  objbox pipneedle_gold "Saradomin is the needle that binds our lives together."
+  end
+
+pip_show_feather:
+  objbox pipfeather_gold "Saradomin is the delicate touch that brushes us with love."
+  end
+
+pip_show_pot:
+  objbox pippot_gold "Saradomin is the vessel that keeps us safe from harm."
+  end
+
+pip_show_tinderbox:
+  objbox piptinderbox_gold "Saradomin is the spark that lights the fire in our hearts."
+  end
+
+pip_show_hammer:
+  objbox piphammer_gold "Saradomin is the hammer that crushes evil everywhere."
+  end
+
+pip_show_candle:
+  objbox pipcandle_gold "Saradomin is the light that shines thoughout our lives."
+  end
+
+pip_study1:
+  if var progress >= 8 -> pip_fallen
+  ifnot var pip_key == 0 -> pip_study1_show
+  roll pip_key 7
+  goto pip_study1_show
+
+pip_study1_show:
+  if var pip_key == 1 -> pip_show_key
+  goto pip_show_needle
+
+pip_study2:
+  if var progress >= 8 -> pip_fallen
+  ifnot var pip_key == 0 -> pip_study2_show
+  roll pip_key 7
+  goto pip_study2_show
+
+pip_study2_show:
+  if var pip_key == 2 -> pip_show_key
+  goto pip_show_feather
+
+pip_study3:
+  if var progress >= 8 -> pip_fallen
+  ifnot var pip_key == 0 -> pip_study3_show
+  roll pip_key 7
+  goto pip_study3_show
+
+pip_study3_show:
+  if var pip_key == 3 -> pip_show_key
+  if var pip_key == 1 -> pip_show_needle
+  if var pip_key == 2 -> pip_show_feather
+  if var pip_key == 4 -> pip_show_pot
+  if var pip_key == 5 -> pip_show_tinderbox
+  if var pip_key == 6 -> pip_show_hammer
+  goto pip_show_candle
+
+pip_study4:
+  if var progress >= 8 -> pip_fallen
+  ifnot var pip_key == 0 -> pip_study4_show
+  roll pip_key 7
+  goto pip_study4_show
+
+pip_study4_show:
+  if var pip_key == 4 -> pip_show_key
+  goto pip_show_pot
+
+pip_study5:
+  if var progress >= 8 -> pip_fallen
+  ifnot var pip_key == 0 -> pip_study5_show
+  roll pip_key 7
+  goto pip_study5_show
+
+pip_study5_show:
+  if var pip_key == 5 -> pip_show_key
+  goto pip_show_tinderbox
+
+pip_study6:
+  if var progress >= 8 -> pip_fallen
+  ifnot var pip_key == 0 -> pip_study6_show
+  roll pip_key 7
+  goto pip_study6_show
+
+pip_study6_show:
+  if var pip_key == 6 -> pip_show_key
+  goto pip_show_hammer
+
+pip_study7:
+  if var progress >= 8 -> pip_fallen
+  ifnot var pip_key == 0 -> pip_study7_show
+  roll pip_key 7
+  goto pip_study7_show
+
+pip_study7_show:
+  if var pip_key == 7 -> pip_show_key
+  goto pip_show_candle
+
+pip_take:
+  if var progress >= 8 -> pip_dishonour
+  mes "You try and take the item from the monument..."
+  mes "A holy power prevents you stealing from the monument!"
+  roll pip_hurt 5
+  if var pip_hurt == 1 -> pip_hurt1
+  if var pip_hurt == 2 -> pip_hurt2
+  if var pip_hurt == 3 -> pip_hurt3
+  if var pip_hurt == 4 -> pip_hurt4
+  damage 5
+  end
+
+pip_hurt1:
+  damage 1
+  end
+
+pip_hurt2:
+  damage 2
+  end
+
+pip_hurt3:
+  damage 3
+  end
+
+pip_hurt4:
+  damage 4
+  end
+
+pip_swap:
+  if var progress >= 8 -> pip_dishonour
+  if has pipkey_iron -> pip_swapped
+  mes "You swap the Golden key for the Iron key."
+  take pipkey_gold 1
+  give pipkey_iron 1
+  end
+
+pip_swapped:
+  mes "You have already swapped the golden key for the iron key."
+  end
+
+pip_use1:
+  ifnot var pip_key == 0 -> pip_use1_show
+  roll pip_key 7
+  goto pip_use1_show
+
+pip_use1_show:
+  if var pip_key == 1 -> pip_swap
+  goto pip_nothing
+
+pip_use2:
+  ifnot var pip_key == 0 -> pip_use2_show
+  roll pip_key 7
+  goto pip_use2_show
+
+pip_use2_show:
+  if var pip_key == 2 -> pip_swap
+  goto pip_nothing
+
+pip_use3:
+  ifnot var pip_key == 0 -> pip_use3_show
+  roll pip_key 7
+  goto pip_use3_show
+
+pip_use3_show:
+  if var pip_key == 3 -> pip_swap
+  goto pip_nothing
+
+pip_use4:
+  ifnot var pip_key == 0 -> pip_use4_show
+  roll pip_key 7
+  goto pip_use4_show
+
+pip_use4_show:
+  if var pip_key == 4 -> pip_swap
+  goto pip_nothing
+
+pip_use5:
+  ifnot var pip_key == 0 -> pip_use5_show
+  roll pip_key 7
+  goto pip_use5_show
+
+pip_use5_show:
+  if var pip_key == 5 -> pip_swap
+  goto pip_nothing
+
+pip_use6:
+  ifnot var pip_key == 0 -> pip_use6_show
+  roll pip_key 7
+  goto pip_use6_show
+
+pip_use6_show:
+  if var pip_key == 6 -> pip_swap
+  goto pip_nothing
+
+pip_use7:
+  ifnot var pip_key == 0 -> pip_use7_show
+  roll pip_key 7
+  goto pip_use7_show
+
+pip_use7_show:
+  if var pip_key == 7 -> pip_swap
+  goto pip_nothing

@@ -1,0 +1,24 @@
+# class	label	objs (gameval, ;-separated)	level	interval	fast_den	source
+# label: the wiki Skilling success chart label on tree/fish pages. level: skill level the tool needs.
+# interval: roll interval in ticks with that tool. fast_den > 0: with chance 1/fast_den the roll comes interval-1 ticks after.
+axe	Bronze	bronze_axe	1	4	0	wiki Axe rev 15385831 table; wiki Woodcutting rev 15385831 Mechanics (roll every 4 ticks)
+axe	Iron	iron_axe	1	4	0	wiki Axe; wiki Woodcutting Mechanics
+axe	Steel	steel_axe	6	4	0	wiki Axe; wiki Woodcutting Mechanics
+axe	Black	black_axe	11	4	0	wiki Axe; wiki Woodcutting Mechanics
+axe	Mithril	mithril_axe	21	4	0	wiki Axe; wiki Woodcutting Mechanics
+axe	Adamant	adamant_axe	31	4	0	wiki Axe; wiki Woodcutting Mechanics
+axe	Rune	rune_axe;trail_gilded_axe	41	4	0	wiki Axe (Gilded axe 41, rune tier)
+axe	Dragon	dragon_axe;infernal_axe;3a_axe	61	4	0	wiki Axe (Infernal axe 61, 3rd age axe 61)
+axe	Crystal	crystal_axe	71	4	0	wiki Axe (Crystal axe 71, Song of the Elves)
+pickaxe	Bronze	bronze_pickaxe	1	8	0	wiki Pickaxe Standard pickaxes; OR Mining.kt pickaxeActionDelay
+pickaxe	Iron	iron_pickaxe	1	7	0	wiki Pickaxe Standard pickaxes
+pickaxe	Steel	steel_pickaxe	6	6	0	wiki Pickaxe Standard pickaxes
+pickaxe	Black	black_pickaxe	11	5	0	wiki Pickaxe Standard pickaxes
+pickaxe	Mithril	mithril_pickaxe	21	5	0	wiki Pickaxe Standard pickaxes
+pickaxe	Adamant	adamant_pickaxe	31	4	0	wiki Pickaxe Standard pickaxes
+pickaxe	Rune	rune_pickaxe;trail_gilded_pickaxe	41	3	0	wiki Pickaxe Standard pickaxes (Gilded pickaxe rune tier)
+pickaxe	Dragon	dragon_pickaxe;dragon_pickaxe_pretty;zalcano_pickaxe;infernal_pickaxe;3a_pickaxe	61	3	6	wiki Pickaxe Standard pickaxes (1/6 chance of 2 ticks)
+pickaxe	Crystal	crystal_pickaxe	71	3	4	wiki Pickaxe Standard pickaxes (1/4 chance of 2 ticks)
+harpoon	Harpoon	harpoon;hunting_barbed_harpoon	1	5	0	wiki Raw shark rev 15359165 chart label Harpoon; OR Fishing.kt CATCH_CYCLE 5
+harpoon	Dragon	dragon_harpoon;infernal_harpoon	61	5	0	wiki Raw shark rev 15359165 chart label Dragon
+harpoon	Crystal	crystal_harpoon	71	5	0	wiki Raw shark rev 15359165 chart label Crystal

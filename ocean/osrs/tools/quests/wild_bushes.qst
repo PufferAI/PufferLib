@@ -1,0 +1,10 @@
+# The wild redberry and cadava bushes south-east of Varrock (wiki Redberry bush (wild), Cadava bush (wild); Void BushPicking.kt). Picking is
+# forage.tsv: one berry, the bush one stage emptier (depleted.tsv) for 200 ticks, back full when that runs out (the wiki regrows one berry
+# per 200 ticks). An empty bush only says so. world.bin carries no redberry half or empty stage (a picked redberry bush is an op-less
+# stand-in until it regrows) and no always-empty south-western cadava bush. Its own file: no quest owns them.
+on oploc fai_varrock_redberrybush_0 "Pick-from" -> wb_empty
+on oploc fai_varrock_cadavabush_0 "Pick-from" -> wb_empty
+
+wb_empty:
+  mes "There are no berries on this bush at the moment."
+  end

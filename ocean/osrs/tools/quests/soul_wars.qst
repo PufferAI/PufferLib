@@ -1,0 +1,9 @@
+# The Isle of Souls' leave portal (wiki Soul Wars: entered from Edgeville or the Ferox Enclave dungeon, it returns the player to where
+# they came from). Which side an agent came from is not tracked, so it always returns to the Edgeville portal (shortest-path's 3081 3475
+# 0); its other world.bin landing, the Ferox Enclave dungeon, is the first edge and would strand every agent there.
+on oploc soul_wars_leave_soulwars_portal "Enter" -> sw_leave
+
+sw_leave:
+  delay 0
+  tele 3081 3475 0
+  end

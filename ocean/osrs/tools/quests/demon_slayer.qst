@@ -1,0 +1,720 @@
+# Demon Slayer. Dialogue: wiki Transcript:Demon Slayer (truth). Options listed without text (Rovin's guard, King, ale and forgot lines,
+# Traiborn's other topics) are left out. Mechanics: lostcity-content quest_demon (demon_slayer.rs2: water down the drain washes Sir Prysin's
+# key into the sewer; delrith.rs2: the incantation once Delrith is down), the cache multiloc questdrain (varbit delrith_drain_key: 0 key in
+# the drain, 1 washed into the sewer). The washed key lands on the sewer floor in front of the pipe at 3225,9898 as a private ground obj
+# (wiki Demon Slayer quick guide: "take the rusty Silverlight key from the floor"; lostcity obj_add(0_50_154_25_41) is 3225,9897, the OSRS
+# sewer pipe qip_ds_keypipe's walled, blocked tile, from which no tile reaches a ground obj).
+# Keys: silverlight_key_1 Traiborn (25 bones, delivered in parts), silverlight_key_2 Rovin, silverlight_key_3 Prysin's drain key.
+# The live incantation is a random order of Aber, Gabindo, Purchai, Camerinthum and Carlem per player; the order here is fixed to
+# lostcity's correct one, Carlem Aber Camerinthum Purchai Gabindo (no quest RNG), chosen word by word. Delrith rises as the agent's own
+# spawn at lostcity's tile (maps/m50_52.jm2 npc 879 at 0 29 41) when the agent walks into the stone circle at progress 2. The circle is the
+# box of lostcity's dark wizard spawns around him in that square (lx 23..32, ly 35..46); live: a cutscene on entering the circle summons
+# him into an instance, the dark wizards are absent here. The kill with Silverlight worn opens the incantation (live: at 0 hitpoints,
+# a wrong incantation heals him). Progress: 1 Aris, 2 Sir Prysin's key hunt, 3 done (cache endstate demonslayer_main).
+# Rewards: wiki Demon Slayer, Rewards: 3 QP (cache row), Silverlight (given by Sir Prysin during the quest, kept).
+quest quest_demonslayer
+var ds_bones 5
+var ds_word 3
+var ds_wrong 1
+var ds_sword 1
+var ds_bones_agreed 1
+world coins bones bucket_water
+
+on talk aris -> ds_aris
+on talk sir_prysin -> ds_prysin
+on talk captain_rovin -> ds_rovin
+on talk traiborn -> ds_traiborn
+on useloc bucket_water qip_ds_questdrain_key -> ds_drain
+on useloc bucket_water qip_ds_questdrain_nokey -> ds_drain
+on oploc qip_ds_questdrain_key "Search" -> ds_drain_search
+on oploc qip_ds_questdrain_nokey "Search" -> ds_drain_search
+on kill delrith -> ds_delrith
+area ds_stone_circle 3223 3363 3232 3374 0
+on enter ds_stone_circle -> ds_circle
+
+ds_aris:
+  if status quest_demonslayer done -> end
+  if var progress >= 1 -> ds_aris_progress
+  npc "Hello young one. Cross my palm with silver and the future will be revealed to you."
+  ifnot has coins -> ds_aris_no_money
+  menu "Select an Option"
+    "Yes." -> ds_aris_yes
+    "No." -> ds_aris_no
+
+ds_aris_no_money:
+  player "Oh dear. I don't have any money."
+  end
+
+ds_aris_no:
+  player "No, I don't believe in that stuff."
+  npc "Ok suit yourself."
+  end
+
+ds_aris_yes:
+  player "Okay, here you go."
+  take coins 1
+  npc "Come closer, and listen carefully to what the future holds for you, as I peer into the swirling mists of the crystal ball."
+  npc "I can see images forming. I can see you."
+  npc "You are holding a very impressive looking sword. I'm sure I recognise that sword..."
+  npc "There is a big dark shadow appearing now."
+  npc "Aaargh!"
+  player "Are you all right?"
+  npc "It's Delrith! Delrith is coming!"
+  player "Who's Delrith?"
+  npc "Delrith..."
+  npc "Delrith is a powerful demon."
+  npc "Oh! I really hope he didn't see me looking at him through my crystal ball!"
+  npc "He tried to destroy this city 150 years ago. He was stopped just in time by the great hero Wally."
+  npc "Using his magic sword Silverlight, Wally managed to trap the demon in the stone circle just south of this city."
+  npc "Ye gods! Silverlight was the sword you were holding in my vision! You are the one destined to stop the demon this time."
+  goto ds_aris_vision_menu
+
+ds_aris_vision_menu:
+  menu "What would you like to say?"
+    "How am I meant to fight a demon who can destroy cities?" -> ds_aris_fight
+    "Okay, where is he? I'll kill him for you!" -> ds_aris_where
+    "Wally doesn't sound like a very heroic name." -> ds_aris_wally
+    "So how did Wally kill Delrith?" -> ds_aris_how
+
+ds_aris_fight:
+  player "How am I meant to fight a demon who can destroy cities?!"
+  npc "If you face Delrith while he is still weak from being summoned, and use the correct weapon, you will not find the task too arduous."
+  npc "Do not fear. If you follow the path of the great hero Wally, then you are sure to defeat the demon."
+  goto ds_aris_vision_menu
+
+ds_aris_where:
+  player "Okay, where is he? I'll kill him for you!"
+  npc "Ah, the overconfidence of the young!"
+  npc "Delrith can't be harmed by ordinary weapons. You must face him using the same weapon that Wally used."
+  goto ds_aris_vision_menu
+
+ds_aris_wally:
+  player "Wally doesn't sound a very heroic name."
+  npc "Yes I know. Maybe that is why history doesn't remember him. However he was a very great hero."
+  npc "Who knows how much pain and suffering Delrith would have brought forth without Wally to stop him!"
+  npc "It looks like you are going to need to perform similar heroics."
+  goto ds_aris_vision_menu
+
+ds_aris_how:
+  player "So how did Wally kill Delrith?"
+  npc "Wally managed to arrive at the stone circle just as Delrith was summoned by a cult of chaos druids..."
+  npc qip_ds_wally "Die, foul demon!"
+  npc qip_ds_wally "Now, what was that incantation again?"
+  npc qip_ds_wally "Carlem... Aber... Camerinthum... Purchai... Gabindo!"
+  npc qip_ds_wally "I am the greatest demon slayer EVER!"
+  npc "By reciting the correct magical incantation, and thrusting Silverlight into Delrith while he was newly summoned, Wally was able to imprison Delrith in the stone block in the centre of the circle."
+  npc "Delrith will come forth from the stone circle again."
+  npc "I would imagine an evil sorcerer is already starting on the rituals to summon Delrith as we speak."
+  goto ds_aris_info_menu
+
+ds_aris_info_menu:
+  menu "What would you like to say?"
+    "How am I meant to fight a demon who can destroy cities?" -> ds_aris_fight
+    "Okay, where is he? I'll kill him for you!" -> ds_aris_where
+    "What is the magical incantation?" -> ds_aris_incantation
+    "Where can I find Silverlight?" -> ds_aris_silverlight
+    "Okay, thanks. I'll do my best to stop the demon." -> ds_aris_start
+
+ds_aris_incantation:
+  player "What is the magical incantation?"
+  npc "Oh yes, let me think a second..."
+  npc "Alright, I think I've got it now, it goes.... Carlem... Aber... Camerinthum... Purchai... Gabindo. Have you got that?"
+  player "I think so, yes."
+  if var progress >= 1 -> ds_aris_progress_menu
+  goto ds_aris_info_menu
+
+ds_aris_silverlight:
+  player "Where can I find Silverlight?"
+  npc "Silverlight has been passed down through Wally's descendants. I believe it is currently in the care of one of the King's knights called Sir Prysin."
+  npc "He shouldn't be too hard to find. He lives in the royal palace in this city. Tell him Aris sent you."
+  if var progress >= 1 -> ds_aris_progress_menu
+  goto ds_aris_info_menu
+
+ds_aris_start:
+  player "Ok thanks. I'll do my best to stop the demon."
+  set progress 1
+  npc "Good luck, and may Guthix be with you!"
+  end
+
+ds_aris_progress:
+  if has silverlight -> ds_aris_sword
+  if var progress == 2 -> ds_aris_prysin
+  npc "Greetings. How goes thy quest?"
+  player "I'm still working on it."
+  npc "Well if you need any advice I'm always here, young one."
+  goto ds_aris_progress_menu
+
+ds_aris_progress_menu:
+  menu "Select an Option"
+    "What is the magical incantation?" -> ds_aris_incantation
+    "Where can I find Silverlight?" -> ds_aris_silverlight
+    "Stop calling me that!" -> ds_aris_young
+    "Well I'd better press on with it." -> ds_aris_press_on
+
+ds_aris_young:
+  player "Stop calling me that!"
+  npc "In the scheme of things you are very young."
+  menu "Select an Option"
+    "Ok but how old are you?" -> ds_aris_age
+    "Oh if it's in the scheme of things that's ok." -> ds_aris_scheme
+
+ds_aris_age:
+  player "Ok, but how old are you?"
+  npc "Count the number of legs on the stools in the Blue Moon inn, and multiply that number by seven."
+  player "Er, yeah, whatever."
+  end
+
+ds_aris_scheme:
+  player "Oh if it's in the scheme of things that's ok."
+  npc "You show wisdom for one so young."
+  end
+
+ds_aris_press_on:
+  player "Well I'd better press on with it."
+  npc "See you anon."
+  end
+
+ds_aris_prysin:
+  npc "How goes the quest?"
+  player "I found Sir Prysin. Unfortunately I haven't got the sword yet. He's made it complicated for me."
+  npc "Ok, hurry, we haven't much time."
+  menu "Select an Option"
+    "What is the magical incantation?" -> ds_aris_incantation
+    "Well I'd better press on with it." -> ds_aris_press_on
+
+ds_aris_sword:
+  npc "How goes the quest?"
+  player "I have the sword now. I just need to kill the demon, I think."
+  npc "Yep, that's right."
+  menu "What would you like to say?"
+    "What is the magical incantation?" -> ds_aris_incantation
+    "Well I'd better press on with it" -> ds_aris_press_on
+    "Where can I find the demon?" -> ds_aris_demon
+
+ds_aris_demon:
+  player "Where can I find the demon?"
+  npc "Just head south and you should find the stone circle just outside the city gate."
+  end
+
+ds_prysin:
+  if status quest_demonslayer done -> sots_prysin_post
+  if var progress == 2 -> ds_prysin_keys
+  npc "Hello, who are you?"
+  if var progress == 1 -> ds_prysin_menu_aris
+  menu "Select an Option"
+    "I am a mighty adventurer. Who are you?" -> ds_prysin_mighty
+    "I'm not sure, I was hoping you could tell me." -> ds_prysin_not_sure
+
+ds_prysin_menu_aris:
+  menu "Select an Option"
+    "I am a mighty adventurer. Who are you?" -> ds_prysin_mighty
+    "I'm not sure, I was hoping you could tell me." -> ds_prysin_not_sure
+    "Aris said I should come and talk to you." -> ds_prysin_aris
+
+ds_prysin_mighty:
+  player "I am a mighty adventurer, who are you?"
+  npc "I am Sir Prysin. A bold and famous knight of the realm."
+  end
+
+ds_prysin_not_sure:
+  player "I was hoping you could tell me."
+  npc "Well I've never met you before."
+  end
+
+ds_prysin_aris:
+  player "Aris said I should come and talk to you."
+  npc "Aris? Is she still alive? I remember her from when I was pretty young. Well what do you need to talk to me about?"
+  menu "Select an Option"
+    "I need to find Silverlight." -> ds_prysin_find
+    "Yes, she is still alive." -> ds_prysin_alive
+
+ds_prysin_alive:
+  player "Yes she is still alive. She lives right outside the castle!"
+  npc "Oh, is that the same Aris? I would have thought she would have died by now. She was pretty old when I was a lad."
+  npc "Anyway, what can I do for you?"
+  player "I need to find Silverlight."
+  goto ds_prysin_what_for
+
+ds_prysin_find:
+  player "I need to find Silverlight."
+  goto ds_prysin_what_for
+
+ds_prysin_what_for:
+  npc "What do you need to find that for?"
+  player "I need it to fight Delrith."
+  npc "Delrith? I thought the world was rid of him, thanks to my great-grandfather."
+  menu "Select an Option"
+    "Well, Aris' crystal ball seems to think otherwise." -> ds_prysin_ball
+    "He's back and unfortunately I've got to deal with him." -> ds_prysin_back
+
+ds_prysin_ball:
+  player "Well Aris' crystal ball seems to think otherwise."
+  npc "Well if the ball says so, I'd better help you."
+  goto ds_prysin_problem
+
+ds_prysin_back:
+  player "He's back and unfortunately I've got to deal with him."
+  npc "You don't look up to much. I suppose Silverlight may be good enough to carry you through though."
+  goto ds_prysin_problem
+
+ds_prysin_problem:
+  npc "The problem is getting Silverlight."
+  player "You mean you don't have it?"
+  npc "Oh I do have it, but it is so powerful that the king made me put it in a special box which needs three different keys to open it. That way it won't fall into the wrong hands."
+  set progress 2
+  menu "Select an Option"
+    "So give me the keys!" -> ds_prysin_give_keys
+    "And why is this a problem?" -> ds_prysin_why
+
+ds_prysin_give_keys:
+  player "So give me the keys!"
+  npc "Um, well, it's not so easy."
+  goto ds_prysin_where_keys
+
+ds_prysin_why:
+  player "And why is this a problem?"
+  goto ds_prysin_where_keys
+
+ds_prysin_where_keys:
+  npc "I kept one of the keys. I gave the other two to other people for safe keeping."
+  npc "One I gave to Rovin, the captain of the palace guard."
+  npc "I gave the other to the wizard Traiborn."
+  goto ds_prysin_keys_menu
+
+ds_prysin_keys_menu:
+  menu "Select an Option"
+    "Can you give me your key?" -> ds_prysin_your_key
+    "Where can I find Captain Rovin?" -> ds_prysin_rovin
+    "Where does the wizard live?" -> ds_prysin_wizard
+    "Well I'd better go key hunting." -> ds_prysin_hunting
+
+ds_prysin_your_key:
+  player "Can you give me your key?"
+  npc "Um.... ah...."
+  npc "Well there's a problem there as well."
+  npc "I managed to drop the key in the drain just outside the palace kitchen. It is just inside and I can't reach it."
+  menu "Select an Option"
+    "So what does the drain lead to?" -> ds_prysin_drain
+    "Where can I find Captain Rovin?" -> ds_prysin_rovin
+    "Where does the wizard live?" -> ds_prysin_wizard
+
+ds_prysin_drain:
+  player "So what does the drain connect to?"
+  npc "It is the drain for the drainpipe running from the sink in the kitchen down to the palace sewers."
+  menu "Select an Option"
+    "Where can I find Captain Rovin?" -> ds_prysin_rovin
+    "Where does the wizard live?" -> ds_prysin_wizard
+    "Well I'd better go key hunting." -> ds_prysin_hunting
+
+ds_prysin_rovin:
+  player "Where can I find Captain Rovin?"
+  npc "Captain Rovin lives at the top of the guards' quarters in the north-west wing of this palace."
+  goto ds_prysin_keys_menu
+
+ds_prysin_wizard:
+  player "Where does the wizard live?"
+  npc "Wizard Traiborn?"
+  npc "He is one of the wizards who lives in the tower on the little island just off the south coast. I believe his quarters are on the first floor of the tower."
+  goto ds_prysin_keys_menu
+
+ds_prysin_hunting:
+  player "Well I'd better go key hunting."
+  npc "Ok, goodbye."
+  end
+
+ds_prysin_keys:
+  if has silverlight -> ds_prysin_demon
+  if worn silverlight -> ds_prysin_demon
+  if var ds_sword == 1 -> ds_prysin_lost
+  npc "So how are you doing with getting the keys?"
+  if has silverlight_key_1 & has silverlight_key_2 & has silverlight_key_3 -> ds_prysin_all
+  if has silverlight_key_1 & has silverlight_key_2 -> ds_prysin_two_tr
+  if has silverlight_key_2 & has silverlight_key_3 -> ds_prysin_two_rd
+  if has silverlight_key_1 & has silverlight_key_3 -> ds_prysin_two_td
+  if has silverlight_key_2 -> ds_prysin_one_r
+  if has silverlight_key_1 -> ds_prysin_one_t
+  if has silverlight_key_3 -> ds_prysin_one_d
+  player "I haven't found any of them yet."
+  goto ds_prysin_remind_menu
+
+ds_prysin_two_tr:
+  player "I've got the keys from Wizard Traiborn and Captain Rovin."
+  goto ds_prysin_remind_menu
+
+ds_prysin_two_rd:
+  player "I've got the key from Captain Rovin and the one that you dropped down the drain."
+  goto ds_prysin_remind_menu
+
+ds_prysin_two_td:
+  player "I've got the key from Wizard Traiborn and the one that you dropped down the drain."
+  goto ds_prysin_remind_menu
+
+ds_prysin_one_r:
+  player "I've got the key from Captain Rovin."
+  goto ds_prysin_remind_menu
+
+ds_prysin_one_t:
+  player "I've got the key from Wizard Traiborn."
+  goto ds_prysin_remind_menu
+
+ds_prysin_one_d:
+  player "I've got the key which you dropped down the drain."
+  goto ds_prysin_remind_menu
+
+ds_prysin_remind_menu:
+  menu "Select an Option"
+    "Can you remind me where all the keys were again?" -> ds_prysin_remind
+    "I'm still looking." -> ds_prysin_looking
+
+ds_prysin_remind:
+  player "Can you remind me where all the keys were again?"
+  goto ds_prysin_where_keys
+
+ds_prysin_looking:
+  player "I'm still looking."
+  npc "Ok, tell me when you've got them all."
+  end
+
+ds_prysin_all:
+  player "I've got all three keys!"
+  npc "Excellent! Now I can give you Silverlight."
+  take silverlight_key_1 1
+  take silverlight_key_2 1
+  take silverlight_key_3 1
+  give silverlight 1
+  set ds_sword 1
+  objbox silverlight "Sir Prysin hands you a very shiny sword."
+  npc "That sword belonged to my great-grandfather. Make sure you treat it with respect!"
+  npc "Now go kill that demon!"
+  end
+
+ds_prysin_demon:
+  npc "Have you sorted that demon out yet?"
+  player "No, not yet."
+  npc "Well get on with it. He'll be pretty powerful when he gets to full strength."
+  end
+
+ds_prysin_lost:
+  npc "Have you sorted that demon out yet?"
+  player "Not yet. And I, um, lost Silverlight."
+  npc "Yes, I know, someone returned it to me. Take better care of it this time."
+  give silverlight 1
+  end
+
+ds_rovin:
+  npc "What are you doing up here? Only the palace guards are allowed up here."
+  ifnot var progress == 2 -> end
+  player "Yes, I know, but this is important."
+  npc "Ok, I'm listening. Tell me what's so important."
+  player "There's a demon who wants to invade the city."
+  if has silverlight_key_2 -> ds_rovin_again
+  if var ds_sword == 1 -> ds_rovin_again
+  npc "Is it a powerful demon?"
+  menu "Select an Option"
+    "Not really." -> ds_rovin_not_really
+    "Yes, very." -> ds_rovin_very
+
+ds_rovin_not_really:
+  player "Not really."
+  npc "Well, I'm sure the palace guards can deal with it, then. Thanks for the information."
+  end
+
+ds_rovin_very:
+  player "Yes, very."
+  npc "As good as the palace guards are, I don't know if they're up to taking on a very powerful demon."
+  menu "Select an Option"
+    "Yeah, the palace guards are rubbish!" -> ds_rovin_rubbish
+    "It's not them who are going to fight the demon, it's me." -> ds_rovin_me
+
+ds_rovin_rubbish:
+  player "Yeah, the palace guards are rubbish!"
+  npc "Yeah, they're--"
+  npc "Wait! How dare you insult the palace guards? Get out of my sight!"
+  end
+
+ds_rovin_me:
+  player "It's not them who are going to fight the demon, it's me."
+  npc "What, all by yourself? How are you going to do that?"
+  player "I'm going to use the powerful sword Silverlight, which I believe you have one of the keys for?"
+  npc "Yes, I do. But why should I give it to you?"
+  goto ds_rovin_why_menu
+
+ds_rovin_why_menu:
+  menu "Select an Option"
+    "Fortune-teller Aris said I was destined to kill the demon." -> ds_rovin_aris
+    "Otherwise the demon will destroy the city!" -> ds_rovin_city
+    "Sir Prysin said you would give me the key." -> ds_rovin_prysin
+
+ds_rovin_aris:
+  player "Fortune-teller Aris said I was destined to kill the demon."
+  npc "A fortune-teller? Destiny? I don't believe in that stuff. I got where I am today by hard work, not by destiny! Why should I care what that mad old fortune-teller says?"
+  goto ds_rovin_why_menu
+
+ds_rovin_city:
+  player "Otherwise the demon will destroy the city!"
+  npc "You can't fool me! How do I know you haven't just made that story up to get my key?"
+  goto ds_rovin_why_menu
+
+ds_rovin_prysin:
+  player "Sir Prysin said you would give me the key."
+  npc "Oh, he did, did he? Well I don't report to Sir Prysin, I report directly to the king!"
+  npc "I didn't work my way up through the ranks of the palace guards so I could take orders from an ill-bred moron who only has his job because his great- grandfather was a hero with a silly name!"
+  menu "Select an Option"
+    "Why did he give you one of the keys then?" -> ds_rovin_key
+    "Aris said I was destined to kill the demon." -> ds_rovin_aris
+    "Otherwise the demon will destroy the city!" -> ds_rovin_city
+
+ds_rovin_key:
+  player "Why did he give you one of the keys then?"
+  npc "Only because the king ordered him to! The king couldn't get Sir Prysin to part with his precious ancestral sword, but he made him lock it up so he couldn't lose it."
+  npc "I got one key and I think some wizard got another. Now what happened to the third one?"
+  player "Sir Prysin dropped it down a drain!"
+  npc "Ha ha ha! The idiot!"
+  npc "Okay, I'll give you the key, just so that it's you that kills the demon and not Sir Prysin!"
+  give silverlight_key_2 1
+  objbox silverlight_key_2 "Captain Rovin hands you a key."
+  end
+
+ds_rovin_again:
+  npc "Yes, you said before, haven't you killed it yet?"
+  player "Well I'm going to use the powerful sword Silverlight, which I believe you have one of the keys for?"
+  npc "I already gave you my key. Check your pockets."
+  end
+
+ds_drain:
+  take bucket_water 1
+  give bucket_empty 1
+  ifnot var progress == 2 -> ds_drain_pour
+  if var ds_sword == 1 -> ds_drain_pour
+  if owns silverlight_key_3 -> ds_drain_pour
+  if obj_at silverlight_key_3 3225 9898 0 -> ds_drain_pour
+  set delrith_drain_key 1
+  drop_at silverlight_key_3 3225 9898 0
+  player "OK, I think I've washed the key down into the sewer. I'd better go down and get it!"
+  end
+
+ds_drain_pour:
+  mes "You pour the liquid down the drain."
+  end
+
+ds_drain_search:
+  ifnot var progress == 2 -> ds_keypipe_nothing
+  if var ds_sword == 1 -> ds_keypipe_nothing
+  if owns silverlight_key_3 -> ds_keypipe_nothing
+  if obj_at silverlight_key_3 3225 9898 0 -> ds_keypipe_nothing
+  player "That must be the key Sir Prysin dropped."
+  player "I don't seem to be able to reach it. I wonder if I can dislodge it somehow. That way it may go down into the sewers."
+  end
+
+ds_keypipe_nothing:
+  mes "Nothing interesting seems to have been dropped down here today."
+  end
+
+ds_traiborn:
+  if var 100guide_prog >= 1 & var 100guide_prog < 5 -> rfd_guide_traiborn
+  npc "Ello young thingummywut."
+  ifnot var progress == 2 -> end
+  menu "Select an Option"
+    "Talk about Demon Slayer." -> ds_traiborn_quest
+    "Talk about something else." -> end
+
+ds_traiborn_quest:
+  if has silverlight_key_1 -> ds_traiborn_have
+  if var ds_bones == 25 -> ds_traiborn_lost
+  if var ds_bones >= 1 -> ds_traiborn_bones
+  if var ds_bones_agreed == 1 -> ds_traiborn_bones
+  player "I need to get a key given to you by Sir Prysin."
+  npc "Sir Prysin? Who's that? What would I want his key for?"
+  menu "Select an Option"
+    "He told me you were looking after it for him." -> ds_traiborn_looking_after
+    "He's one of the King's knights." -> ds_traiborn_knight
+    "Well, have you got any keys knocking around?" -> ds_traiborn_any_keys
+
+ds_traiborn_looking_after:
+  player "He told me you were looking after it for him."
+  npc "That wasn't very clever of him. I'd lose my head if it wasn't screwed on. Go and tell him to find someone else to look after his valuables in future."
+  menu "Select an Option"
+    "Okay, I'll go and tell him that." -> ds_traiborn_tell_him
+    "Well, have you got any keys knocking around?" -> ds_traiborn_any_keys
+
+ds_traiborn_tell_him:
+  player "Okay, I'll go and tell him that."
+  npc "Oh that's great, if it wouldn't be too much trouble."
+  goto ds_traiborn_off_menu
+
+ds_traiborn_off_menu:
+  menu "Select an Option"
+    "Err I'd better be off really." -> ds_traiborn_off
+    "Well, have you got any keys knocking around?" -> ds_traiborn_any_keys
+
+ds_traiborn_off:
+  player "Err I'd better be off really."
+  npc "Oh ok, have a good time, and watch out for sheep! They're more cunning than they look."
+  end
+
+ds_traiborn_knight:
+  player "He's one of the King's knights."
+  npc "Say, I remember one of the King's knights. He had nice shoes..."
+  npc "...and didn't like my homemade spinach rolls. Would you like a spinach roll?"
+  menu "Select an Option"
+    "Yes please." -> ds_traiborn_roll
+    "Just tell me if you have the key." -> ds_traiborn_tell_key
+
+ds_traiborn_roll:
+  player "Yes please."
+  give spinach_roll 1
+  objbox spinach_roll "Traiborn digs around in the pockets of his robes. After a few moments he triumphantly presents you with a spinach roll."
+  player "Thank you very much."
+  goto ds_traiborn_off_menu
+
+ds_traiborn_tell_key:
+  player "Just tell me if you have the key."
+  npc "The key? The key to what?"
+  npc "There's more than one key in the world don't you know? Would be a bit odd if there was only the one."
+  menu "Select an Option"
+    "It's the key to get a sword called Silverlight." -> ds_traiborn_ship
+    "You've lost it, haven't you?" -> ds_traiborn_lost_it
+
+ds_traiborn_ship:
+  player "It's the key to get a sword called Silverlight."
+  npc "Silverlight? Never heard of that. Sounds a good name for a ship. Are you sure it's not the name of a ship rather than a sword?"
+  menu "Select an Option"
+    "Yeah, pretty sure." -> ds_traiborn_sure
+    "Well, have you got any keys knocking around?" -> ds_traiborn_any_keys
+
+ds_traiborn_sure:
+  player "Yeah, pretty sure."
+  npc "That's a pity, waste of a name."
+  goto ds_traiborn_off_menu
+
+ds_traiborn_lost_it:
+  player "You've lost it haven't you?"
+  npc "Me? Lose things? That's a nasty accusation."
+  goto ds_traiborn_any_keys
+
+ds_traiborn_any_keys:
+  player "Well, have you got any keys knocking around?"
+  npc "Now you come to mention it, yes I do have a key. It's in my special closet of valuable stuff. Now how do I get into that?"
+  npc "I sealed it using one of my magic rituals. So it would make sense that another ritual would open it again."
+  player "So do you know what ritual to use?"
+  npc "Let me think a second."
+  npc "Yes a simple drazier style ritual should suffice. Hmm, main problem with that is I'll need 25 sets of bones. Now where am I going to get hold of something like that?"
+  menu "Select an Option"
+    "Hmm, that's too bad. I really need that key." -> ds_traiborn_too_bad
+    "I'll get the bones for you." -> ds_traiborn_get_bones
+
+ds_traiborn_too_bad:
+  player "Hmm, that's too bad. I really need that key."
+  npc "Ah well, sorry I couldn't be any more help."
+  end
+
+ds_traiborn_get_bones:
+  player "I'll help get the bones for you."
+  set ds_bones_agreed 1
+  npc "Ooh that would be very good of you."
+  player "Okay, I'll speak to you when I've got some bones."
+  end
+
+ds_traiborn_bones:
+  npc "How are you doing finding bones?"
+  ifnot has bones -> ds_traiborn_no_bones
+  player "I have some bones."
+  npc "Give 'em here then."
+  deliver bones ds_bones 25
+  if var ds_bones == 25 -> ds_traiborn_ritual
+  mesbox "You give Traiborn some sets of bones."
+  player "That's all of them."
+  npc "I still need more."
+  player "Ok, I'll keep looking."
+  end
+
+ds_traiborn_no_bones:
+  player "I haven't got any at the moment."
+  npc "Nevermind, keep working on it."
+  end
+
+ds_traiborn_ritual:
+  mesbox "You give Traiborn the sets of bones."
+  npc "Hurrah! That's all 25 sets of bones."
+  npc "Wings of dark and colour too, Spreading in the morning dew; Locked away I have a key; Return it now, please, unto me."
+  give silverlight_key_1 1
+  objbox silverlight_key_1 "Traiborn hands you a key."
+  player "Thank you very much."
+  npc "Not a problem for a friend of Sir What's-his-face."
+  end
+
+ds_traiborn_have:
+  npc "Don't you have somewhere to be, young thingummywut? You still have that key you asked me for."
+  player "You're right. I've got a demon to slay."
+  end
+
+ds_traiborn_lost:
+  if var ds_sword == 1 -> ds_traiborn_have
+  npc "Ello young thingummywut."
+  player "I've lost the key you gave to me."
+  npc "Yes I know, it was returned to me. If you want it back you're going to have to collect another 25 sets of bones."
+  set ds_bones 0
+  end
+
+ds_circle:
+  ifnot var progress == 2 -> end
+  spawn delrith 3229 3369 0
+  end
+
+ds_delrith:
+  ifnot var progress == 2 -> end
+  ifnot worn silverlight -> ds_delrith_wield
+  set ds_word 0
+  set ds_wrong 0
+  player "Now what was that incantation again?"
+  goto ds_word_menu
+
+ds_delrith_wield:
+  mes "I'd better wield Silverlight first."
+  end
+
+ds_word_menu:
+  menu "Select an Option"
+    "Aber" -> ds_aber
+    "Gabindo" -> ds_gabindo
+    "Purchai" -> ds_purchai
+    "Camerinthum" -> ds_camerinthum
+    "Carlem" -> ds_carlem
+
+ds_carlem:
+  ifnot var ds_word == 0 -> ds_wrong_word
+  goto ds_next_word
+
+ds_aber:
+  ifnot var ds_word == 1 -> ds_wrong_word
+  goto ds_next_word
+
+ds_camerinthum:
+  ifnot var ds_word == 2 -> ds_wrong_word
+  goto ds_next_word
+
+ds_purchai:
+  ifnot var ds_word == 3 -> ds_wrong_word
+  goto ds_next_word
+
+ds_gabindo:
+  ifnot var ds_word == 4 -> ds_wrong_word
+  goto ds_next_word
+
+ds_wrong_word:
+  set ds_wrong 1
+  goto ds_next_word
+
+ds_next_word:
+  add ds_word 1
+  if var ds_word < 5 -> ds_word_menu
+  if var ds_wrong == 1 -> ds_vortex_collapse
+  mesbox "Delrith is sucked into the vortex..."
+  mesbox "...back into the dark dimension from which he came."
+  mes "You scurry away from the enraged dark wizards having defeated the demon."
+  complete
+  end
+
+ds_vortex_collapse:
+  mesbox "The vortex collapses. That was the wrong incantation."
+  end

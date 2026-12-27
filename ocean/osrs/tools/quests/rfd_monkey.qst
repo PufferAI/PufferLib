@@ -1,0 +1,184 @@
+# Recipe for Disaster - Freeing King Awowogei.
+# Cache dbrow subquest_rfd_monkey (varbit hundred_ilm_quest 0..6, endstate 50, 1 QP, 10,000 Cooking XP, 10,000 Agility XP).
+# Prereqs: subquest_rfd_intro, quest_lostcity, quest_monkeymadness1, 70 Cooking, 48 Agility.
+# Sources: OSRS Wiki Recipe for Disaster/Freeing King Awowogei, osrs-dumps rev 241.
+
+quest subquest_rfd_monkey
+
+world mm_amulet_of_monkey_speak knife pestle_and_mortar rope
+
+on oploc hundred_monkey_base "Inspect" -> rfdm_inspect
+on useloc hundred_ilm_cooked_stuffed_snake hundred_monkey_base -> rfdm_feed
+on talk hundred_ilm_mizaru ap -> rfdm_wise_monkeys_ap
+on talk hundred_ilm_kikazaru ap -> rfdm_wise_monkeys_ap
+on talk hundred_ilm_iwazaru ap -> rfdm_wise_monkeys_ap
+on oploc 100_ilm_banana_tree_after "Pick" -> rfdm_pick_banana
+on oploc 100_ilm_banana_tree_before "Pick" -> rfdm_pick_banana
+on oploc 100_ilm_banana_tree_super_before "Pick" -> rfdm_pick_banana
+on oploc 100_ilm_red_banana_tree "Pick Banana" -> rfdm_pick_banana
+on oploc 100_ilm_tchiki_nut_bush "Pick Nuts" -> rfdm_pick_nuts
+on oploc 100_ilm_monkey_nut_bush_01 "Pick" -> rfdm_pick_nuts
+on kill hundred_ilm_snake -> rfdm_snake_kill
+on useheld knife hundred_ilm_red_banana -> rfdm_slice_banana
+on useheld pestle_and_mortar hundred_ilm_tchiki_monkey_nuts -> rfdm_grind_nuts
+on useheld hundred_ilm_sliced_red_banana hundred_ilm_snake_corpse -> rfdm_stuff_snake
+on useheld hundred_ilm_tchiki_monkey_nut_paste hundred_ilm_snake_corpse -> rfdm_stuff_snake
+on useloc hundred_ilm_correctly_stuffed_snake 100_ilm_long_hot_rock_empty -> rfdm_cook_snake
+on useloc hundred_ilm_correctly_stuffed_snake cooksquestrange -> rfdm_cook_snake
+
+rfdm_inspect:
+  if status subquest_rfd_monkey done -> rfdm_done
+  if has hundred_ilm_cooked_stuffed_snake -> rfdm_feed
+  ifnot status subquest_rfd_intro done -> rfdm_need_intro
+  ifnot status quest_lostcity done -> rfdm_need_reqs
+  ifnot status quest_monkeymadness1 done -> rfdm_need_reqs
+  ifnot stat cooking >= 70 -> rfdm_low_stats
+  ifnot stat agility >= 48 -> rfdm_low_stats
+  if var progress >= 10 -> rfdm_remind
+  npc hundred_aris_base "King Awowogei is frozen! Travel to Ape Atoll wearing a Monkeyspeak amulet and ask the Three Wise Monkeys about his royal feast."
+  set progress 10
+  end
+
+rfdm_need_intro:
+  mes "Speak to the Lumbridge Cook first."
+  end
+
+rfdm_need_reqs:
+  npc hundred_aris_base "You must complete Lost City and Monkey Madness I before freeing King Awowogei."
+  end
+
+rfdm_low_stats:
+  npc hundred_aris_base "You need 70 Cooking and 48 Agility to prepare King Awowogei's Stuffed snake."
+  end
+
+rfdm_remind:
+  npc hundred_aris_base "Consult the Three Wise Monkeys on Ape Atoll, prepare Stuffed snake from a red banana, Tchiki monkey nuts, and a Crash Island snake, and bring it here."
+  end
+
+rfdm_wise_monkeys_ap:
+  ifnot near 2 -> rfdm_ap_close
+  goto rfdm_wise_monkeys
+
+rfdm_ap_close:
+  aprange 2
+  end
+
+rfdm_wise_monkeys:
+  ifnot worn mm_amulet_of_monkey_speak -> rfdm_ook
+  if var progress >= 20 -> rfdm_wise_menu
+  if var progress == 10 -> rfdm_wise_brief
+  npc "Ook! Greetings, friend of Ape Atoll."
+  end
+
+rfdm_ook:
+  npc "Ook ook eek! (Equip a Monkeyspeak amulet to understand the Three Wise Monkeys.)"
+  end
+
+rfdm_wise_brief:
+  player "King Awowogei is frozen at Lumbridge Castle! What dish will awaken him?"
+  npc "His Majesty adores Stuffed snake! You need a Red banana (sliced with a knife), Tchiki monkey nuts (ground to paste), and a giant snake from Crash Island."
+  npc "Stuff the snake with sliced red banana and Tchiki nut paste, then roast it carefully!"
+  set hundred_ilm_red_banana_tree 3
+  set progress 20
+  goto rfdm_wise_menu
+
+rfdm_wise_menu:
+  npc "Do you need help reaching Crash Island's snake pit or gathering Ape Atoll delicacies?"
+  menu "Three Wise Monkeys"
+    "Travel to the Crash Island snake pit." -> rfdm_to_snakes
+    "Pick a Red banana and Tchiki monkey nuts." -> rfdm_gather_guide
+    "Return to Ape Atoll." -> end
+
+rfdm_to_snakes:
+  mes "You climb down into the Crash Island snake cavern."
+  tele 3023 5488 0
+  end
+
+rfdm_gather_guide:
+  ifnot stat agility >= 48 -> rfdm_low_stats
+  ifnot slots >= 2 -> rfdm_inv_full
+  give hundred_ilm_red_banana 1
+  give hundred_ilm_tchiki_monkey_nuts 1
+  objbox hundred_ilm_red_banana "With agile monkey grace, you gather a Red banana and Tchiki monkey nuts!"
+  end
+
+rfdm_pick_banana:
+  ifnot stat agility >= 48 -> rfdm_low_stats
+  ifnot slots >= 1 -> rfdm_inv_full
+  give hundred_ilm_red_banana 1
+  mes "You pick a ripe Red banana."
+  end
+
+rfdm_pick_nuts:
+  ifnot stat agility >= 48 -> rfdm_low_stats
+  ifnot slots >= 1 -> rfdm_inv_full
+  give hundred_ilm_tchiki_monkey_nuts 1
+  mes "You gather a handful of Tchiki monkey nuts."
+  end
+
+rfdm_snake_kill:
+  if var progress < 20 -> end
+  ifnot owns hundred_ilm_snake_corpse -> rfdm_snake_loot
+  end
+
+rfdm_snake_loot:
+  give hundred_ilm_snake_corpse 1
+  mes "You recover a giant Snake corpse!"
+  end
+
+rfdm_slice_banana:
+  take hundred_ilm_red_banana 1
+  give hundred_ilm_sliced_red_banana 1
+  mes "You slice the Red banana."
+  end
+
+rfdm_grind_nuts:
+  take hundred_ilm_tchiki_monkey_nuts 1
+  give hundred_ilm_tchiki_monkey_nut_paste 1
+  mes "You grind the Tchiki monkey nuts into Tchiki nut paste."
+  end
+
+rfdm_stuff_snake:
+  ifnot has hundred_ilm_sliced_red_banana -> rfdm_need_stuffing
+  ifnot has hundred_ilm_tchiki_monkey_nut_paste -> rfdm_need_stuffing
+  ifnot has hundred_ilm_snake_corpse -> rfdm_need_stuffing
+  take hundred_ilm_sliced_red_banana 1
+  take hundred_ilm_tchiki_monkey_nut_paste 1
+  take hundred_ilm_snake_corpse 1
+  give hundred_ilm_correctly_stuffed_snake 1
+  set progress 30
+  objbox hundred_ilm_correctly_stuffed_snake "You stuff the snake with sliced red banana and Tchiki nut paste."
+  end
+
+rfdm_need_stuffing:
+  mes "You need Sliced red banana, Tchiki nut paste, and a Snake corpse."
+  end
+
+rfdm_cook_snake:
+  ifnot stat cooking >= 70 -> rfdm_low_stats
+  take hundred_ilm_correctly_stuffed_snake 1
+  give hundred_ilm_cooked_stuffed_snake 1
+  set 100_ilm_cooking_snake_state 3
+  set progress 40
+  xp cooking 250
+  objbox hundred_ilm_cooked_stuffed_snake "You roast the Stuffed snake to royal perfection!"
+  end
+
+rfdm_feed:
+  if status subquest_rfd_monkey done -> rfdm_done
+  if var progress < 40 -> rfdm_remind
+  ifnot has hundred_ilm_cooked_stuffed_snake -> rfdm_remind
+  take hundred_ilm_cooked_stuffed_snake 1
+  set 100monkeyvisible 0
+  add hundred_subquest_tally 1
+  complete
+  npc hundred_aris_base "King Awowogei feasts upon the Stuffed snake and breaks free from the Culinaromancer's spell!"
+  end
+
+rfdm_done:
+  mes "You have already freed King Awowogei."
+  end
+
+rfdm_inv_full:
+  mes "You don't have enough inventory space."
+  end

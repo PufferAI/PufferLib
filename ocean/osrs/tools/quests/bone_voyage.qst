@@ -1,0 +1,890 @@
+# Bone Voyage. Dialogue, stages and rewards: OSRS wiki Bone Voyage, Bone Voyage/Quick guide and Transcript:Bone Voyage.
+# Progress is cache varbit fossilquest_progress (varp fossilquest_main bits 0-8, endstate 50):
+# 0 unstarted, 10 accepted from Curator Haig Halen, 15 spoke to Barge foreman (get sawmill proposal),
+# 20 sawmill proposal signed by Berry or Woodcutting Guild sawmill operator (sawmill agreement),
+# 22 returned agreement to Varrock Sawmill operator, 23 spoke to Barge foreman (barge ready),
+# 25 spoke to Lead Navigator on barge (curse), 30 spoke to Jack Seagull in Rusty Anchor Inn,
+# 35 spoke to Lead Navigator again (get Bone charm + Potion of Sealegs; fossilquest_lucky_charm 0..2, fossilquest_potion 0..3),
+# 40 delivered both Bone charm and Potion of Sealegs (ready to sail), 45 sailing at sea with Junior Navigator (fossilquest_sailing_progress 0..3),
+# 50 arrived at Fossil Island and complete (1 QP, Fossil island note book, unlocks Digsite Barge <-> Fossil Island transport and rowboats).
+# Scope notes: Varrock Museum Kudos is not built, so Curator Haig Halen gates on quest_digsite (matching the cache quest dbrow).
+# Barge steering at sea uses dialogue heading choices with Junior Navigator on the sea barge square (1820,4762,1) advancing fossilquest_sailing_progress.
+quest quest_bonevoyage
+world vodka marrentillvial
+reward fossil_note_book 1
+area bv_wc_sawmill 1610 3488 1640 3512 0
+area bv_digsite_barge 3358 3448 3368 3458 1
+area bv_sea_barge 1815 4755 1828 4770 1
+area bv_fossil_barge 3718 3780 3728 3792 1
+
+on talk vm_canal_barge_foremen_talking -> bv_foreman
+on talk poh_sawmill_opp ap -> bv_sawmill
+on talk wcguild_guard ap -> bv_berry_ap
+on oploc wcguild_gatel "Open" -> bv_wc_gate
+on oploc wcguild_gater "Open" -> bv_wc_gate
+on talk fossilquest_barge_guard_port_prequest ap -> bv_guard_port_pre
+on opnpc fossilquest_barge_guard_port_prequest "Embark" ap -> bv_guard_embark
+on talk fossilquest_barge_guard_port_postquest ap -> bv_guard_port_post
+on opnpc fossilquest_barge_guard_port_postquest "Embark" ap -> bv_guard_embark
+on opnpc fossilquest_barge_guard_port_postquest "Quick-Travel" ap -> bv_guard_quick
+on talk fossilquest_barge_guard_barge ap -> bv_guard_barge
+on opnpc fossilquest_barge_guard_barge "Disembark" ap -> bv_guard_disembark
+on talk fossilquest_lead_navigator_quest ap -> bv_lead_quest
+on talk fossilquest_lead_navigator_postquest ap -> bv_lead_post
+on opnpc fossilquest_lead_navigator_postquest "Travel" ap -> bv_nav_travel
+on talk fossilquest_jr_navigator_quest ap -> bv_jr_quest
+on talk fossilquest_jr_navigator_postquest ap -> bv_jr_post
+on opnpc fossilquest_jr_navigator_postquest "Travel" ap -> bv_nav_travel
+on talk fossilquest_john_vis -> bv_john
+on talk fossilquest_david_vis -> bv_david
+on talk sarim_pub_drinker_1 -> bv_jack_seagull
+on talk sarim_pub_sitting_patron -> bv_ahab
+on talk rag_odd_old_man -> bv_odd_old_man
+on oploc fossil_rowboat_camp "Travel" -> bv_rowboat_camp
+on oploc fossil_rowboat_north "Travel" -> bv_rowboat_north
+on oploc fossil_rowboat_diving "Travel" -> bv_rowboat_diving
+on opheld fossil_note_book "Read" -> bv_read_notebook
+
+bv_ap2:
+  aprange 2
+  end
+
+# ---- Curator Haig Halen (entered from the_golem.qst gl_curator) ----
+
+bv_curator:
+  npc curator "Welcome to the museum of Varrock."
+  if var progress == 0 -> bv_curator_menu0
+  if var progress < 50 -> bv_curator_menu_prog
+  menu "Select an option"
+    "Talk about Fossil Island." -> bv_curator_done
+    "Have you any interesting news?" -> bv_curator_done
+    "Do you know where I could find any treasure?" -> gl_curator_treasure
+
+bv_curator_menu0:
+  menu "Select an option"
+    "Have you any interesting news?" -> bv_curator_news
+    "Do you know where I could find any treasure?" -> gl_curator_treasure
+
+bv_curator_menu_prog:
+  menu "Select an option"
+    "Talk about Fossil Island." -> bv_curator_inprog
+    "Have you any interesting news?" -> bv_curator_news_prog
+    "Do you know where I could find any treasure?" -> gl_curator_treasure
+
+bv_curator_news:
+  player "Have you any interesting news?"
+  npc curator "Yes, we found a rather interesting island to the North of Morytania. We believe that it may be of archaeological significance."
+  goto bv_curator_news_after
+
+bv_curator_news_after:
+  player "Oh? That sounds interesting."
+  npc curator "Indeed. We are making the final preparations for our voyage, in fact, you may be just the person we are looking for... Assuming you've got the necessary qualifications, that is."
+  player "Would I qualify then?"
+  ifnot status quest_digsite done -> bv_curator_noreq
+  npc curator "Yes indeed. You've helped us a great deal around the Museum and you have the necessary qualifications from the Earth Sciences exams."
+  npc curator "I have received word from the digsite that the canal has been constructed, and the barge is awaiting some final touches."
+  npc curator "The site foreman requested the aid of a qualified and experienced adventurer, and I believe you would be a perfect fit for the role."
+  menu "Start the Bone Voyage quest?"
+    "Yes." -> bv_curator_accept
+    "No." -> bv_curator_decline
+
+bv_curator_noreq:
+  npc curator "I'm afraid you'll need to pass the Earth Sciences exams at the Digsite first. Come back once you have completed The Dig Site quest."
+  mesbox "You do not meet all of the requirements to start the Bone Voyage quest."
+  end
+
+bv_curator_accept:
+  player "Sign me up!"
+  set progress 10
+  npc curator "That's great to hear. You should speak to the foreman at the digsite canal, I'll make sure he knows to expect you."
+  end
+
+bv_curator_decline:
+  player "I'm afraid I'm far too busy right now."
+  npc curator "Fair enough, do let me know if you happen to change your mind."
+  end
+
+bv_curator_inprog:
+  npc curator "I'm afraid there's not much more I can help you with. The foreman at the digsite should be able to answer any of your questions, good luck."
+  end
+
+bv_curator_news_prog:
+  npc curator "The expedition to the island North of Morytania is certainly the most interesting thing going on around here at the moment."
+  end
+
+bv_curator_done:
+  npc curator "Splendid work getting our barge safely to Fossil Island! The archaeological team is already hard at work there."
+  end
+
+# ---- Barge foreman ----
+
+bv_foreman:
+  if var progress == 10 -> bv_foreman_10
+  if var progress >= 15 & var progress <= 20 -> bv_foreman_wait
+  if var progress == 22 -> bv_foreman_22
+  if var progress >= 23 & var progress < 50 -> bv_foreman_ready
+  if var progress >= 50 -> bv_foreman_done
+  npc "We're busy preparing the canal barge for the museum's expedition. Speak to Curator Haig Halen in Varrock Museum if you're interested."
+  end
+
+bv_foreman_10:
+  player "Hello, the curator said you could use some assistance here?"
+  npc "Ah yes, it's about time! We are in the final stages of preparation, there are a few minor adjustments I'd like to make to the barge before we get the crew ready."
+  player "What can I do to help?"
+  npc "Well, we've learned from our previous attempts that we need a sturdier type of wood to keep the barge afloat."
+  npc "However, magic logs had... well... peculiar side effects."
+  npc "Luckily, a new high-grade wood was discovered in distant Western lands, it would make the perfect material for the areas of the barge we need to reinforce."
+  player "So you'd like me to bring you some of this wood?"
+  npc "It's not quite that simple, I'm afraid. You'll have to talk to the sawmill operator at the Varrock sawmill to the North West, he will let you know what has to be done."
+  set progress 15
+  player "Okay, I'll talk to the sawmill operator."
+  end
+
+bv_foreman_wait:
+  player "Hello."
+  npc "Welcome back. Have you retrieved the supplies yet?"
+  player "Not yet."
+  npc "Well we need them to reinforce the barge, the sawmill operator can tell you what you need to do if you're unsure."
+  end
+
+bv_foreman_22:
+  player "Hello."
+  npc "The supplies arrived earlier, my men have reinforced the barge using those redwood planks. Thanks for your help."
+  player "No problem. Is there anything else you need?"
+  npc "The barge is prepared for the voyage, so I'm just about done here."
+  set progress 23
+  goto bv_foreman_ready
+
+bv_foreman_ready:
+  npc "Now that the barge is ready, you should probably talk to the lead navigator on board."
+  player "There doesn't seem to be a gangplank... How am I meant to get on board?"
+  npc "The barge guard will happily help you on board. Just give him a prod!"
+  end
+
+bv_foreman_done:
+  npc "Thanks again for all your help with the barge. The guard can take you straight to Fossil Island anytime."
+  end
+
+# ---- Sawmill operators (Varrock Lumber Yard & Hosidius Woodcutting Guild) ----
+
+bv_sawmill:
+  ifnot near 2 -> bv_ap2
+  if in bv_wc_sawmill -> bv_sawmill_wc
+  npc "Do you want me to make some planks for you? Or would you be interested in some other housing supplies?"
+  if var progress == 15 -> bv_sawmill_varrock_qmenu
+  if var progress == 20 -> bv_sawmill_varrock_qmenu
+  menu
+    "Planks please!" -> bv_sawmill_planks
+    "Can I buy some housing supplies?" -> bv_sawmill_shop
+    "Nothing, thanks." -> bv_sawmill_bye
+
+bv_sawmill_varrock_qmenu:
+  menu
+    "Planks please!" -> bv_sawmill_planks
+    "Can I buy some housing supplies?" -> bv_sawmill_shop
+    "I'm here on behalf of the museum archaeological team." -> bv_sawmill_varrock_quest
+    "Nothing, thanks." -> bv_sawmill_bye
+
+bv_sawmill_planks:
+  npc "Just use the Buy-plank option on me when you have logs ready to cut."
+  end
+
+bv_sawmill_shop:
+  openshop 4
+  end
+
+bv_sawmill_bye:
+  player "Nothing, thanks."
+  end
+
+bv_sawmill_varrock_quest:
+  player "I'm here on behalf of the museum archaeological team."
+  if var progress == 20 -> bv_sawmill_varrock_return
+  if has fossilquest_sawmill_proposal -> bv_sawmill_varrock_remind
+  ifnot slots >= 1 -> bv_inv_full
+  npc "Ah, I was wondering when they would finally send over a member of the expedition."
+  player "So what do you need me to do?"
+  npc "None of the lumber here is appropriate for the task at hand, however, I've arranged a fairly generous deal between myself and the sawmill over in the Hosidius Woodcutting guild."
+  npc "You'll have to deliver the agreement to their sawmill operator, or a representative of the guild if you lack the requirements to enter."
+  give fossilquest_sawmill_proposal 1
+  objbox fossilquest_sawmill_proposal "The sawmill operator hands you a sawmill proposal."
+  player "Sounds fairly straight forward."
+  npc "That's good to hear. Once the document has been signed, bring it back to me and we'll get those supplies sent over to the foreman."
+  player "Okay, bye."
+  end
+
+bv_sawmill_varrock_remind:
+  npc "Ah yes. You need to get those documents signed by the sawmill operator in the Woodcutting guild in Hosidius. If you lack the requirements to enter, a representative of the guild can sign it on the sawmill's behalf."
+  player "Okay, I'll be back with those signed documents."
+  end
+
+bv_sawmill_varrock_return:
+  npc "Great, do you have the documents with you?"
+  ifnot has fossilquest_sawmill_agreement -> bv_sawmill_varrock_noagree
+  player "Yes, here you go."
+  take fossilquest_sawmill_agreement 1
+  set progress 22
+  objbox fossilquest_sawmill_agreement "You hand over the signed documents."
+  npc "That all looks to be in order. I'll get those supplies to the foreman right away."
+  npc "We're all done here, the foreman at the digsite should know what you need to do next."
+  player "Thanks, bye."
+  end
+
+bv_sawmill_varrock_noagree:
+  player "I don't have it with me."
+  npc "Well, I'll need it before I can send over these supplies."
+  end
+
+bv_sawmill_wc:
+  npc "Do you want me to make some planks for you? Or would you be interested in some other housing supplies?"
+  if var progress == 15 -> bv_sawmill_wc_qmenu
+  if var progress == 20 -> bv_sawmill_wc_qmenu
+  menu
+    "Planks please!" -> bv_sawmill_planks
+    "Can I buy some housing supplies?" -> bv_sawmill_shop
+    "Nothing, thanks." -> bv_sawmill_bye
+
+bv_sawmill_wc_qmenu:
+  menu
+    "Planks please!" -> bv_sawmill_planks
+    "Can I buy some housing supplies?" -> bv_sawmill_shop
+    "I'm here on behalf of the museum archaeological team." -> bv_sawmill_wc_quest
+    "Nothing, thanks." -> bv_sawmill_bye
+
+bv_sawmill_wc_quest:
+  player "I'm here on behalf of the museum archaeological team."
+  if var progress == 20 -> bv_sawmill_wc_signed
+  ifnot has fossilquest_sawmill_proposal -> bv_sawmill_wc_noprop
+  npc "Ah yes, we were expecting you. Hand over the proposal and I'll sign it right away."
+  take fossilquest_sawmill_proposal 1
+  give fossilquest_sawmill_agreement 1
+  set progress 20
+  objbox fossilquest_sawmill_agreement "The sawmill operator glances over the proposal before signing and returning the document."
+  npc "There you go, we'll ship the redwood planks over to Varrock sawmill immediately."
+  player "Thanks, bye."
+  end
+
+bv_sawmill_wc_noprop:
+  npc "You'll need to bring me the proposal from the Varrock sawmill operator first."
+  end
+
+bv_sawmill_wc_signed:
+  if has fossilquest_sawmill_agreement -> bv_sawmill_wc_remind
+  ifnot slots >= 1 -> bv_inv_full
+  player "I lost the trade agreement..."
+  give fossilquest_sawmill_agreement 1
+  npc "No worries, here's another copy."
+  end
+
+bv_sawmill_wc_remind:
+  npc "Everything has been signed, so you just need to take it back to the sawmill operator at the Varrock sawmill."
+  player "Thanks."
+  end
+
+# ---- Berry & Woodcutting Guild eastern gate ----
+
+bv_wc_gate:
+  if side west -> bv_wc_gate_pass
+  if stat woodcutting >= 60 -> bv_wc_gate_pass
+  if var progress == 15 & has fossilquest_sawmill_proposal -> bv_berry_sign
+  if var progress == 20 & has fossilquest_sawmill_agreement -> bv_berry_remind
+  if var progress == 20 -> bv_berry_reclaim
+  npc wcguild_guard "Sorry, only experienced woodcutters with a Woodcutting level of 60 or higher may enter the Woodcutting Guild."
+  end
+
+bv_wc_gate_pass:
+  traverse
+  end
+
+bv_berry_ap:
+  ifnot near 2 -> bv_ap2
+  if var progress == 15 & has fossilquest_sawmill_proposal -> bv_berry_sign
+  if var progress == 20 & has fossilquest_sawmill_agreement -> bv_berry_remind
+  if var progress == 20 -> bv_berry_reclaim
+  if stat woodcutting >= 60 -> bv_berry_welcome
+  npc wcguild_guard "Hello there! You need a Woodcutting level of 60 to enter the Woodcutting Guild."
+  end
+
+bv_berry_welcome:
+  npc wcguild_guard "Welcome to the Woodcutting Guild, adventurer."
+  end
+
+bv_berry_sign:
+  npc wcguild_guard "Hello there, what business do you have with the Woodcutting guild?"
+  player "I have a proposal for your guild's sawmill, it is from the Varrock sawmill."
+  npc wcguild_guard "Ah yes, our sawmill operator was expecting you. Do you have the proposal with you?"
+  player "Yes, I have it here."
+  npc wcguild_guard "Excellent, hand it over and I'll sign it on behalf of the guild if everything looks in order."
+  take fossilquest_sawmill_proposal 1
+  give fossilquest_sawmill_agreement 1
+  set progress 20
+  objbox fossilquest_sawmill_agreement "You hand the proposal to Berry, he glances over it before signing and returning the document."
+  npc wcguild_guard "There you go, we'll ship the redwood planks over to Varrock sawmill immediately."
+  player "Redwood planks eh? Those would certainly make for an interesting building material... Thanks, bye."
+  end
+
+bv_berry_remind:
+  npc wcguild_guard "Hello there, what business do you have with the Woodcutting guild?"
+  player "I'm not too sure what I'm supposed to be doing with this document."
+  npc wcguild_guard "Everything has been signed, so you just need to take it back to the sawmill operator at the Varrock sawmill."
+  player "Thanks."
+  end
+
+bv_berry_reclaim:
+  npc wcguild_guard "Hello there, what business do you have with the Woodcutting guild?"
+  player "I lost the trade agreement..."
+  ifnot slots >= 1 -> bv_inv_full
+  give fossilquest_sawmill_agreement 1
+  npc wcguild_guard "No worries, here's another copy."
+  end
+
+# ---- Barge guards (Digsite dock & barge deck) ----
+
+bv_guard_port_pre:
+  ifnot near 2 -> bv_ap2
+  player "Hello."
+  npc "Hello there, can I help you?"
+  menu
+    "Can I go onto the barge?" -> bv_guard_ask_board
+    "No, thanks." -> bv_sawmill_bye
+
+bv_guard_ask_board:
+  player "Can I go onto the barge?"
+  if var progress < 23 -> bv_guard_denied
+  npc "Absolutely, the navigators are waiting for you on board!"
+  tele 3364 3452 1
+  end
+
+bv_guard_embark:
+  ifnot near 2 -> bv_ap2
+  if var progress < 23 -> bv_guard_denied
+  tele 3364 3452 1
+  end
+
+bv_guard_denied:
+  npc "Sorry, the barge isn't ready for visitors yet. Speak to the foreman first."
+  end
+
+bv_guard_port_post:
+  ifnot near 2 -> bv_ap2
+  npc "Hello there, can I help you?"
+  menu
+    "Quick-Travel to Fossil Island." -> bv_guard_quick
+    "Can I go onto the barge?" -> bv_guard_embark
+    "No, thanks." -> bv_sawmill_bye
+
+bv_guard_quick:
+  ifnot near 2 -> bv_ap2
+  ifnot var progress >= 50 -> bv_guard_denied
+  delay 2
+  mes "You sail on the barge to Fossil Island."
+  tele 3724 3807 0
+  end
+
+bv_guard_barge:
+  ifnot near 2 -> bv_ap2
+  npc "Would you like to disembark back to the Digsite?"
+  menu
+    "Yes, take me back to shore." -> bv_guard_disembark
+    "No, I'll stay on board." -> end
+
+bv_guard_disembark:
+  ifnot near 2 -> bv_ap2
+  tele 3362 3445 0
+  end
+
+# ---- Barge crew (David, John, Lead Navigator, Junior Navigator) ----
+
+bv_david:
+  player "Hello!"
+  npc "Hello. You should talk to the lead navigator."
+  end
+
+bv_john:
+  player "Hello!"
+  npc "Hello there, the lead navigator should be able to answer any questions you've got."
+  end
+
+bv_lead_quest:
+  ifnot near 2 -> bv_ap2
+  if var progress == 23 -> bv_lead_23
+  if var progress == 25 -> bv_lead_25
+  if var progress == 30 -> bv_lead_30
+  if var progress == 35 -> bv_lead_35
+  if var progress == 40 -> bv_lead_ready
+  npc "Speak to the barge foreman before coming aboard."
+  end
+
+bv_lead_23:
+  player "Hello."
+  npc "Hello, I'm the lead navigator on the expedition, I take it you're here to help us out?"
+  menu
+    "Yep, that would be me." -> bv_lead_23_yes
+    "Maybe later." -> bv_lead_later
+
+bv_lead_later:
+  player "Maybe later."
+  end
+
+bv_lead_23_yes:
+  player "Yep, that would be me."
+  npc "Good, because we're going to need your help if we're ever going out on this voyage."
+  player "What's wrong?"
+  npc "Well, you may be aware of the previous attempts at this expedition?"
+  menu
+    "No, what happened?" -> bv_lead_history
+    "I'm aware, no need to tell me about them." -> bv_lead_curse
+
+bv_lead_history:
+  player "No, what happened?"
+  npc "Well, the first barge had some serious design flaws... it didn't float."
+  npc "The second barge suffered from 'feature creep'. Senior museum staff stuck their oar in and added unnecessary features: 'go-faster stripes', a portable fossil centrifuge and a walk-on mini-museum. Needless to say, it had... buoyancy issues."
+  npc "The third barge made it out to sea, but a special sealant was used that attracted sea monsters. The fourth attracted icebergs. The fifth crashed into the sixth. We lost the seventh one."
+  npc "The eighth barge is still here, we think, 12 seconds out of phase. The ninth was built with magic logs, gained rudimentary sentience, developed serious depression and ran itself aground near Crandor."
+  goto bv_lead_curse
+
+bv_lead_curse:
+  npc "So, now do you understand why we need your help?"
+  player "Um... Not really."
+  npc "The voyage is clearly cursed!"
+  player "Oh... right..."
+  npc "Whether you believe it or not, none of my men will be going on this expedition unless you can ensure our safety from the curse."
+  player "How am I supposed to do that?"
+  npc "I've heard all kinds of stories at the Rusty Anchor Inn in Port Sarim. I'm sure you'll be able to find out something about cursed voyages if you ask around the folks there."
+  set progress 25
+  player "Okay, I'll see what I can learn."
+  end
+
+bv_lead_25:
+  player "Hello."
+  npc "I've heard all kinds of stories at the Rusty Anchor Inn in Port Sarim. I'm sure you'll be able to find out something about cursed voyages if you ask around the folks there."
+  player "Okay, I'll see what I can learn."
+  end
+
+bv_lead_30:
+  player "I spoke to some sailors at the Rusty Anchor Inn. One suggested a lucky bone charm from the Odd Old Man north of here, and another recommended a Potion of Sealegs."
+  npc "A Potion of Sealegs! That sounds just the thing for me and the crew. The Apothecary in Varrock might know how to brew something like that."
+  npc fossilquest_jr_navigator_quest "Wait, I'd rather have the lucky bone charm from the Odd Old Man!"
+  npc "Fine, bring me a Potion of Sealegs and bring the junior navigator his lucky bone charm, then we'll be ready to set sail."
+  set progress 35
+  player "Alright, I'll go get both of them."
+  end
+
+bv_lead_35:
+  if var fossilquest_potion == 3 -> bv_lead_wait_charm
+  player "Hello."
+  npc "Any luck getting your hands on that potion of sealegs?"
+  ifnot has fossilquest_potion -> bv_lead_no_potion
+  player "Yes, I have it here."
+  take fossilquest_potion 1
+  set fossilquest_potion 3
+  npc "Excellent work! I'm sure the crew will be very glad to hear about this."
+  if var fossilquest_lucky_charm == 2 -> bv_both_delivered
+  npc "Once you've given the junior navigator his lucky charm, we'll be ready to set off."
+  end
+
+bv_lead_no_potion:
+  player "Not yet."
+  npc "Try asking the Apothecary in Varrock if he can brew a Potion of Sealegs."
+  end
+
+bv_lead_wait_charm:
+  npc "Thanks for the Potion of Sealegs. Speak to the junior navigator once you have his lucky bone charm."
+  end
+
+bv_both_delivered:
+  set progress 40
+  goto bv_lead_ready
+
+bv_lead_ready:
+  npc "Looks like we've got everything we need to set off! We're ready to go when you are."
+  menu
+    "I'm ready, let's go." -> bv_set_sail
+    "I need to do something first." -> bv_sail_wait
+
+bv_sail_wait:
+  player "I need to do something first."
+  npc "Okay, see you soon."
+  end
+
+bv_set_sail:
+  player "I'm ready, let's go."
+  mesbox "Each member of the crew, apart from the junior navigator, takes a sip of the potion of sealegs."
+  mesbox "It doesn't take long for the potion to take effect, causing them to pass out."
+  npc fossilquest_jr_navigator_quest "What did your potion do to the crew?!"
+  player "Well, the apothecary figured they can't be afraid if they're unconscious..."
+  npc fossilquest_jr_navigator_quest "But then who's going to get us to the island?"
+  player "Aren't you meant to be a navigator?"
+  npc fossilquest_jr_navigator_quest "Yes, a JUNIOR navigator! I've never navigated open waters like this!"
+  npc fossilquest_jr_navigator_quest "Okay... You'll need to help me steer the barge to keep our bearing North against the winds. Talk to me now and I'll call out our heading!"
+  set progress 45
+  set fossilquest_sailing_progress 0
+  tele 1821 4762 1
+  end
+
+# ---- Junior Navigator (Digsite barge, Sea barge steering, Fossil Island barge) ----
+
+bv_jr_quest:
+  ifnot near 2 -> bv_ap2
+  if var progress == 45 & in bv_sea_barge -> bv_jr_sea
+  if var progress == 35 -> bv_jr_35
+  if var progress == 40 -> bv_jr_ready
+  player "Hello."
+  npc "You should talk to the lead navigator when you're ready to set sail."
+  end
+
+bv_jr_35:
+  if var fossilquest_lucky_charm == 2 -> bv_jr_wait_potion
+  player "Hello."
+  npc "Hey, have you managed to get me that lucky charm?"
+  ifnot has fossilquest_bone_charm -> bv_jr_no_charm
+  player "Yes, I have it here."
+  take fossilquest_bone_charm 1
+  set fossilquest_lucky_charm 2
+  npc "Thanks, I'm feeling luckier already!"
+  player "Yeah, I'm sure you are."
+  if var fossilquest_potion == 3 -> bv_jr_both_delivered
+  end
+
+bv_jr_no_charm:
+  player "Not yet."
+  npc "The Odd Old Man up by the limestone mine north of here should have a bone lucky charm."
+  end
+
+bv_jr_wait_potion:
+  player "Hello."
+  npc "Thanks for getting me the lucky charm. I'm feeling a lot better about the voyage already. Talk to the lead navigator once you have his potion."
+  end
+
+bv_jr_both_delivered:
+  set progress 40
+  goto bv_jr_ready
+
+bv_jr_ready:
+  npc "Looks like the lead navigator has his potion and I have my lucky charm! Ready to set off?"
+  menu
+    "I'm ready, let's go." -> bv_set_sail
+    "I need to do something first." -> bv_sail_wait
+
+# ---- Sea barge steering (progress == 45, on bv_sea_barge) ----
+
+bv_jr_sea:
+  if var fossilquest_sailing_progress == 0 -> bv_steer_0
+  if var fossilquest_sailing_progress == 1 -> bv_steer_1
+  if var fossilquest_sailing_progress == 2 -> bv_steer_2
+  goto bv_arrive_fossil
+
+bv_steer_0:
+  npc "The crosswind from the east is pushing our bow to the left! How should we steer?"
+  menu "Barge controls (Heading: West of North)"
+    "Steer right to bring the bow back North." -> bv_steer_0_ok
+    "Steer left." -> bv_steer_wrong
+    "Abort the voyage." -> bv_steer_abort
+
+bv_steer_0_ok:
+  set fossilquest_sailing_progress 1
+  mes "You turn the rudder right and bring the barge back onto a northern bearing."
+  goto bv_steer_1
+
+bv_steer_1:
+  npc "Now a gust from the west is pushing our bow to the right! How should we steer?"
+  menu "Barge controls (Heading: East of North)"
+    "Steer left to bring the bow back North." -> bv_steer_1_ok
+    "Steer right." -> bv_steer_wrong
+    "Abort the voyage." -> bv_steer_abort
+
+bv_steer_1_ok:
+  set fossilquest_sailing_progress 2
+  mes "You turn the rudder left and steady the barge straight into the swell."
+  goto bv_steer_2
+
+bv_steer_2:
+  npc "Land ho! Fossil Island is dead ahead and the wind is right behind us!"
+  menu "Barge controls (Heading: North)"
+    "Hoist full sails and hold steady!" -> bv_steer_2_ok
+    "Drop anchor." -> bv_steer_wrong
+    "Abort the voyage." -> bv_steer_abort
+
+bv_steer_2_ok:
+  set fossilquest_sailing_progress 3
+  goto bv_arrive_fossil
+
+bv_steer_wrong:
+  npc "Whoa, we're drifting off course! Steady the rudder and try again!"
+  end
+
+bv_steer_abort:
+  mes "With the aid of the junior navigator, you sail back to the digsite."
+  set progress 40
+  set fossilquest_sailing_progress 0
+  tele 3364 3452 1
+  end
+
+bv_arrive_fossil:
+  ifnot slots >= 1 -> bv_arrive_noroom
+  delay 2
+  mes "You guide the barge safely into the bay of Fossil Island!"
+  tele 3724 3785 1
+  complete
+  npc fossilquest_jr_navigator_postquest "Good work, you got us here in one piece!"
+  npc fossilquest_jr_navigator_postquest "I suppose you'll want to start exploring the island as soon as possible. Here, take this journal so you can keep track of your discoveries."
+  npc fossilquest_jr_navigator_postquest "Base camp is being set up on shore, let me know if you'd like to head there."
+  end
+
+bv_arrive_noroom:
+  npc "We've almost reached shore, but you'll need at least one free inventory space for your Fossil Island journal first."
+  end
+
+# ---- Post-quest navigators & Fossil Island rowboats ----
+
+bv_lead_post:
+  ifnot near 2 -> bv_ap2
+  if in bv_fossil_barge -> bv_nav_fossil_menu
+  goto bv_nav_digsite_menu
+
+bv_jr_post:
+  ifnot near 2 -> bv_ap2
+  if in bv_fossil_barge -> bv_nav_fossil_menu
+  goto bv_nav_digsite_menu
+
+bv_nav_fossil_menu:
+  npc "Where would you like to go?"
+  menu
+    "Row to Fossil Island camp." -> bv_to_camp
+    "Sail back to the Digsite." -> bv_to_digsite
+    "Stay here." -> end
+
+bv_nav_digsite_menu:
+  npc "Would you like to sail to Fossil Island?"
+  menu
+    "Sail to Fossil Island." -> bv_to_camp
+    "Stay here." -> end
+
+bv_nav_travel:
+  ifnot near 2 -> bv_ap2
+  goto bv_to_camp
+
+bv_to_camp:
+  delay 2
+  mes "You row ashore to the Fossil Island camp."
+  tele 3724 3807 0
+  end
+
+bv_to_digsite:
+  delay 2
+  mes "You sail back to the Digsite barge dock."
+  tele 3362 3445 0
+  end
+
+bv_rowboat_camp:
+  ifnot var progress >= 50 -> bv_rowboat_locked
+  menu "Where would you like to travel?"
+    "Row out to sea" -> bv_row_sea
+    "Row to the north of the island" -> bv_row_north
+    "Row to the Digsite" -> bv_to_digsite
+    "Cancel" -> end
+
+bv_rowboat_north:
+  ifnot var progress >= 50 -> bv_rowboat_locked
+  menu "Where would you like to travel?"
+    "Row to the camp" -> bv_to_camp
+    "Row out to sea" -> bv_row_sea
+    "Cancel" -> end
+
+bv_rowboat_diving:
+  ifnot var progress >= 50 -> bv_rowboat_locked
+  menu "Where would you like to travel?"
+    "Row to the north of the island" -> bv_row_north
+    "Row to the camp" -> bv_to_camp
+    "Cancel" -> end
+
+bv_row_north:
+  delay 2
+  tele 3734 3893 0
+  end
+
+bv_row_sea:
+  delay 2
+  tele 3764 3899 0
+  end
+
+bv_rowboat_locked:
+  mes "You need to complete Bone Voyage to use this rowboat."
+  end
+
+# ---- Jack Seagull & Ahab (Rusty Anchor Inn, Port Sarim) ----
+
+bv_jack_seagull:
+  npc "Arrr, matey!"
+  if var progress == 25 -> bv_jack_qmenu
+  menu "Select an option"
+    "What are you doing here?" -> bv_jack_doing
+    "Goodbye." -> end
+
+bv_jack_qmenu:
+  menu "Select an option"
+    "What are you doing here?" -> bv_jack_doing
+    "Ever made any cursed voyages?" -> bv_jack_curse
+
+bv_jack_doing:
+  player "What are you doing here?"
+  npc "Just enjoying a pint at the Rusty Anchor, matey."
+  end
+
+bv_jack_curse:
+  player "Ever made any cursed voyages?"
+  npc "Aye! I've sailed many a treacherous journey in my time! What it be to ye?"
+  player "I'm meant to be setting sail on a voyage of my own, but the crew won't go without some sort of 'protection'. We are heading out on an expedition to an ancient island for Varrock museum."
+  npc "The museum aye? Ye be diggin' up bones and them sorts then? Then ye be needin' a lucky charm to do with that!"
+  npc "I hear folk talking of an odd old man up in the quarry near Paterdomus who sounds as if he might deal in those sorts of things."
+  npc sarim_pub_sitting_patron "Don't listen to that old sea dog! What ye really need is a good Potion of Sealegs! Keeps the crew steady through any cursed waters!"
+  player "A lucky bone charm or a Potion of Sealegs... I'd better head back to the barge and ask the navigators which they'd prefer."
+  set progress 30
+  end
+
+bv_ahab:
+  npc "Arrr, matey!"
+  if var progress == 25 -> bv_ahab_qmenu
+  end
+
+bv_ahab_qmenu:
+  menu "Select an option"
+    "Ever made any cursed voyages?" -> bv_ahab_curse
+    "Goodbye." -> end
+
+bv_ahab_curse:
+  player "Ever made any cursed voyages?"
+  npc "Naarrr, can't say I have. Ask Jack Seagull over there."
+  end
+
+# ---- Odd Old Man (Limestone Mine, Silvarea) ----
+
+bv_odd_old_man:
+  if var progress >= 35 & var progress < 45 -> bv_oom_menu
+  npc "Hehehe... Bones! Lovely bones everywhere! Come back if you ever need anything bone-related."
+  end
+
+bv_oom_menu:
+  menu "What would you like to do?"
+    "Talk about lucky charms." -> bv_oom_charm
+    "Talk about something else." -> end
+
+bv_oom_charm:
+  if var fossilquest_lucky_charm == 2 -> bv_oom_after
+  if var fossilquest_lucky_charm == 1 & has fossilquest_bone_charm -> bv_oom_after
+  if var fossilquest_lucky_charm == 1 -> bv_oom_reclaim
+  player "Hi, I was told you might be able to help me get a lucky charm?"
+  npc "Oh, yes? I suppose I might have something like that laying around... Why would you be looking for such an item?"
+  menu
+    "I'm working with the museum." -> bv_oom_wrong1
+    "I'm making a cursed voyage." -> bv_oom_right
+    "I'm a collector." -> bv_oom_wrong2
+
+bv_oom_wrong1:
+  player "I'm working with the museum."
+  npc "Do you take me for a fool? As if someone working for the museum would be looking for something like that!"
+  end
+
+bv_oom_wrong2:
+  player "I'm a collector."
+  npc "My collection is not up for grabs! Go find your own!"
+  end
+
+bv_oom_right:
+  player "I'm making a cursed voyage. We're heading to an island on an archaeological expedition."
+  npc "Interesting, yes, I may have something that could be of use..."
+  player "That's great, what would you like for it?"
+  ifnot slots >= 1 -> bv_inv_full
+  npc "Absolutely nothing! You can have it free of charge... Just be sure to bring me back any interesting bones you find on that island."
+  give fossilquest_bone_charm 1
+  set fossilquest_lucky_charm 1
+  objbox fossilquest_bone_charm "The Odd Old Man hands you a small object made out of bone."
+  player "Thanks!"
+  end
+
+bv_oom_reclaim:
+  player "I lost the lucky charm you gave me..."
+  ifnot slots >= 1 -> bv_inv_full
+  give fossilquest_bone_charm 1
+  npc "Lucky for you I have another one here, try to be more careful this time!"
+  objbox fossilquest_bone_charm "The Odd Old Man hands you a small object made out of bone."
+  end
+
+bv_oom_after:
+  npc "Back already? Make sure you keep an eye out for anything particularly interesting on that island!"
+  player "Sure, bye."
+  end
+
+# ---- Apothecary (entered from romeo_juliet.qst rj_apothecary) ----
+
+bv_apothecary_chk:
+  ifnot var progress >= 35 & var progress < 45 -> end
+  if var fossilquest_potion >= 3 -> end
+  menu "Select an Option"
+    "Talk about something else." -> bv_apo_sub
+    "No thanks." -> end
+
+bv_apothecary_rj_menu:
+  menu "Select an Option"
+    "Talk about Romeo & Juliet." -> rj_apo_quest
+    "Talk about something else." -> bv_apo_sub
+    "No thanks." -> end
+
+bv_apo_sub:
+  menu "Select an Option"
+    "Talk about Bone Voyage." -> bv_apo_quest
+    "No thanks." -> end
+
+bv_apo_quest:
+  if var fossilquest_potion == 2 & has fossilquest_potion -> bv_apo_after
+  if var fossilquest_potion == 2 -> bv_apo_reclaim
+  if var fossilquest_potion == 1 -> bv_apo_ingredients
+  player "I was hoping you could help me make a Potion of Sealegs for a cursed voyage."
+  npc "A Potion of Sealegs? Well, if the crew are afraid of a curse, they can't be afraid if they're fast asleep! Bring me 2 bottles of vodka and an unfinished marrentill potion."
+  set fossilquest_potion 1
+  if has vodka 2 & has marrentillvial -> bv_apo_mix
+  player "Okay, I'll be back with those ingredients."
+  end
+
+bv_apo_ingredients:
+  npc "Do you have the ingredients for the potion?"
+  if has vodka 2 & has marrentillvial -> bv_apo_mix
+  player "What were they?"
+  npc "You need to bring me 2 bottles of vodka and an unfinished marrentill potion."
+  player "Okay, I'll be back soon."
+  end
+
+bv_apo_mix:
+  player "Yep, I've got them here."
+  npc "Excellent. Hand them over and I'll mix the potion."
+  take vodka 2
+  take marrentillvial 1
+  give fossilquest_potion 1
+  set fossilquest_potion 2
+  objbox fossilquest_potion "You hand the apothecary the ingredients. He adds a few herbs of his own before handing back the foul-smelling concoction."
+  end
+
+bv_apo_reclaim:
+  player "I lost the potion of sealegs..."
+  ifnot slots >= 1 -> bv_inv_full
+  give fossilquest_potion 1
+  npc "Lucky for you I made extra, try to be more careful this time!"
+  objbox fossilquest_potion "The apothecary hands you another potion of sealegs."
+  end
+
+bv_apo_after:
+  npc "How goes the expedition?"
+  player "We haven't gone yet."
+  npc "Oh! Well, good luck!"
+  player "Thanks, bye."
+  end
+
+# ---- Misc ----
+
+bv_read_notebook:
+  mesbox "Fossil Island note book: A journal for recording archaeological discoveries on Fossil Island."
+  end
+
+bv_inv_full:
+  mes "You don't have enough inventory space."
+  end

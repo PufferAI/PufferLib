@@ -1,0 +1,12 @@
+# NPC move restrictions the world sets over OpenRune moveRestrict and LostCity moverestrict. gameval<TAB>class (a LostCity moverestrict name)<TAB>source.
+wilderness_gwd_boulder	nomove	wiki Boulder (Wilderness God Wars Dungeon): it "blocks one of the entrances", Move (60 Strength) passes to the Armadylean encampment, wilderness_gwd.qst's Move handler assumes its spawn tile 3053,10165,3. No server marks it (OpenRune has no config, LostCity predates the dungeon), it wandered 5 into the 3050-3052 hallway
+hauntedmine_boss_key	nomove	wiki Innocent-looking key: sits stationary on the crate at 2788,4455,0 in Treus Dayth's room, default wander 5 let it walk into the sealed 2788,4456-4458 pocket where no player can reach it
+crane_posessed_mine	nomove	wiki Loading crane: fixed 3x3 cranes in Treus Dayth's chamber
+possessed_pickaxe_stationary	nomove	wiki Possessed pickaxe: stationary iron pickaxes lying on the floor until taken
+tog_light_creature	nomove	wiki Light creature: floats over the unwalkable Chasm of Tears tiles 3224..3226, 9516..9518, plane 2
+dagannoth_weak_door_south	nomove	wiki Waterbirth Island Dungeon: stationary door-support at 2545,10141,0
+dagannoth_weak_door_west	nomove	wiki Waterbirth Island Dungeon: stationary door-support at 2543,10143,0
+dagannoth_weak_door_north	nomove	wiki Waterbirth Island Dungeon: stationary door-support at 2545,10145,0
+dagannoth_water_creature_1x1	nomove	wiki Spinolyp: stationary water perimeter attacker in Dagannoth Kings lair
+dagannoth_water_creature_1x12	nomove	wiki Spinolyp: stationary water perimeter attacker in Dagannoth Kings lair
+dagannoth_water_creature_1x13	nomove	wiki Spinolyp: stationary water perimeter attacker in Dagannoth Kings lair

@@ -1,0 +1,580 @@
+# The Barrows (wiki Barrows, Barrows/Strategies, Chest (Barrows), Sarcophagus (Barrows), Ladder (Barrows), Module:Barrows calculator;
+# tiles and ids from the cache map squares 14131 and 14231; 2009scape content/minigame/barrows and Void barrows.areas.toml where the wiki
+# is silent). A spade dug on a mound (Void's dig boxes, every wiki dig marker inside) breaks into that brother's crypt (2009scape's
+# arrival tiles). A sarcophagus searched raises its brother (Void's tile beside it) unless he is killed this run or out; the tunnel
+# brother's (barrows_old_entrance, rolled 1..6 a run) offers the hidden tunnel instead, into the ladder corner room. The crypt stairs
+# lead up to the mound's centre (2009scape). Tunnel doors (cache varbits barrows_door_a..p, 1 locked) pass and roll a spawn
+# (world_barrows.h WBR_DOOR); the one open centre door asks its puzzle from the outer room until solved (4 puzzles of 3 pictures, the
+# first of each the answer, shuffled; a wrong pick re-rolls the layout and moves the ladder). The ladder (barrows_ladder_visible, shown in
+# the active corner room) climbs to the tunnel brother's crypt. The chest opened brings out the tunnel brother; searched, the reward
+# (world_barrows.h WBR_CHEST) once a run. Leaving after the loot (the ladder, or the next dig) starts a new run. The prayer drain is the
+# engine's (world_combat.h WORLD_FX_BARROWS).
+# Not built: His Faithful Servants' start (the wiki's dig requirement), the strange old lockpick, the brothers' overhead lines, the
+# collapse damage after looting, the elite clue and the Morytania Hard diary's runes, the reward interface (items go straight in).
+var br_corner 3
+var br_looted 1
+var br_solved 1
+var br_mound 3
+var br_from 2
+var br_pzroll 5
+export br_killed_ahrim barrows_killed_ahrim
+export br_killed_dharok barrows_killed_dharok
+export br_killed_guthan barrows_killed_guthan
+export br_killed_karil barrows_killed_karil
+export br_killed_torag barrows_killed_torag
+export br_killed_verac barrows_killed_verac
+export br_killed_monster barrows_killed_monster
+export br_tunnel barrows_old_entrance
+export br_corner br_corner
+export br_looted br_looted
+export br_solved br_solved
+export br_ladder barrows_ladder_visible
+export br_door_a barrows_door_a
+export br_door_b barrows_door_b
+export br_door_c barrows_door_c
+export br_door_d barrows_door_d
+export br_door_e barrows_door_e
+export br_door_f barrows_door_f
+export br_door_g barrows_door_g
+export br_door_h barrows_door_h
+export br_door_i barrows_door_i
+export br_door_j barrows_door_j
+export br_door_k barrows_door_k
+export br_door_l barrows_door_l
+export br_door_m barrows_door_m
+export br_door_n barrows_door_n
+export br_door_o barrows_door_o
+export br_door_p barrows_door_p
+area br_mound_ahrim 3562 3286 3567 3292 0
+area br_mound_dharok 3572 3295 3577 3300 0
+area br_mound_guthan 3574 3280 3579 3284 0
+area br_mound_karil 3563 3273 3569 3279 0
+area br_mound_torag 3552 3281 3556 3284 0
+area br_mound_verac 3555 3295 3559 3299 0
+area br_room_b 3546 9706 3557 9717 0
+area br_room_d 3529 9689 3540 9700 0
+area br_room_f 3563 9689 3574 9700 0
+area br_room_h 3546 9672 3557 9683 0
+area br_pz_e 3551 9705 3552 9705 0
+area br_pz_i 3541 9694 3541 9695 0
+area br_pz_j 3562 9694 3562 9695 0
+area br_pz_l 3551 9684 3552 9684 0
+
+on oploc barrow_ahrim_sarcophagus "Search" -> br_sarc_ahrim
+on oploc barrow_dharok_sarcophagus "Search" -> br_sarc_dharok
+on oploc barrow_guthan_sarcophagus "Search" -> br_sarc_guthan
+on oploc barrow_karil_sarcophagus "Search" -> br_sarc_karil
+on oploc barrow_torag_sarcophagus "Search" -> br_sarc_torag
+on oploc barrow_verac_sarcophagus "Search" -> br_sarc_verac
+on oploc barrows_stairs_ahrim "Climb-up" -> br_up_ahrim
+on oploc barrows_stairs_dharok "Climb-up" -> br_up_dharok
+on oploc barrows_stairs_guthan "Climb-up" -> br_up_guthan
+on oploc barrows_stairs_karil "Climb-up" -> br_up_karil
+on oploc barrows_stairs_torag "Climb-up" -> br_up_torag
+on oploc barrows_stairs_verac "Climb-up" -> br_up_verac
+on oploc barrows_door_unlocked_r "Open" -> br_door
+on oploc barrows_door_unlocked_l "Open" -> br_door
+on oploc barrows_ladder "Climb-up" -> br_ladder
+on oploc barrows_stone_chest_closed "Open" -> br_chest_open
+on oploc barrows_stone_chest_open "Search" -> br_chest
+on oploc barrows_stone_chest_open "Close" -> br_chest_close
+on kill barrows_ahrim -> br_kill
+on kill barrows_dharok -> br_kill
+on kill barrows_guthan -> br_kill
+on kill barrows_karil -> br_kill
+on kill barrows_torag -> br_kill
+on kill barrows_verac -> br_kill
+on kill barrows_rat -> br_kill
+on kill barrows_giantrat -> br_kill
+on kill barrows_giantrat2 -> br_kill
+on kill barrows_giantrat3 -> br_kill
+on kill barrows_spider -> br_kill
+on kill barrows_giantspider -> br_kill
+on kill barrows_bloodworm -> br_kill
+on kill barrows_skeleton_unarmed -> br_kill
+on kill barrows_skeleton_unarmed2 -> br_kill
+on kill barrows_skeleton_armed -> br_kill
+on kill barrows_skeleton_armed2 -> br_kill
+
+br_dig:
+  if in br_mound_ahrim -> br_dig_ahrim
+  if in br_mound_dharok -> br_dig_dharok
+  if in br_mound_guthan -> br_dig_guthan
+  if in br_mound_karil -> br_dig_karil
+  if in br_mound_torag -> br_dig_torag
+  if in br_mound_verac -> br_dig_verac
+  goto ga_dig
+
+br_dig_ahrim:
+  set br_mound 1
+  goto br_dig_go
+
+br_dig_dharok:
+  set br_mound 2
+  goto br_dig_go
+
+br_dig_guthan:
+  set br_mound 3
+  goto br_dig_go
+
+br_dig_karil:
+  set br_mound 4
+  goto br_dig_go
+
+br_dig_torag:
+  set br_mound 5
+  goto br_dig_go
+
+br_dig_verac:
+  set br_mound 6
+  goto br_dig_go
+
+br_dig_go:
+  set br_from 1
+  if var barrows_old_entrance == 0 -> br_reset
+  if var br_looted == 1 -> br_reset
+  goto br_dig_tele
+
+br_reset:
+  set barrows_door_a 0
+  set barrows_door_b 0
+  set barrows_door_c 0
+  set barrows_door_d 0
+  set barrows_door_e 0
+  set barrows_door_f 0
+  set barrows_door_g 0
+  set barrows_door_h 0
+  set barrows_door_i 0
+  set barrows_door_j 0
+  set barrows_door_k 0
+  set barrows_door_l 0
+  set barrows_door_m 0
+  set barrows_door_n 0
+  set barrows_door_o 0
+  set barrows_door_p 0
+  set barrows_chest_open 0
+  set barrows_ladder_visible 0
+  barrows reset
+  if var br_from == 1 -> br_dig_tele
+  end
+
+br_dig_tele:
+  mes "You've broken into a crypt!"
+  if var br_mound == 1 -> br_crypt_ahrim
+  if var br_mound == 2 -> br_crypt_dharok
+  if var br_mound == 3 -> br_crypt_guthan
+  if var br_mound == 4 -> br_crypt_karil
+  if var br_mound == 5 -> br_crypt_torag
+  if var br_mound == 6 -> br_crypt_verac
+  end
+
+br_crypt_ahrim:
+  tele 3557 9703 3
+  end
+
+br_crypt_dharok:
+  tele 3556 9718 3
+  end
+
+br_crypt_guthan:
+  tele 3534 9704 3
+  end
+
+br_crypt_karil:
+  tele 3546 9684 3
+  end
+
+br_crypt_torag:
+  tele 3568 9683 3
+  end
+
+br_crypt_verac:
+  tele 3578 9706 3
+  end
+
+br_sarc_ahrim:
+  if var barrows_old_entrance == 1 -> br_hidden
+  if var barrows_killed_ahrim == 1 -> br_nothing
+  spawn barrows_ahrim 3556 9701 3
+  mes "You don't find anything."
+  end
+
+br_sarc_dharok:
+  if var barrows_old_entrance == 2 -> br_hidden
+  if var barrows_killed_dharok == 1 -> br_nothing
+  spawn barrows_dharok 3556 9716 3
+  mes "You don't find anything."
+  end
+
+br_sarc_guthan:
+  if var barrows_old_entrance == 3 -> br_hidden
+  if var barrows_killed_guthan == 1 -> br_nothing
+  spawn barrows_guthan 3537 9704 3
+  mes "You don't find anything."
+  end
+
+br_sarc_karil:
+  if var barrows_old_entrance == 4 -> br_hidden
+  if var barrows_killed_karil == 1 -> br_nothing
+  spawn barrows_karil 3549 9683 3
+  mes "You don't find anything."
+  end
+
+br_sarc_torag:
+  if var barrows_old_entrance == 5 -> br_hidden
+  if var barrows_killed_torag == 1 -> br_nothing
+  spawn barrows_torag 3568 9685 3
+  mes "You don't find anything."
+  end
+
+br_sarc_verac:
+  if var barrows_old_entrance == 6 -> br_hidden
+  if var barrows_killed_verac == 1 -> br_nothing
+  spawn barrows_verac 3576 9706 3
+  mes "You don't find anything."
+  end
+
+br_nothing:
+  mes "You don't find anything."
+  end
+
+br_hidden:
+  mesbox "You've found a hidden tunnel, do you want to enter?"
+  menu
+    "Yeah I'm fearless!" -> br_tunnel_in
+    "No way, that looks scary!" -> end
+
+br_tunnel_in:
+  if var br_corner == 1 -> br_in_1
+  if var br_corner == 2 -> br_in_2
+  if var br_corner == 3 -> br_in_3
+  if var br_corner == 4 -> br_in_4
+  end
+
+br_in_1:
+  tele 3534 9711 0
+  barrows ladder
+  end
+
+br_in_2:
+  tele 3568 9711 0
+  barrows ladder
+  end
+
+br_in_3:
+  tele 3534 9677 0
+  barrows ladder
+  end
+
+br_in_4:
+  tele 3568 9677 0
+  barrows ladder
+  end
+
+br_up_ahrim:
+  tele 3565 3289 0
+  end
+
+br_up_dharok:
+  tele 3575 3298 0
+  end
+
+br_up_guthan:
+  tele 3577 3283 0
+  end
+
+br_up_karil:
+  tele 3565 3276 0
+  end
+
+br_up_torag:
+  tele 3553 3283 0
+  end
+
+br_up_verac:
+  tele 3557 3298 0
+  end
+
+br_door:
+  if loc_in br_pz_e & in br_room_b -> br_puzzle
+  if loc_in br_pz_i & in br_room_d -> br_puzzle
+  if loc_in br_pz_j & in br_room_f -> br_puzzle
+  if loc_in br_pz_l & in br_room_h -> br_puzzle
+  goto br_door_pass
+
+br_door_pass:
+  pass
+  barrows door
+  barrows ladder
+  end
+
+br_puzzle:
+  if var br_solved == 1 -> br_door_pass
+  roll br_pzroll 24
+  if var br_pzroll == 1 -> br_pz_1
+  if var br_pzroll == 2 -> br_pz_2
+  if var br_pzroll == 3 -> br_pz_3
+  if var br_pzroll == 4 -> br_pz_4
+  if var br_pzroll == 5 -> br_pz_5
+  if var br_pzroll == 6 -> br_pz_6
+  if var br_pzroll == 7 -> br_pz_7
+  if var br_pzroll == 8 -> br_pz_8
+  if var br_pzroll == 9 -> br_pz_9
+  if var br_pzroll == 10 -> br_pz_10
+  if var br_pzroll == 11 -> br_pz_11
+  if var br_pzroll == 12 -> br_pz_12
+  if var br_pzroll == 13 -> br_pz_13
+  if var br_pzroll == 14 -> br_pz_14
+  if var br_pzroll == 15 -> br_pz_15
+  if var br_pzroll == 16 -> br_pz_16
+  if var br_pzroll == 17 -> br_pz_17
+  if var br_pzroll == 18 -> br_pz_18
+  if var br_pzroll == 19 -> br_pz_19
+  if var br_pzroll == 20 -> br_pz_20
+  if var br_pzroll == 21 -> br_pz_21
+  if var br_pzroll == 22 -> br_pz_22
+  if var br_pzroll == 23 -> br_pz_23
+  if var br_pzroll == 24 -> br_pz_24
+  end
+
+br_pz_1:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6731" -> br_pz_right
+    "Picture 6732" -> br_pz_wrong
+    "Picture 6733" -> br_pz_wrong
+
+br_pz_2:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6731" -> br_pz_right
+    "Picture 6733" -> br_pz_wrong
+    "Picture 6732" -> br_pz_wrong
+
+br_pz_3:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6732" -> br_pz_wrong
+    "Picture 6731" -> br_pz_right
+    "Picture 6733" -> br_pz_wrong
+
+br_pz_4:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6732" -> br_pz_wrong
+    "Picture 6733" -> br_pz_wrong
+    "Picture 6731" -> br_pz_right
+
+br_pz_5:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6733" -> br_pz_wrong
+    "Picture 6731" -> br_pz_right
+    "Picture 6732" -> br_pz_wrong
+
+br_pz_6:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6733" -> br_pz_wrong
+    "Picture 6732" -> br_pz_wrong
+    "Picture 6731" -> br_pz_right
+
+br_pz_7:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6725" -> br_pz_right
+    "Picture 6726" -> br_pz_wrong
+    "Picture 6727" -> br_pz_wrong
+
+br_pz_8:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6725" -> br_pz_right
+    "Picture 6727" -> br_pz_wrong
+    "Picture 6726" -> br_pz_wrong
+
+br_pz_9:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6726" -> br_pz_wrong
+    "Picture 6725" -> br_pz_right
+    "Picture 6727" -> br_pz_wrong
+
+br_pz_10:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6726" -> br_pz_wrong
+    "Picture 6727" -> br_pz_wrong
+    "Picture 6725" -> br_pz_right
+
+br_pz_11:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6727" -> br_pz_wrong
+    "Picture 6725" -> br_pz_right
+    "Picture 6726" -> br_pz_wrong
+
+br_pz_12:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6727" -> br_pz_wrong
+    "Picture 6726" -> br_pz_wrong
+    "Picture 6725" -> br_pz_right
+
+br_pz_13:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6719" -> br_pz_right
+    "Picture 6720" -> br_pz_wrong
+    "Picture 6721" -> br_pz_wrong
+
+br_pz_14:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6719" -> br_pz_right
+    "Picture 6721" -> br_pz_wrong
+    "Picture 6720" -> br_pz_wrong
+
+br_pz_15:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6720" -> br_pz_wrong
+    "Picture 6719" -> br_pz_right
+    "Picture 6721" -> br_pz_wrong
+
+br_pz_16:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6720" -> br_pz_wrong
+    "Picture 6721" -> br_pz_wrong
+    "Picture 6719" -> br_pz_right
+
+br_pz_17:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6721" -> br_pz_wrong
+    "Picture 6719" -> br_pz_right
+    "Picture 6720" -> br_pz_wrong
+
+br_pz_18:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6721" -> br_pz_wrong
+    "Picture 6720" -> br_pz_wrong
+    "Picture 6719" -> br_pz_right
+
+br_pz_19:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6713" -> br_pz_right
+    "Picture 6714" -> br_pz_wrong
+    "Picture 6715" -> br_pz_wrong
+
+br_pz_20:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6713" -> br_pz_right
+    "Picture 6715" -> br_pz_wrong
+    "Picture 6714" -> br_pz_wrong
+
+br_pz_21:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6714" -> br_pz_wrong
+    "Picture 6713" -> br_pz_right
+    "Picture 6715" -> br_pz_wrong
+
+br_pz_22:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6714" -> br_pz_wrong
+    "Picture 6715" -> br_pz_wrong
+    "Picture 6713" -> br_pz_right
+
+br_pz_23:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6715" -> br_pz_wrong
+    "Picture 6713" -> br_pz_right
+    "Picture 6714" -> br_pz_wrong
+
+br_pz_24:
+  mesbox "Select the picture that completes the pattern."
+  menu
+    "Picture 6715" -> br_pz_wrong
+    "Picture 6714" -> br_pz_wrong
+    "Picture 6713" -> br_pz_right
+
+br_pz_right:
+  set br_solved 1
+  mes "You hear the doors' locking mechanism grind open."
+  goto br_door_pass
+
+br_pz_wrong:
+  mes "You got the puzzle wrong! You can hear the catacombs moving around you."
+  barrows layout
+  barrows ladder
+  end
+
+br_ladder:
+  if var barrows_old_entrance == 1 -> br_lad_ahrim
+  if var barrows_old_entrance == 2 -> br_lad_dharok
+  if var barrows_old_entrance == 3 -> br_lad_guthan
+  if var barrows_old_entrance == 4 -> br_lad_karil
+  if var barrows_old_entrance == 5 -> br_lad_torag
+  if var barrows_old_entrance == 6 -> br_lad_verac
+  end
+
+br_lad_ahrim:
+  tele 3557 9703 3
+  goto br_ladder_after
+
+br_lad_dharok:
+  tele 3556 9718 3
+  goto br_ladder_after
+
+br_lad_guthan:
+  tele 3534 9704 3
+  goto br_ladder_after
+
+br_lad_karil:
+  tele 3546 9684 3
+  goto br_ladder_after
+
+br_lad_torag:
+  tele 3568 9683 3
+  goto br_ladder_after
+
+br_lad_verac:
+  tele 3578 9706 3
+  goto br_ladder_after
+
+br_ladder_after:
+  set barrows_ladder_visible 0
+  set br_from 2
+  if var br_looted == 1 -> br_reset
+  end
+
+br_chest_open:
+  set barrows_chest_open 1
+  barrows chestopen
+  end
+
+br_chest_close:
+  set barrows_chest_open 0
+  end
+
+br_chest:
+  if var br_looted == 1 -> br_chest_empty
+  barrows chest
+  ifnot var br_looted == 1 -> br_nothing
+  add total_barrows_chests 1
+  end
+
+br_chest_empty:
+  mes "The chest is empty."
+  end
+
+br_kill:
+  barrows kill
+  end

@@ -1,0 +1,230 @@
+# Cook's Assistant. Dialogue: wiki Transcript:Cook's Assistant (truth). After-quest menu and the per-item hand-in flags: openrune-server
+# db69cb0c1e89 content/quest/area/lumbridge/CooksAssistant.kt (cooks_assistant_milk/egg/flour, server-only there too).
+# Rewards: wiki Cook's Assistant, Rewards (1 QP and 300 Cooking XP come from the cache row; no item reward). Cook-o-matic 100 range access.
+quest quest_cooksassistant
+var cook_milk 1
+var cook_egg 1
+var cook_flour 1
+world bucket_milk egg pot_flour pot_empty bucket_empty
+unlock cooks_range quest_cooksassistant
+
+on talk cook -> cook
+
+cook:
+  if var dttd_main == 2 & var dttd_tour_citizens == 0 -> dttd_cook_tour
+  if status quest_cooksassistant done -> cook_after
+  if var lost_tribe_quest >= 1 & var lost_tribe_quest <= 2 -> tlt_cook_pre
+  if status quest_cooksassistant started -> cook_again
+  npc "What am I to do?"
+  menu
+    "What's wrong?" -> cook_wrong
+    "You're a cook, why don't you bake me a cake?" -> cook_cake
+    "You don't look very happy." -> cook_unhappy
+    "Nice hat!" -> cook_hat
+
+cook_wrong:
+  player "What's wrong?"
+  npc "Oh dear, oh dear, oh dear, I'm in a terrible terrible mess! It's the Duke's birthday today, and I should be making him a lovely big birthday cake."
+  npc "I've forgotten to buy the ingredients. I'll never get them in time now. He'll sack me! What will I do? I have four children and a goat to look after. Would you help me? Please?"
+  menu "Start the Cook's Assistant quest?"
+    "Yes." -> cook_yes
+    "No." -> cook_no
+
+cook_no:
+  player "No, I don't feel like it. Maybe later."
+  npc "Fine. I always knew you Adventurer types were callous beasts. Go on your merry way!"
+  end
+
+cook_yes:
+  player "Yes, I'll help you."
+  set progress 1
+  npc "Oh thank you, thank you. I need milk, an egg and flour. I'd be very grateful if you can get them for me."
+  if has bucket_milk & has egg & has pot_flour -> cook_all_at_once
+  player "So where do I find these ingredients then?"
+  menu
+    "Where do I find some flour?" -> cook_flour_info
+    "How about milk?" -> cook_milk_info
+    "And eggs? Where are they found?" -> cook_egg_info
+    "Actually, I know where to find this stuff." -> cook_know
+
+cook_where:
+  menu
+    "Where do I find some flour?" -> cook_flour_info
+    "How about milk?" -> cook_milk_info
+    "And eggs? Where are they found?" -> cook_egg_info
+    "I've got all the information I need. Thanks." -> cook_thanks
+
+cook_know:
+  player "Actually, I know where to find this stuff."
+  end
+
+cook_thanks:
+  player "I've got all the information I need. Thanks."
+  end
+
+cook_flour_info:
+  npc "There is a Mill fairly close, go North and then West. Mill Lane Mill is just off the road to Draynor. I usually get my flour from there."
+  if has pot_empty -> cook_flour_pot
+  npc "Talk to Millie, she'll help, she's a lovely girl and a fine Miller. Make sure you take a pot with you for the flour though, there should be one on the table in here."
+  goto cook_where
+
+cook_flour_pot:
+  npc "Talk to Millie, she'll help, she's a lovely girl and a fine Miller. Make sure you take a pot with you for the flour though, you've got one on you already."
+  goto cook_where
+
+cook_milk_info:
+  npc "There is a cattle field on the other side of the river, just across the road from the Groats' Farm."
+  npc "Talk to Gillie Groats, she looks after the Dairy cows - she'll tell you everything you need to know about milking cows!"
+  if has bucket_empty -> cook_milk_bucket
+  npc "You'll need an empty bucket for the milk itself. The general store just north of the castle will sell you one for a couple of coins."
+  goto cook_where
+
+cook_milk_bucket:
+  npc "You'll need an empty bucket for the milk itself. I do see you've got a bucket with you already luckily!"
+  goto cook_where
+
+cook_egg_info:
+  npc "I normally get my eggs from the Groats' farm, on the other side of the river."
+  npc "But any chicken should lay eggs."
+  goto cook_where
+
+cook_all_at_once:
+  player "I have all of those ingredients on me already!"
+  npc "That's an odd coincidence... Were you planning on making a cake too?"
+  player "Not exactly. I just had an odd feeling you might be needing these ingredients. If I see a cook, I presume there's food of some kind! Lucky guess I suppose."
+  npc "Well thank you! Hand them over, please."
+  ifnot has bucket_milk & has egg & has pot_flour -> end
+  take bucket_milk 1
+  take egg 1
+  take pot_flour 1
+  set cook_milk 1
+  set cook_egg 1
+  set cook_flour 1
+  mesbox "You hand the cook all of the ingredients."
+  goto cook_finish
+
+cook_cake:
+  player "You're a cook, why don't you bake me a cake?"
+  npc "*sniff* Don't talk to me about cakes..."
+  goto cook_wrong
+
+cook_unhappy:
+  player "You don't look very happy."
+  npc "No, I'm not. The world is caving in around me - I am overcome by dark feelings of impending doom."
+  menu
+    "What's wrong?" -> cook_wrong
+    "I'd take the rest of the day off if I were you." -> cook_day_off
+
+cook_day_off:
+  player "I'd take the rest of the day off if I were you."
+  npc "No, that's the worst thing I could do. I'd get in terrible trouble."
+  player "Well maybe you need to take a holiday..."
+  npc "That would be nice, but the Duke doesn't allow holidays for core staff."
+  player "Hmm, why not run away to the sea and start a new life as a Pirate?"
+  npc "My wife gets sea sick, and I have an irrational fear of eyepatches. I don't see it working myself."
+  player "I'm afraid I've run out of ideas."
+  npc "I know I'm doomed."
+  goto cook_wrong
+
+cook_hat:
+  player "Nice hat!"
+  npc "Err thank you. It's a pretty ordinary cooks hat really."
+  player "Still, suits you. The trousers are pretty special too."
+  npc "Its all standard cook's issue uniform..."
+  player "The whole hat, apron, stripey trousers ensemble - it works. It make you looks like a real cook."
+  npc "I am a real cook! I haven't got time to be chatting about Culinary Fashion. I am in desperate need of help!"
+  goto cook_wrong
+
+cook_again:
+  npc "How are you getting on with finding the ingredients?"
+  if var cook_milk == 1 & var cook_flour == 1 & var cook_egg == 1 -> cook_finish
+  if has bucket_milk & var cook_milk == 0 -> cook_give_milk
+  if has pot_flour & var cook_flour == 0 -> cook_give_flour
+  if has egg & var cook_egg == 0 -> cook_give_egg
+  player "I haven't got any of them yet, I'm still looking."
+  npc "Please get the ingredients quickly - I'm running out of time! The Duke will throw me into the streets!"
+  mesbox "You still need to get: {cook_missing}"
+  menu
+    "I'll get right on it." -> end
+    "Can you remind me how to find these things again?" -> cook_remind
+
+cook_remind:
+  player "So where do I find these ingredients then?"
+  goto cook_where
+
+cook_give_milk:
+  take bucket_milk 1
+  set cook_milk 1
+  player "Here's a bucket of milk."
+  goto cook_try_flour
+
+cook_try_flour:
+  if has pot_flour & var cook_flour == 0 -> cook_give_flour
+  goto cook_try_egg
+
+cook_give_flour:
+  take pot_flour 1
+  set cook_flour 1
+  player "Here's a pot of flour."
+  goto cook_try_egg
+
+cook_try_egg:
+  if has egg & var cook_egg == 0 -> cook_give_egg
+  goto cook_handed
+
+cook_give_egg:
+  take egg 1
+  set cook_egg 1
+  player "Here's a fresh egg."
+  goto cook_handed
+
+cook_handed:
+  if var cook_milk == 1 & var cook_flour == 1 & var cook_egg == 1 -> cook_finish
+  npc "Thanks for the ingredients you have got so far. Please get the rest quickly - I'm running out of time! The Duke will throw me into the streets!"
+  end
+
+cook_finish:
+  complete
+  npc "You've brought me everything I need! I am saved! Thank you!"
+  player "So do I get to go to the Duke's Party?"
+  npc "I'm afraid not, only the big cheeses get to dine with the Duke."
+  player "Well, maybe one day I'll be important enough to sit on the Duke's table."
+  npc "Maybe, but I won't be holding my breath."
+  end
+
+cook_after:
+  if var lost_tribe_quest >= 1 & var lost_tribe_quest <= 2 -> tlt_cook_after
+  npc "How is the adventuring going, my friend?"
+  menu
+    "Do you have any other quests for me?" -> cook_other_quests
+    "I am getting strong and mighty." -> cook_mighty
+    "I keep on dying." -> cook_dying
+    "Can I use your range?" -> cook_range
+
+cook_other_quests:
+  if status quest_cooksassistant done -> rfd_cook_talk
+  npc "I don't have anything for you to do right now, sorry."
+  end
+
+cook_mighty:
+  player "I am getting strong and mighty. Grrr"
+  npc "Glad to hear it."
+  end
+
+cook_dying:
+  player "I keep on dying."
+  npc "Ah well, at least you keep coming back to life!"
+  end
+
+cook_range:
+  player "Can I use your range?"
+  npc "Go ahead - it's a very good range. It's easier to use than most other ranges."
+  npc "It's called the Cook-o-matic 100. It uses a combination of state-of-the-art temperature regulation and magic."
+  player "Will it mean my food will burn less often?"
+  npc "Well, that's what the salesman told us anyway..."
+  player "Thanks?"
+  end
+
+export cook_milk cook_milk
+export cook_egg cook_egg
+export cook_flour cook_flour

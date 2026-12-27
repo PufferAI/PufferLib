@@ -4,6 +4,9 @@
 #include "osrs_combat.h"
 #include "osrs_items.h"
 
+/** Recoil of a hit that took damage_taken hitpoints (wiki Ring of recoil: 10% + 1, rounded down; nothing for no damage). */
+static inline int osrs_recoil_damage(int damage_taken) { return damage_taken > 0 ? damage_taken / 10 + 1 : 0; }
+
 typedef struct {
     int final_damage;
     int veng_damage;

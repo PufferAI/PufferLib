@@ -1,0 +1,261 @@
+# Vampyre Slayer. Dialogue: wiki Transcript:Vampyre Slayer (truth). Mechanics: lostcity-content quest_vampire (count_draynor.rs2: the kill only
+# counts with a stake and a hammer held, the stake is used up; progress 1 started, 2 stake from Harlow, 3 done = cache endstate). Count
+# Draynor rises from the basement coffin (vampcoffin Open) 4 ticks after it opens, as the agent's own spawn, once the quest is started and
+# until it is done (lostcity quest_vampire_coffin_open: p_delay(4), npc_add(0_48_152_6_46, count_draynor)). The garlic weakening and the
+# no-stake regeneration are not modelled: a kill without a stake and hammer simply does not advance the quest.
+# Rewards: wiki Vampyre Slayer, Reward: 3 QP and 4,825 Attack XP (cache row).
+quest quest_vampyreslayer
+world beer hammer garlic
+var vs_asked_harlow 1
+
+on talk morgan_pre -> vs_morgan
+on talk dr_harlow -> vs_harlow
+on talk dr_harlow_vis -> vs_harlow
+on kill count_draynor -> vs_count
+on oploc vampcoffin "Open" -> vs_coffin
+
+vs_morgan:
+  if status quest_vampyreslayer done -> end
+  if var progress >= 2 -> vs_morgan_garlic
+  if var progress == 1 -> vs_morgan_again
+  npc "Could it be? A bold adventurer! Please, you must help us!"
+  player "What is it? What's the problem?"
+  npc "It's the evil vampyre, Count Draynor! For too long he's terrorised us from his manor to the north. Someone finally needs to put a stop to him once and for all!"
+  if combat >= 20 -> vs_morgan_start
+  mesbox "Before starting this quest, be aware that your combat level is lower than the recommended level of 20."
+  goto vs_morgan_start
+
+vs_morgan_start:
+  menu "Start the Vampyre Slayer quest?"
+    "Yes." -> vs_morgan_yes
+    "No." -> vs_morgan_no
+
+vs_morgan_no:
+  player "An evil vampyre? I don't think this is the job for me. It sounds far too scary!"
+  npc "I understand... Hopefully someone else will come along to finally save us from this evil."
+  end
+
+vs_morgan_yes:
+  player "Sounds like a job for me. Where should I start?"
+  set progress 1
+  npc "Oh, thank goodness! I've been hoping this day would come for a long time, so I've made sure to do my research. I've heard of a retired vampyre hunter called Dr Harlow who lives in Varrock."
+  npc "If you speak to him, I'm sure he'll be able to help. I hear he's a bit of an old soak these days, so he spends most of his time in the Blue Moon Inn."
+  goto vs_morgan_menu
+
+vs_morgan_menu:
+  menu "Select an option"
+    "What else can you tell me about this vampyre?" -> vs_morgan_legends
+    "Alright, I'll see about paying him a visit." -> vs_morgan_visit
+
+vs_morgan_visit:
+  player "Alright, I'll see about paying him a visit."
+  npc "Thank you, brave adventurer."
+  end
+
+vs_morgan_legends:
+  player "What else can you tell me about this vampyre?"
+  npc "All sorts of things! I've studied the legends extensively!"
+  player "Wait... legends? What do you mean legends?"
+  npc "The legends of Count Draynor! It's said that long ago, he travelled here from dark lands in the east. He built Draynor Manor, and from there he began his campaign of darkness against our peaceful lands!"
+  player "Long ago? If this has been going on for so long, why has no one tried to stop him?"
+  npc "Many have tried. All have failed. Vampyres are not killed easily. Only those with the right skills and equipment have any hope of slaying one."
+  player "Like this Dr Harlow? Home come he's never tried to kill this Count Draynor?"
+  npc "I'm... not sure. Perhaps he was always too busy killing other vampyres?"
+  player "Hmm... Something seems amiss here. Are you sure you're telling me everything?"
+  npc "Well... it is true that some claim Count Draynor hasn't left his manor for generations now."
+  player "So he's not actually attacked the village?"
+  npc "Er... no. At least, not for a long time! He used to though!"
+  player "When?"
+  npc "Well... not since I've moved here at least."
+  player "So if there's no actual danger, why are you so keen for someone to kill this vampyre?"
+  npc "Because what if he does start attacking again? Are we just meant to live our lives constantly fearing the future?"
+  player "It doesn't really sound like anyone is living in fear apart from you."
+  npc "More fool them! Count Draynor has cast a shadow over Draynor Village for generations. They even named the place after him for Saradomin's sake!"
+  npc "Even if the people here don't realise it, we will never be at peace until we know he's dead!"
+  player "If you're sure... I guess I'll go and see this Dr Harlow."
+  npc "Thank you, brave adventurer."
+  end
+
+vs_morgan_again:
+  npc "Adventurer! Has Count Draynor been dealt with yet?"
+  player "I'm still working on it."
+  npc "Please hurry! I'm sure Dr Harlow in Varrock's Blue Moon Inn can help."
+  goto vs_morgan_menu
+
+vs_morgan_garlic:
+  npc "Adventurer! Has Count Draynor been dealt with yet?"
+  player "I'm still working on it, but I could use some garlic to help me out."
+  npc "Ah, yes! I heard vampyres didn't like garlic. I keep some in the cupboard upstairs, just in case Count Draynor comes and tries anything!"
+  menu "Select an option"
+    "What else can you tell me about Count Draynor?" -> vs_morgan_legends
+    "Perfect, thanks." -> vs_morgan_perfect
+
+vs_morgan_perfect:
+  player "Perfect, thanks."
+  npc "Good luck in Draynor Manor, adventurer."
+  end
+
+vs_harlow:
+  if status quest_vampyreslayer done -> end
+  if var progress == 2 -> vs_harlow_back
+  if var progress == 1 & var vs_asked_harlow == 1 -> vs_harlow_drink
+  if var progress == 1 -> vs_harlow_beer
+  npc "Buy me a drink pleassh..."
+  end
+
+vs_harlow_beer:
+  npc "Buy me a drink pleassh..."
+  menu "Select an option"
+    "I need your help dealing with a vampyre." -> vs_harlow_help
+    "I think you've had enough." -> vs_harlow_enough
+
+vs_harlow_enough:
+  player "I think you've had enough."
+  end
+
+vs_harlow_help:
+  player "I need your help dealing with a vampyre."
+  npc "A vampyre you shhay...?"
+  player "Not just any vampyre. Count Draynor."
+  npc "Draynor? Well, buy me a beer firsht..."
+  player "Are you sure you've not had enough?"
+  npc "Huh? No, I don't think ssho. Now, buy ush a beer."
+  set vs_asked_harlow 1
+  end
+
+vs_harlow_drink:
+  npc "Have yoush got me a beer?"
+  if has beer -> vs_harlow_beer_menu
+  menu "Select an option"
+    "I'll go and get you one." -> vs_harlow_get_one
+    "No. I think you've had enough." -> vs_harlow_no_help
+
+vs_harlow_beer_menu:
+  menu "Select an option"
+    "Yes, here you go." -> vs_harlow_given
+    "No. I think you've had enough." -> vs_harlow_no_help
+
+vs_harlow_get_one:
+  player "I'll go and get you one."
+  npc "Cheersh, matey..."
+  end
+
+vs_harlow_no_help:
+  player "No. I think you've had enough."
+  npc "No help for yoush then."
+  end
+
+vs_harlow_given:
+  player "Yes, here you go."
+  take beer 1
+  objbox beer "You give a beer to Dr Harlow."
+  npc "Cheersh, matey..."
+  player "Now, about Count Draynor..."
+  npc "Yesh, Count Draynor! The evil nashty vampyre that no one's ever sheen! Every nowsh and then, some adventurer... theysh go and try to kill him, but none of 'em ever comesh back."
+  npc "You want to havesh a go? Then don't be likesh them! Be prepared! Vampyres... Theysh hard to kill. Some... maybe imposhible."
+  player "So how do I make sure I'm prepared?"
+  npc "Most vampyres regenerate. Yoush need to stop them. I knowsh a few ways, but the easiest ish a stake. Here, You can havesh thish one."
+  give stake 1
+  set progress 2
+  objbox stake "Dr Harlow hands you a stake."
+  goto vs_harlow_instructions
+
+vs_harlow_instructions:
+  npc "Takesh that to Draynor Manor. Find the vampyre inshide and show him what for! When hesh weak, use a hammer to drive the stake in! Mosht general stores have them."
+  npc "Oh, and yoush should take some garlic with you as well. Vampyres don't likesh garlic."
+  player "Garlic? Hmm... I'll see if Morgan knows where I can get some."
+  goto vs_harlow_menu
+
+vs_harlow_menu:
+  menu "Select an option"
+    "You said no one's ever seen Count Draynor?" -> vs_harlow_seen
+    "So you were once a proper vampyre hunter?" -> vs_harlow_hunter
+    "I'd best get going." -> vs_harlow_going
+
+vs_harlow_seen:
+  player "You said no one's ever seen Count Draynor?"
+  npc "No, butsh every now and then someonesh tried to kill him."
+  player "But they've never come back? Meaning someone or something killed them most likely. Presumably Count Draynor?"
+  npc "Yesh, I'd say so."
+  player "So why does he never leave his manor?"
+  npc "Who knowsh. Most likely he's grown too weak to do ssho."
+  player "Weak? So he shouldn't be too hard to kill then?"
+  npc "Even a weak vampyre ish very dangerous. Just go ashk those other adventurers thatsh never came back."
+  menu "Select an option"
+    "What do I need to do again?" -> vs_harlow_again
+    "So you were once a proper vampyre hunter?" -> vs_harlow_hunter
+    "I'd best get going." -> vs_harlow_going
+
+vs_harlow_again:
+  player "What do I need to do again?"
+  npc "Go to Draynor Manor. Find the vampyre inshide and show him what for! When hesh weak, use a hammer to drive that stake I gave you in! Mosht general stores have them."
+  npc "Oh, and yoush should take some garlic with you as well. Vampyres don't likesh garlic."
+  player "Garlic? Hmm... I'll see if Morgan knows where I can get some."
+  goto vs_harlow_menu
+
+vs_harlow_hunter:
+  player "So you were once a proper vampyre hunter?"
+  npc "Yesh! I travelled their homeland to the easht. Morytania! I killed lotsh of vampyres over there!"
+  player "What was the most dangerous vampyre you killed?"
+  npc "Dangerous? Oh, well... Ish never killed one of the really dangerous ones."
+  player "Why not?"
+  npc "Can't. Theysh too strong. Nothing cansh hurt them."
+  player "Oh... But what if Count Draynor's like that?"
+  npc "Yoush don't get many vampyres around here. Pretty much none, actshually. There's speshial magic that stops them coming over here. Any that are here... theysh weak... and trapped."
+  player "So how come you've never tried to kill him yourself?"
+  npc "Why bother? Hesh not killed anyone in a long time, so no one really caresh about him that much, apart from the odd adventurer thatsh looking to prove themshelves."
+  player "I see. Fair enough."
+  goto vs_harlow_menu
+
+vs_harlow_going:
+  player "I'd best get going."
+  npc "Good luck, matey..."
+  end
+
+vs_harlow_back:
+  npc "Yoush back! Killed that vampyre yet?"
+  if has stake -> vs_harlow_back_menu
+  player "No. I lost that stake you gave me."
+  npc "Oh, hangsh on then..."
+  give stake 1
+  objbox stake "Dr Harlow hands you a stake."
+  npc "Good job I've gotsh some spares. Now, takesh that to Draynor Manor. Find the vampyre inshide and show him what for! When hesh weak, use a hammer to drive the stake in! Mosht general stores have them."
+  npc "Oh, and yoush should take some garlic with you as well. Vampyres don't likesh garlic."
+  player "Garlic? Hmm... I'll see if Morgan knows where I can get some."
+  goto vs_harlow_back_menu
+
+vs_harlow_back_menu:
+  menu "Select an option"
+    "What do I need to do again?" -> vs_harlow_again
+    "You said no one's ever seen Count Draynor?" -> vs_harlow_seen
+    "So you were once a proper vampyre hunter?" -> vs_harlow_hunter
+    "Not yet. I'd best get going." -> vs_harlow_not_yet
+
+vs_harlow_not_yet:
+  player "Not yet. I'd best get going."
+  npc "Good luck, matey..."
+  end
+
+vs_coffin:
+  if status quest_vampyreslayer done -> end
+  ifnot var progress >= 1 -> end
+  delay 4
+  spawn count_draynor 3078 9774 0
+  end
+
+vs_count:
+  ifnot var progress == 2 -> end
+  ifnot has stake -> vs_count_regen
+  ifnot has hammer -> vs_count_hammer
+  mes "You hammer the stake into the vampyre's chest!"
+  take stake 1
+  complete
+  end
+
+vs_count_hammer:
+  mes "You're unable to push the stake far enough in!"
+  goto vs_count_regen
+
+vs_count_regen:
+  mes "The vampyre seems to regenerate!"
+  end

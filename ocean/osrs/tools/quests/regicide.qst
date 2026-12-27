@@ -1,0 +1,830 @@
+# Regicide. Flow: lostcity-content quest_regicide (scripts/quests/quest_regicide/*.rs2), areas/area_ardougne_east/scripts/king_lathas.rs2,
+# quest_biohazard/scripts/chemist.rs2 and quest_upass/scripts/quest_upass.rs2 (the temple doors), stage numbers as lostcity's (cache
+# endstate 15): 2 Lathas, 3 the scouts, 4 Iorwerth, 5 the tracker, 6 the pendant shown, 7 the tracks, 8 the tracker again, 9 a Tyras guard
+# dead, 10 in the camp, 11 the book, 12 Tyras dead, 13 the letter, 14 Arianwyn, 15 done. Dialogue: wiki Transcript:Regicide where it has the
+# line, else lostcity's. OSRS where it differs (wiki Regicide): King Lathas starts the quest himself (the King's Messenger is optional, so 1
+# is never set), the tracker and Iorwerth speak the transcript's lines, Iorwerth answers the ingredient questions, the guard takes the
+# cooked rabbit when talked to as well as when it is used on him, a Tyras guard is summoned again on every crossing west of the old camp
+# (lostcity: once), the fuse needs a tinderbox held (the refusal line is not transcribed). Simplifications: Idris's ambush is a dialogue
+# queued 25 ticks after the cave exit (lostcity: a 20..30 tick timer spawning Idris and the two rebels), Arianwyn speaks on entering
+# lostcity's castle zone without a spawned elf, the catapult cutscene is an 18 tick delay, the chemist skips his Lamps and Impling jars
+# menu, Iorwerth's six ingredient options lose "That's all thanks." (menus hold five; walking away ends the talk), Iorwerth and the chemist
+# read the inventory only (lostcity counts the bank), quicklime runs on the furnaces that are not multiloc views. The dense forest checks 56
+# Agility from both sides (lostcity; the wiki says most check one side), then crosses on the engine's traversal of its shortest-path edge;
+# the Isafdar traps are shortest-path agility shortcuts the engine traverses with their agility_shortcut_fails.tsv rows (lostcity's rolls,
+# hits and poison; a failed tripwire stays put where lostcity steps over anyway, a failed leaves jump stays put where lostcity drops into a
+# pit climbed out by the hand holds). The voyage temple: Iban's temple doors lead there once Lathas has spoken (lostcity -130,+64), its
+# doors back out (+128,-64); the well's world.bin transport lands in the well cave, whose exit, entrance and second well land where lostcity
+# puts them. The Arandar gates open from the south, and from the north after 12 (lostcity regicide_arandar_gate_guard.rs2; the cache has no
+# Elf warrior at the gate, so lostcity's guardless refusal). The still is regicide_still.qst. Rewards: wiki Regicide (3 QP, 13,750 Agility
+# XP, 15,000 coins).
+quest quest_regicide
+world regicide_barrel_empty limestone pestle_and_mortar regicide_sulphar_dust pot_empty coal ball_of_wool regicide_cloth raw_rabbit cooked_rabbit tinderbox
+reward coins 15000
+unlock dragon_halberd quest_regicide
+export regicide_given_rabbit regicide_given_rabbit
+area reg_isafdar 2176 3136 2367 3263 0
+area reg_voyage 2000 4700 2016 4720 1
+area reg_guard_tile 2231 3149 2231 3149 0
+area reg_zone_catapult 2176 3136 2239 3199 0
+area reg_castle 2584 3296 2591 3303 0
+
+on oploc regicide_voyage_temple_exit "Leave" -> reg_cave_leave
+on oploc regicide_voyage_temple_entrance "Enter" -> reg_cave_enter
+on oploc regicide_voyage_temple_well2 "Climb-down" -> reg_well2
+on talk lord_iorwerth_vis -> reg_iorwerth
+on talk regicide_old_camp_tracker_vis -> reg_tracker
+on oploc regicide_old_camp_footprints_vis_op "Follow" -> reg_tracks
+on oploc regicide_cross_over1 "Enter" -> reg_forest
+on oploc regicide_cross_over1 "Enter" at 2232 3148 0 -> reg_forest_old_camp
+on oploc regicide_cross_over2 "Enter" -> reg_forest
+on oploc regicide_cross_over1_tyras_camp "Enter" -> reg_forest
+on oploc regicide_cross_over3 "Enter" -> reg_forest3
+on oploc regicide_cross_over2_tyras_camp "Enter" -> reg_forest_camp
+on kill regicide_old_camp_guard -> reg_guard_dead
+on kill regicide_tyras_camp_guard -> reg_guard_dead
+on talk regicide_tyras_camp_guard -> reg_tyras_guard
+on talk regicide_tyras_guard -> reg_tyras_guard
+on talk regicide_tyras_camp_tent_guard -> reg_tent_talk
+on oploc regicide_tent_door "Enter" -> reg_tent_guard
+on talk regicide_general_hining -> reg_hining
+on talk regicide_tyras_lazy_guard_vis -> reg_lazy_guard
+on usenpc cooked_rabbit regicide_tyras_lazy_guard_vis -> reg_rabbit
+on usenpc raw_rabbit regicide_tyras_lazy_guard_vis -> reg_rabbit_raw
+on useloc regicide_barrel_lid_fused regicide_catapult -> reg_catapult
+on oploc regicide_tar_collection "Take" -> reg_tar_look
+on useloc regicide_barrel_empty regicide_tar_collection -> reg_tar
+on oploc regicide_sulphar1 "Take" -> reg_sulphur
+on oploc regicide_sulphar2 "Take" -> reg_sulphur
+on oploc regicide_sulphar3 "Take" -> reg_sulphur
+on useheld pestle_and_mortar regicide_quicklime -> reg_grind_quicklime
+on useheld regicide_quicklime_dust regicide_barrel_naphtha -> reg_mix_quicklime
+on useheld regicide_sulphar_dust regicide_barrel_naphtha -> reg_mix_sulphur
+on useheld regicide_sulphar_dust regicide_barrel_naphtha_quicklime_mix -> reg_seal_sulphur
+on useheld regicide_quicklime_dust regicide_barrel_naphtha_sulphar_mix -> reg_seal_quicklime
+on useheld regicide_cloth regicide_barrel_lid -> reg_fuse
+on useloc limestone regicide_furnace -> reg_quicklime
+on useloc limestone furnace -> reg_quicklime
+on useloc limestone furnace_upass -> reg_quicklime
+on useloc limestone viking_furnace -> reg_quicklime
+on useloc limestone dwarf_keldagrim_furnace -> reg_quicklime
+on useloc limestone fairy_furnace -> reg_quicklime
+on useloc limestone varrock_diary_furnace -> reg_quicklime
+on useloc limestone ahoy_new_furnace -> reg_quicklime
+on useloc limestone fai_falador_furnace -> reg_quicklime
+on useloc limestone wilderness_resource_furnace -> reg_quicklime
+on useloc limestone lovakengj_furnace_01 -> reg_quicklime
+on useloc limestone prif_furnace -> reg_quicklime
+on useloc limestone darkm_furnace -> reg_quicklime
+on useloc limestone furnace_lassar01_default01 -> reg_quicklime
+on useloc limestone furnace_lassar01_default01_shadow -> reg_quicklime
+on useloc limestone furnace3 -> reg_quicklime
+on useloc limestone cam_torum_furnace -> reg_quicklime
+on useloc limestone cof_furnace -> reg_quicklime
+on useloc limestone barracuda_furnace -> reg_quicklime
+on useloc limestone deepfin_furnace -> reg_quicklime
+on oploc overpass_gate_left "Enter" -> reg_arandar
+on oploc overpass_gate_right "Enter" -> reg_arandar
+on enter reg_castle -> reg_arianwyn
+
+reg_lathas:
+  if var progress >= 15 -> reg_lathas_done
+  if var progress >= 12 -> reg_lathas_dead
+  if var progress >= 10 -> reg_lathas_found
+  if var progress >= 2 -> reg_lathas_again
+  player "I received your message my liege. How may I serve the kingdom?"
+  npc "Ahh... adventurer. The repair work on the Well of Voyage has been completed. We're finally ready to move against my brother."
+  goto reg_lathas_menu
+
+reg_lathas_menu:
+  menu
+    "I assume you have a plan?" -> reg_lathas_plan
+    "What's the deal with your brother again?" -> reg_lathas_brother
+    "Sounds good. See you later." -> reg_lathas_later
+
+reg_lathas_plan:
+  player "I assume you have a plan?"
+  goto reg_lathas_elves
+
+reg_lathas_elves:
+  npc "I do indeed. I recently managed to make contact with the elves that inhabit the western lands."
+  player "Elves? I've never seen an elf before."
+  npc "Well that may well change soon. Apparently, my brother has been causing them quite a bit of trouble. As such, they've agreed to help us get rid of him once and for all."
+  player "So what do I need to do?"
+  npc "You are to head into the Underground Pass and through the Well of Voyage. Lord Iorwerth, the leader of the elves, will send some representatives to meet you on the other side."
+  npc "With their help, you are to find my brother and kill him. Once that's done, return to me."
+  menu "Start the Regicide quest?"
+    "Yes." -> reg_lathas_start
+    "No." -> reg_lathas_no
+
+reg_lathas_start:
+  player "Very well. Anything else I should know?"
+  set progress 2
+  npc "My brother may not be the only threat you face. I hear the elves are currently dealing with a rebellion. The rebels likely won't take kindly to you working with their enemy so be on the look out."
+  player "I see. I'll be careful."
+  npc "Good luck adventurer."
+  end
+
+reg_lathas_no:
+  player "Actually, I don't think I'm ready for this yet."
+  npc "As you wish. Return to me when you are ready and we will begin."
+  end
+
+reg_lathas_brother:
+  player "What's the deal with your brother again?"
+  npc "My brother, King Tyras, was always a bit of an explorer. He went on numerous expeditions to the lands west of here. On one of these expeditions, he was captured by the forces of the Dark Lord."
+  npc "The Dark Lord agreed to spare his life, but only on one condition... That he would drink from the Chalice of Eternity. The chalice corrupted him. He joined forces with the Dark Lord, the embodiment of pure evil..."
+  npc "As a result, I had a wall built around West Ardougne to act as a barrier between him and the rest of the world. Tyras is king of West Ardougne, sealing off the city was the only way to stop him and the Dark Lord."
+  npc "I knew people would never believe the truth, so I had the plague made up as an excuse for the cordon. I'm not proud of it, but it was the only way to keep people safe."
+  player "But now we're ready to stop him."
+  npc "Indeed we are. My brother has been gathering strength in the west, preparing to move against us. But now that we have a way through, we can move against him first."
+  menu
+    "Excellent. Do you have a plan in place?" -> reg_lathas_plan2
+    "Sounds good. See you later." -> reg_lathas_later
+
+reg_lathas_plan2:
+  player "Excellent. Do you have a plan in place?"
+  goto reg_lathas_elves
+
+reg_lathas_later:
+  player "Sounds good. See you later."
+  npc "Farewell adventurer. Return to me once you are ready to begin."
+  end
+
+reg_lathas_again:
+  player "My liege. What must I do again?"
+  npc "You are to head into the Underground Pass and through the Well of Voyage. Lord Iorwerth, the leader of the elves, will send some representatives to meet you on the other side."
+  npc "With their help, you are to find my brother and kill him. Once that's done, return to me."
+  end
+
+reg_lathas_found:
+  player "Goodday my lord."
+  npc "Ah... adventurer how goes your exploration? Any luck finding my brother in the west lands?"
+  player "I have tracked him down, but I've yet to deal with him."
+  npc "What are you doing here then? I'm counting on you adventurer."
+  player "Yes my lord."
+  end
+
+reg_lathas_dead:
+  player "My lord, Tyras is dead!"
+  npc "This is grand news indeed! You'll forgive me if I'm a little apprehensive about this, but I take it you do have proof?"
+  ifnot var progress >= 14 -> reg_lathas_proofless
+  ifnot has regicide_iorwerth_message -> reg_lathas_proofless
+  player "Yes, I have a letter sent by Lord Iorwerth."
+  objbox regicide_iorwerth_message "You hand the king the message. He looks at the seal then opens it."
+  take regicide_iorwerth_message 1
+  npc "Yes... Good... This will do nicely. Well done, you've done an excellent job."
+  player "Does this mean we can reveal the truth about the plague?"
+  npc "Not yet I'm afraid. Even with my brother gone, the Dark Lord remains a threat. For now, the plague must remain."
+  npc "Anyway, I'll send word when I next require your services. Oh, and I guess you'll be wanting your reward."
+  complete
+  end
+
+reg_lathas_proofless:
+  player "No, I have nothing to corroborate this."
+  npc "I am sure you have done as you say, but on this matter I can afford no doubts. You must find something to confirm your story."
+  player "I'll see what I can do."
+  end
+
+reg_lathas_done:
+  player "Good day my lord."
+  npc "Hello adventurer. I've got nothing for you right now."
+  end
+
+reg_temple_in:
+  mes "You pull open the large doors..."
+  tele 2014 4711 1
+  end
+
+reg_temple_out:
+  mes "You pull open the large doors."
+  tele 2145 4647 1
+  mes "...And walk out of the temple."
+  end
+
+reg_well2:
+  mes "You climb into the well.."
+  delay 1
+  tele 2010 4712 1
+  end
+
+reg_cave_enter:
+  tele 2314 9624 0
+  end
+
+reg_cave_leave:
+  tele 2312 3216 0
+  ifnot var progress == 2 -> end
+  queue 25 reg_idris
+  end
+
+reg_idris:
+  ifnot var progress == 2 -> end
+  ifnot in reg_isafdar -> end
+  npc regicide_good_elf1 "Halt human! What are you doing here?"
+  npc regicide_good_elf1 "Wait! What was that? What the..."
+  npc regicide_evil_elf2 "Are you the human by the name of adventurer?"
+  player "Yes that's me."
+  npc regicide_evil_elf1 "Good... We've been expecting you. King Lathas sent word of your coming."
+  set progress 3
+  npc regicide_evil_elf1 "You should speak with Lord Iorwerth. He will help you track down that brigand Tyras. You'll find his camp in the north west of the forest."
+  end
+
+reg_iorwerth:
+  if var progress >= 15 -> reg_iorwerth_done
+  if var progress >= 13 -> reg_iorwerth_letter
+  if var progress == 12 -> reg_iorwerth_report
+  if var progress == 11 -> reg_iorwerth_book
+  if var progress == 10 -> reg_iorwerth_camp
+  if var progress == 9 -> reg_iorwerth_resistance
+  if var progress == 8 -> reg_iorwerth_follow
+  if var progress == 7 -> reg_iorwerth_tracks
+  if var progress == 6 -> reg_iorwerth_search
+  if var progress == 5 -> reg_iorwerth_pendant
+  if var progress == 4 -> reg_iorwerth_where
+  ifnot var progress == 3 -> end
+  player "Hello there, I'm adventurer. Your scouts said that I should come and see you."
+  npc "Ahh... adventurer. Welcome to Tirannwn. I understand you've been sent here to rid us of that criminal Tyras. I offer my full support."
+  npc "Unfortunately, most of my troops are currently dealing with a group of renegade elves. That does mean we're a bit more limited than we otherwise would be."
+  player "I see. I'll need to play this smart then."
+  npc "Indeed. Now, Tyras and his forces moved camp recently so your first step will be to find their new camp. I have a tracker currently working in that area. I suggest you join up with him."
+  set progress 4
+  npc "You'll find him at Tyras's old camp. It's south east of here, just north of that poisoned lake. Once you've found the camp, come and let me know."
+  player "Thank you. I shall return when my task is complete."
+  end
+
+reg_iorwerth_where:
+  player "Where can I find that tracker again?"
+  npc "He should be at Tyras's old camp. It's south east of here, just north of that poisoned lake. Once you've found the camp, come and let me know."
+  end
+
+reg_iorwerth_pendant:
+  npc "Good day adventurer. How may I help you now?"
+  player "Your scout refused to help. He asked for proof that you sent me."
+  npc "Bless his loyalty but curse his suspicion. Here he will recognise this."
+  if has regicide_crystal_pendant -> end
+  if worn regicide_crystal_pendant -> end
+  ifnot slots >= 1 -> reg_iorwerth_pendant_full
+  give regicide_crystal_pendant 1
+  objbox regicide_crystal_pendant "Lord Iorwerth gives you a crystal pendant."
+  end
+
+reg_iorwerth_pendant_full:
+  objbox regicide_crystal_pendant "Lord Iorwerth tries to give you a crystal pendant but you don't have enough room for it."
+  end
+
+reg_iorwerth_search:
+  npc "adventurer, how goes your search? Any luck hunting down that brigand?"
+  player "I've found no trace of him as yet."
+  npc "I'm sure you will find something at his old camp that can help you."
+  player "I'll take a look and see what I can find."
+  npc "Good. Come find me when you've located the camp."
+  end
+
+reg_iorwerth_tracks:
+  npc "adventurer, how goes your search? Any luck hunting down that brigand?"
+  player "I've found some tracks at Tyras's old camp, but they trail off in to the trees."
+  npc "Ask my scout. He may be able to help there."
+  player "Thanks I'll go ask him"
+  npc "Good. Come find me when you've located the camp."
+  end
+
+reg_iorwerth_follow:
+  npc "adventurer, how goes your search? Any luck hunting down that brigand?"
+  player "I think I just need to follow some tracks I found. Your scout showed me how."
+  npc "Good. Come find me when you've located the camp."
+  end
+
+reg_iorwerth_resistance:
+  npc "adventurer, how goes your search? Any luck hunting down that brigand?"
+  player "I have come across heavy resistance trying to follow some tracks from the old camp. I'm guessing I'm on the right path."
+  npc "Good. Come find me when you've located the camp."
+  end
+
+reg_iorwerth_camp:
+  npc "adventurer how goes your search... Any luck hunting down that brigand?"
+  player "I've finally tracked the brute down. His camp is in a secluded bit of forest, almost directly south of here."
+  npc "Good job. As we don't have the troops available to take on his forces directly, I suggest we try some alternative tactics."
+  npc "I have this book here which details an explosive reaction. We should be able to use it to create a bomb."
+  player "Well that should make short work of Tyras."
+  npc "Indeed. Have a read through and see what you think. Once you have, let me know if you have any questions."
+  ifnot slots >= 1 -> reg_iorwerth_book_full
+  set progress 11
+  give regicide_alchemy 1
+  objbox regicide_alchemy "Lord Iorwerth gives you a book."
+  end
+
+reg_iorwerth_book_full:
+  objbox regicide_alchemy "Lord Iorwerth tries to give you a book but you don't have enough room for it."
+  end
+
+reg_iorwerth_book:
+  ifnot has regicide_alchemy -> reg_iorwerth_lost_book
+  player "Hello."
+  npc "Good day adventurer. Have you had any luck with that book?"
+  if has regicide_barrel_lid_fused -> reg_iorwerth_bomb
+  goto reg_iorwerth_ingredients
+
+reg_iorwerth_ingredients:
+  menu
+    "I need some quicklime." -> reg_iorwerth_quicklime
+    "I need some sulphur." -> reg_iorwerth_sulphur
+    "I need some naphtha." -> reg_iorwerth_naphtha
+    "I need a barrel." -> reg_iorwerth_barrel
+    "I need a fuse." -> reg_iorwerth_fuse
+
+reg_iorwerth_else:
+  npc "Is there anything else I can help with?"
+  goto reg_iorwerth_ingredients
+
+reg_iorwerth_quicklime:
+  player "I need some quicklime."
+  npc "Quicklime?"
+  player "Apparently it's made by heating limestone."
+  npc "Ah, I see. There's a mine directly east of here where you can mine limestone."
+  goto reg_iorwerth_else
+
+reg_iorwerth_sulphur:
+  player "I need some sulphur."
+  npc "Check the shore south of the old camp you were at earlier. I've seen sulphur there in the past, it comes from that poisoned lake."
+  player "Sounds good, thanks."
+  goto reg_iorwerth_else
+
+reg_iorwerth_naphtha:
+  player "I need some naphtha."
+  npc "Naphtha?"
+  player "According to the book, you get it through the fractional distillation of coal tar."
+  npc "Well you should be able to get some coal tar from that poisoned lake to the south. As for the rest, I'm afraid I don't have the chemistry knowledge to understand it."
+  player "Hmm... I know someone from Ardougne who might be able to help. She knows a thing or two about chemistry."
+  npc "Perfect! Take the book to her and see if she can help. Just don't tell her what it's for. Even if she's trustworthy, we can't take any risks."
+  goto reg_iorwerth_else
+
+reg_iorwerth_barrel:
+  player "I need a barrel."
+  npc "Have a look around the camp, there should be some empty barrels lying around."
+  player "Will do, thanks."
+  goto reg_iorwerth_else
+
+reg_iorwerth_fuse:
+  player "I need a fuse."
+  npc "Some sort of fabric should work. You can use the loom here if needed."
+  goto reg_iorwerth_else
+
+reg_iorwerth_bomb:
+  player "I have finished the bomb."
+  npc "Excellent work. Now we can finally deal with Tyras."
+  player "So what should I do? Plant it in his camp?"
+  npc "No, you'll be spotted by the guards if you try that. You'll need to get it in from outside."
+  player "Any suggestions?"
+  npc "Tyras and his men have used catapults against us in the past. Maybe you can turn one of them against him."
+  npc "Now you'd better get going. Don't forget, you'll need a tinderbox to light that fuse. Return to me once the deed is done."
+  end
+
+reg_iorwerth_lost_book:
+  player "I lost my copy of The Big Book of Bangs."
+  npc "Its lucky I had a scribe make a few copies then, is it not?"
+  ifnot slots >= 1 -> reg_iorwerth_book_full
+  give regicide_alchemy 1
+  objbox regicide_alchemy "Lord Iorwerth gives you a book."
+  player "Thank you."
+  end
+
+reg_iorwerth_report:
+  player "Lord Iorwerth, it is done."
+  npc "Good good... One of my scouts reported that they saw his tent in a ball of flames. You have done well."
+  npc "I'm sure you will want to get back to your king and tell him. He will undoubtedly want some proof. He should trust me enough in this matter, Give him this letter, it verifies that the job is done."
+  ifnot slots >= 1 -> reg_iorwerth_letter_full
+  set progress 13
+  give regicide_iorwerth_message 1
+  objbox regicide_iorwerth_message "Lord Iorwerth gives you a scroll."
+  npc "As a token of my own thanks, I give you access to the pass through Arandar. You'll find the start of the trail in the far north east of the woods."
+  player "Thank you my lord."
+  end
+
+reg_iorwerth_letter_full:
+  objbox regicide_iorwerth_message "Lord Iorwerth tries to give you a scroll but you don't have enough room for it."
+  end
+
+reg_iorwerth_letter:
+  ifnot has regicide_iorwerth_message -> reg_iorwerth_lost_letter
+  player "Good day Lord Iorwerth."
+  npc "Have you delivered the message to King Lathas yet?"
+  player "Not yet my lord."
+  npc "There is no time for delay, he'll need to see it."
+  end
+
+reg_iorwerth_lost_letter:
+  player "Lord Iorwerth, I have lost the message for King Lathas."
+  npc "Here have another copy, but don't let it fall into the wrong hands."
+  ifnot slots >= 1 -> reg_iorwerth_letter_full
+  give regicide_iorwerth_message 1
+  objbox regicide_iorwerth_message "Lord Iorwerth gives you a scroll."
+  player "Thank you my lord."
+  end
+
+reg_iorwerth_done:
+  player "Good day, Lord Iorwerth."
+  npc "Ahh adventurer. Good day, sorry I cannot stop to talk. So much to do, so little time."
+  end
+
+reg_tracker:
+  if var progress >= 12 -> reg_tracker_bang
+  if var progress == 11 -> reg_tracker_how
+  if var progress == 10 -> reg_tracker_camp
+  if var progress >= 8 -> reg_tracker_getting
+  if var progress == 7 -> reg_tracker_tracks
+  if var progress == 6 -> reg_tracker_again
+  if var progress >= 4 -> reg_tracker_proof
+  player "Hello."
+  npc "Human! You must be one of Tyras's men. I have no time for brigands or outlaws."
+  end
+
+reg_tracker_proof:
+  player "Hello."
+  npc "Human! You must be one of Tyras's men..."
+  player "No I'm adventurer! Lord Iorwerth said you might be able to help me."
+  npc "And you have something to prove this?"
+  if has regicide_crystal_pendant -> reg_tracker_pendant
+  if worn regicide_crystal_pendant -> reg_tracker_pendant
+  player "Well... Err... No."
+  if var progress >= 5 -> reg_tracker_outlaws
+  set progress 5
+  goto reg_tracker_outlaws
+
+reg_tracker_outlaws:
+  npc "As I was saying... I have no time for brigands or outlaws."
+  end
+
+reg_tracker_pendant:
+  objbox regicide_crystal_pendant "You show the tracker the crystal pendant."
+  set progress 6
+  npc "That's Lord Iorwerth's pendant. He must have a lot of faith in you. Now, what is it I can help you with?"
+  player "I need to find Tyras and kill him. Do you know where his camp is?"
+  npc "Well this was his old camp. After the battle a few days ago they moved. We're yet to find them again."
+  player "Can I help at all?"
+  npc "As it goes I'm not actually tracking them at the moment. I'm currently trying to trace our renegade brethren instead. This here is the best lead we've found so far."
+  player "What is?"
+  npc "Ahh I guess you can't see it with those human eyes."
+  npc "I tell you what. Now that you're here I may as well give you a hand. I'll search here on the east side. You check out the west end of the camp. Come and tell me if you find anything."
+  end
+
+reg_tracker_again:
+  player "What should I be doing again?"
+  npc "Check out the west end of the camp and see if you can find anything. I'll keep looking here. Let me know if you find anything."
+  end
+
+reg_tracker_tracks:
+  player "I've found tracks leading off to the west. But they trail off into the trees. Beyond that I am unable to follow."
+  npc "These forests aren't always as dense as you'd think. If you look closer, you might see ways that you can get through. With that in mind, why don't you give it another go?"
+  set progress 8
+  player "Thanks... I'll see what I can find."
+  end
+
+reg_tracker_getting:
+  player "Hello."
+  npc "How goes the hunt for that bandit camp?"
+  player "Getting there."
+  end
+
+reg_tracker_camp:
+  player "Hello."
+  npc "How goes the hunt for that bandit camp?"
+  player "I found it a short distance west of here."
+  npc "I'm sure Lord Iorwerth will be pleased to hear that. You should let him know."
+  end
+
+reg_tracker_how:
+  player "Hello."
+  npc "How goes it?"
+  player "Well thanks."
+  end
+
+reg_tracker_bang:
+  player "Hello."
+  npc "I take it that the huge explosion I just heard was you?"
+  player "Yes, I've finally dealt with Tyras, he should cause you no more problems."
+  npc "This is good news indeed. Lord Iorwerth will be very happy. You should go and let him know."
+  end
+
+reg_tracks:
+  if var progress == 8 -> reg_tracks_follow
+  ifnot var progress == 6 -> end
+  set progress 7
+  mesbox "You try to follow the footprints but they lead into impassable woodland."
+  end
+
+reg_tracks_follow:
+  mes "The tracks lead through the dense wood, you can follow them now."
+  end
+
+reg_forest:
+  ifnot var progress >= 8 -> reg_forest_none
+  ifnot stat agility >= 56 -> reg_forest_level
+  traverse
+  end
+
+reg_forest_old_camp:
+  ifnot var progress >= 8 -> reg_forest_none
+  ifnot stat agility >= 56 -> reg_forest_level
+  traverse
+  ifnot var progress == 8 -> end
+  queue 5 reg_guard_spawn
+  end
+
+reg_guard_spawn:
+  ifnot var progress == 8 -> end
+  ifnot in reg_guard_tile -> end
+  spawn regicide_old_camp_guard 2228 3146 0
+  end
+
+reg_forest3:
+  ifnot var progress >= 8 -> reg_forest_none
+  ifnot stat agility >= 56 -> reg_forest_level
+  traverse
+  queue 5 reg_rabbit_eaten
+  end
+
+reg_rabbit_eaten:
+  ifnot in reg_zone_catapult -> end
+  set regicide_given_rabbit 0
+  end
+
+reg_forest_camp:
+  ifnot var progress >= 8 -> reg_forest_none
+  if var progress < 9 -> reg_camp_guard
+  ifnot stat agility >= 56 -> reg_forest_level
+  traverse
+  ifnot var progress == 9 -> end
+  set progress 10
+  end
+
+reg_camp_guard:
+  npc regicide_tyras_camp_guard "I remember you! You're the one who's working with them wicked elves. I will make you pay for that mistake."
+  spawn regicide_tyras_camp_guard 2188 3171 0
+  end
+
+reg_forest_none:
+  mes "You can see no way to get past this."
+  end
+
+reg_forest_level:
+  mes "You need to be level 56 agility to pass this."
+  end
+
+reg_guard_dead:
+  ifnot var progress == 8 -> end
+  set progress 9
+  end
+
+reg_tyras_guard:
+  player "Hello."
+  if var progress >= 12 -> reg_tyras_guard_dark
+  npc "Sorry, can't stop to talk, you should go to General Hining or the king who's in his tent."
+  end
+
+reg_tyras_guard_dark:
+  npc "These are dark times, I must prepare for the coming darkness."
+  end
+
+reg_tent_talk:
+  player "Hello."
+  if var progress >= 12 -> reg_tent_talk_after
+  npc "Good day, I'm busy guarding King Tyras. I have no time for idle chat."
+  end
+
+reg_tent_talk_after:
+  npc "Good day. Sorry I can't stop to talk. General Hining is keeping a tight watch."
+  end
+
+reg_tent_guard:
+  if var progress >= 12 -> reg_tent_guard_hining
+  npc regicide_tyras_camp_tent_guard "You cannot pass! These are the king's quarters. No one enters without invitation."
+  player "How do I get an invitation?"
+  npc regicide_tyras_camp_tent_guard "If the king wants to see you he will ask for you."
+  player "What's the chances of that?"
+  npc regicide_tyras_camp_tent_guard "Absolutely none! Now let me get on with my job."
+  end
+
+reg_tent_guard_hining:
+  npc regicide_tyras_camp_tent_guard "You cannot enter! This is now General Hining's pavilion. Since the king's death he has held us together."
+  player "You're not going home to Ardougne then?"
+  npc regicide_tyras_camp_tent_guard "I wish I could. Just to see my wife, but if we don't stop the evil here, it will be too late!"
+  player "Evil?"
+  npc regicide_tyras_camp_tent_guard "Soon Zamorak's fury will be released upon us."
+  end
+
+reg_hining:
+  if var progress >= 12 -> reg_hining_dark
+  npc "Yes, is there anything I can help with? I'm General of what's left of this army and I'm rather busy."
+  player "If you're a General can you help me meet the king?"
+  npc "The king will see no one. He can trust no one!"
+  player "Is there no way I can see him?"
+  npc "In the coming battle he will stand between us and the end. Then you will see him."
+  player "Not quite what I had in mind."
+  end
+
+reg_hining_dark:
+  player "Hello."
+  npc "This is not a good place to be, go and prepare for the coming darkness."
+  player "What do you mean?"
+  npc "There is no great hero left to fight back the forces that face us now... Go, leave, prepare for the darkness. While you still have time!"
+  end
+
+reg_lazy_guard:
+  if var progress >= 12 -> reg_lazy_guard_after
+  player "Good day."
+  npc "Yeah, what ya want?"
+  player "I was wondering what you were doing out here?"
+  npc "I was just wondering what I was doing here too. I'm meant to be looking after this catapult but I can't keep my mind on the job. We've been living off field rations for almost a year now."
+  npc "I keep seeing rabbits in this forest. What I wouldn't give to eat one, but I'm not quick enough to kill any and I'm no good with a bow."
+  if has cooked_rabbit -> reg_rabbit_given
+  player "I can see how that would be distracting."
+  end
+
+reg_lazy_guard_after:
+  player "All right."
+  npc "They say the king died from a flying fire ball. Are you certain no one messed with the catapult while I was eating?"
+  player "I was the only one here. I was watching the whole time."
+  end
+
+reg_rabbit:
+  player "Here, I caught this for you."
+  goto reg_rabbit_eat
+
+reg_rabbit_given:
+  player "Well I have one here for you."
+  goto reg_rabbit_eat
+
+reg_rabbit_eat:
+  take cooked_rabbit 1
+  set regicide_given_rabbit 1
+  npc "You cooked me a rabbit! Thanks a lot. You don't mind watching things while I take five to eat it, do you?"
+  end
+
+reg_rabbit_raw:
+  player "Here, I caught this for you."
+  npc "You got me a rabbit! Great! Only problem is I don't have any way to cook it."
+  end
+
+reg_catapult:
+  ifnot var regicide_given_rabbit == 1 -> reg_catapult_watched
+  ifnot var progress == 11 -> end
+  ifnot has tinderbox -> reg_catapult_tinderbox
+  take regicide_barrel_lid_fused 1
+  delay 18
+  set progress 12
+  end
+
+reg_catapult_watched:
+  npc regicide_tyras_lazy_guard_vis "Oi! Don't mess with that."
+  end
+
+reg_catapult_tinderbox:
+  mes "You need a tinderbox to light the fuse."
+  end
+
+reg_tar_look:
+  mes "I need something to hold the coal tar."
+  end
+
+reg_tar:
+  take regicide_barrel_empty 1
+  give regicide_barrel_tar 1
+  mes "You fill the barrel with tar."
+  end
+
+reg_sulphur:
+  give regicide_sulphar 1
+  mes "You break off a piece of the formation."
+  end
+
+reg_grind_quicklime:
+  take regicide_quicklime 1
+  ifnot has pot_empty -> reg_grind_burn
+  mes "You grind the quicklime to dust and store it in a pot."
+  take pot_empty 1
+  give regicide_quicklime_dust 1
+  end
+
+reg_grind_burn:
+  mes "You burn yourself on the caustic dust before spilling it on the ground."
+  mes "Maybe you need something to store it in."
+  damage 5
+  end
+
+reg_quicklime:
+  ifnot var progress >= 11 -> reg_quicklime_why
+  mes "You put the lime stone in the furnace."
+  delay 3
+  take limestone 1
+  give regicide_quicklime 1
+  if gloved -> reg_quicklime_gloved
+  mes "You feel the quicklime corroding your skin."
+  damage 8
+  end
+
+reg_quicklime_gloved:
+  mes "You retrieve a block of quicklime."
+  end
+
+reg_quicklime_why:
+  objbox limestone "I see no reason put this in the furnace."
+  end
+
+reg_mix_quicklime:
+  mes "You mix the quicklime dust into the naphtha."
+  take regicide_quicklime_dust 1
+  take regicide_barrel_naphtha 1
+  give regicide_barrel_naphtha_quicklime_mix 1
+  end
+
+reg_mix_sulphur:
+  mes "You mix the sulphur dust into the naphtha."
+  take regicide_sulphar_dust 1
+  take regicide_barrel_naphtha 1
+  give regicide_barrel_naphtha_sulphar_mix 1
+  end
+
+reg_seal_sulphur:
+  mes "You mix the sulphur dust into the naphtha and seal the barrel."
+  mes "Now you just need to make a fuse for it."
+  take regicide_sulphar_dust 1
+  take regicide_barrel_naphtha_quicklime_mix 1
+  give regicide_barrel_lid 1
+  end
+
+reg_seal_quicklime:
+  mes "You mix the quicklime dust into the naphtha and seal the barrel."
+  mes "Now you just need to make a fuse for it."
+  take regicide_quicklime_dust 1
+  take regicide_barrel_naphtha_sulphar_mix 1
+  give regicide_barrel_lid 1
+  end
+
+reg_fuse:
+  mes "You stuff cloth through a hole in the barrel to make a fuse."
+  take regicide_cloth 1
+  take regicide_barrel_lid 1
+  give regicide_barrel_lid_fused 1
+  end
+
+reg_arandar:
+  if var progress > 12 -> reg_arandar_open
+  if side south -> reg_arandar_open
+  mesbox "You can't see any way to open the gates."
+  end
+
+reg_arandar_open:
+  if side south -> reg_arandar_north
+  tele 2386 3333 0
+  end
+
+reg_arandar_north:
+  tele 2386 3335 0
+  end
+
+reg_arianwyn:
+  ifnot var progress == 13 -> end
+  ifnot has regicide_iorwerth_message -> end
+  npc regicide_good_elf3 "Are you the human by the name adventurer?"
+  player "Yes, that's me?"
+  npc regicide_good_elf3 "Thank Seren, maybe all is not yet lost."
+  player "What do you mean?"
+  npc regicide_good_elf3 "I am Arianwyn, leader of the Elven Resistance. We've been watching you since you arrived in Tirannwn. We know it was you that murdered King Tyras."
+  npc regicide_good_elf3 "There is much to explain and little time. You carry a message from Lord Iorwerth, do you not?"
+  player "Well you seem to know everything else so I'll not lie. Yes."
+  npc regicide_good_elf3 "Good, we understand each other well. Now hand it here and find the truth of who your real employer is."
+  objbox regicide_iorwerth_message "You show the message to the elf, he moves his lips silently and the seal on the message is parted."
+  player "I had no idea! Why would the king do this?"
+  npc regicide_good_elf3 "I have a few ideas, now is not the time to discuss them though. For now, you should go to King Lathas as normal. Give him the message and act like nothing unusual has happened."
+  npc regicide_good_elf3 "Once you are done, return to Tirannwn and seek out Islwyn and Eluned. You'll find them roaming the Isafdar forest. They will bring you to me."
+  player "You want me to help you? Okay, what's in it for me?"
+  npc regicide_good_elf3 "The chance for redemption after all you've done? If that doesn't take your fancy, consider this..."
+  npc regicide_good_elf3 "This isn't a struggle for land or title. It is a war for life, all life. If Iorwerth and Lathas manage to summon Zamorak, we all die."
+  set progress 14
+  npc regicide_good_elf3 "Deliver your message, act normal. We'll meet again soon."
+  end
+
+reg_chemist:
+  ifnot has regicide_alchemy -> reg_chemist_book
+  player "Good day. I was hoping you could help me with something. I have a book which mentions the fractional distillation of coal tar. I don't know how to do that though."
+  set regicide_chemist_chat 1
+  npc "Ah, you'll be wanting to use the still then. It's just outside."
+  player "How do I use it?"
+  npc "It's quite simple really. You have to get the still heat up very high for it to work. However, if it gets too hot it will burn out and you will have to start over."
+  npc "You must also watch the pressure, if it gets too high you will also have to start over. There are valves to control pressure and tar flow. These will also affect the heat of the still."
+  player "Is that all?"
+  npc "You'll also need plenty of coal to keep the still hot."
+  player "I see, thanks for the information."
+  end
+
+reg_chemist_book:
+  player "Good day. I was hoping you could help me with a formula I found in a book."
+  npc "A formula, you say? Show me the book."
+  player "Oh dear, I don't seem to have it anymore. I hope Iorwerth has another copy."
+  end
+
+reg_chemist_thanks:
+  player "Hello, thanks for the use of the still."
+  npc "Glad to help, anytime."
+  end

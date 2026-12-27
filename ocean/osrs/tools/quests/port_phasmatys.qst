@@ -1,0 +1,42 @@
+# Port Phasmatys energy barriers (wiki Energy Barrier (Port Phasmatys): before Ghosts Ahoy, entering costs two ecto-tokens and needs a
+# ghostspeak amulet worn). Leaving is free. After Ghosts Ahoy the barriers (multiloc ahoy_town_barrier_multi on the quest's progress) are
+# ahoy_town_barrier_post_quest, whose Pass is free both ways (Void PortPhasmatysBarrier.kt). A bedsheet worn stops either way (wiki
+# Transcript:Ghosts Ahoy). Refusal lines are unsourced and left out.
+area ahoy_town 3653 3454 3711 3507 0
+
+on oploc ahoy_town_barrier "Pass" -> ahoy_pass
+on oploc ahoy_town_barrier "Pay-toll(2-Ecto)" -> ahoy_toll
+on oploc ahoy_town_barrier_post_quest "Pass" -> ahoy_free
+
+ahoy_pass:
+  if worn ahoy_bedsheet -> ahoy_sheet
+  if worn ahoy_bedsheetgreen -> ahoy_sheet
+  ifnot in ahoy_town -> end
+  goto ahoy_cross
+
+ahoy_free:
+  if worn ahoy_bedsheet -> ahoy_sheet
+  if worn ahoy_bedsheetgreen -> ahoy_sheet
+  goto ahoy_cross
+
+ahoy_cross:
+  pass
+  end
+
+ahoy_sheet:
+  mesbox "You can't pass the barriers of Port Phasmatys while wearing the bedsheet."
+  end
+
+ahoy_toll:
+  if in ahoy_town -> ahoy_pass
+  if worn amulet_of_ghostspeak -> ahoy_pay
+  ifnot worn amulet_of_ghostspeak_enchanted -> end
+  goto ahoy_pay
+
+ahoy_pay:
+  if worn ahoy_bedsheet -> ahoy_sheet
+  if worn ahoy_bedsheetgreen -> ahoy_sheet
+  ifnot has ectotoken 2 -> end
+  take ectotoken 2
+  pass
+  end

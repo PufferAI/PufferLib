@@ -1,0 +1,235 @@
+# Witch's Potion. Dialogue: wiki Transcript:Witch's Potion (truth), the 14 partial-ingredient lines enumerated as the transcript lists them.
+# Mechanics: lostcity-content quest_hetty (hetty.rs2: all four ingredients at once; hettycauldron Drink-from completes at progress 2;
+# drop tables rat.rs2: a rat drops a rat's tail only while the quest is active and none is held). Progress 1 started, 2 ingredients given,
+# 3 done. Hetty after the quest has no sourced dialogue here. Rewards: wiki Witch's Potion, Rewards: 1 QP and 325 Magic XP (cache row).
+quest quest_witchspotion
+world onion eye_of_newt burnt_meat
+
+on talk hetty -> wp_hetty
+on oploc hettycauldron "Drink-from" -> wp_cauldron
+on kill rat -> wp_rat
+
+wp_hetty:
+  if status quest_witchspotion done -> end
+  if var progress == 2 -> wp_drink_yet
+  if var progress == 1 -> wp_looking
+  npc "What could you want with an old woman like me?"
+  menu "Select an Option"
+    "I am in search of a quest." -> wp_quest
+    "I've heard that you are a witch." -> wp_witch
+
+wp_quest:
+  player "I am in search of a quest."
+  npc "Hmmm... Maybe I can think of something for you."
+  npc "Would you like to become more proficient in the dark arts?"
+  menu "Start the Witch's Potion quest?"
+    "Yes." -> wp_yes
+    "No." -> wp_no
+
+wp_yes:
+  player "Yes, help me become one with my darker side."
+  set progress 1
+  npc "Okay, I'm going to make a potion to help bring out your darker self."
+  npc "You will need certain ingredients."
+  player "What do I need?"
+  npc "You need an eye of newt, a rat's tail, an onion... Oh and a piece of burnt meat."
+  player "Great, I'll go and get them."
+  end
+
+wp_no:
+  player "No, I have my principles and honour."
+  npc "Suit yourself, but you're missing out."
+  end
+
+wp_witch:
+  player "I've heard that you are a witch."
+  npc "Yes it does seem to be getting fairly common knowledge."
+  npc "I fear I may be getting a visit from the witch hunters of Falador before long."
+  menu "Select an Option"
+    "I am in search of a quest." -> wp_quest
+    "Goodbye." -> wp_bye
+
+wp_bye:
+  player "Goodbye."
+  end
+
+wp_looking:
+  player "I've been looking for those ingredients."
+  npc "So what have you found so far?"
+  goto wp_have
+
+wp_none:
+  player "I'm afraid I don't have any of them yet."
+  npc "Well I can't make the potion without them! Remember... You need an eye of newt, a rat's tail, an onion, and a piece of burnt meat. Off you go dear!"
+  end
+
+wp_all:
+  player "In fact I have everything!"
+  npc "Excellent, can I have them then?"
+  take rats_tail 1
+  take burnt_meat 1
+  take onion 1
+  take eye_of_newt 1
+  set progress 2
+  mesbox "You pass the ingredients to Hetty and she puts them all into her cauldron. Hetty closes her eyes and begins to chant. The cauldron bubbles mysteriously."
+  player "Well, is it ready?"
+  npc "Ok, now drink from the cauldron."
+  end
+
+wp_drink_yet:
+  npc "Well are you going to drink the potion or not?"
+  player "Yes, I will."
+  end
+
+wp_cauldron:
+  if var progress == 2 -> wp_drink
+  player "As nice as that looks, I think I'll give it a miss for now."
+  end
+
+wp_drink:
+  mesbox "You drink from the cauldron. It tastes horrible! You feel yourself imbued with power."
+  complete
+  end
+
+wp_rat:
+  ifnot var progress == 1 -> end
+  if has rats_tail -> end
+  drop rats_tail 1
+  end
+
+wp_have:
+  if has rats_tail -> wp_have_1
+  goto wp_have_0
+
+wp_have_1:
+  if has burnt_meat -> wp_have_11
+  goto wp_have_10
+
+wp_have_11:
+  if has onion -> wp_have_111
+  goto wp_have_110
+
+wp_have_111:
+  if has eye_of_newt -> wp_have_1111
+  goto wp_have_1110
+
+wp_have_1111:
+  goto wp_all
+
+wp_have_1110:
+  player "I have the rat's tail (ewww), I have the burnt meat, I have an onion, and I don't have an eye of newt."
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_110:
+  if has eye_of_newt -> wp_have_1101
+  goto wp_have_1100
+
+wp_have_1101:
+  player "I have the rat's tail (ewww), I have the burnt meat, I don't have an onion, and I have the eye of newt, yum!"
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_1100:
+  player "I have the rat's tail (ewww), I have the burnt meat, I don't have an onion, and I don't have an eye of newt."
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_10:
+  if has onion -> wp_have_101
+  goto wp_have_100
+
+wp_have_101:
+  if has eye_of_newt -> wp_have_1011
+  goto wp_have_1010
+
+wp_have_1011:
+  player "I have the rat's tail (ewww), I don't have any burnt meat, I have an onion, and I have the eye of newt, yum!"
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_1010:
+  player "I have the rat's tail (ewww), I don't have any burnt meat, I have an onion, and I don't have an eye of newt."
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_100:
+  if has eye_of_newt -> wp_have_1001
+  goto wp_have_1000
+
+wp_have_1001:
+  player "I have the rat's tail (ewww), I don't have any burnt meat, I don't have an onion, and I have the eye of newt, yum!"
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_1000:
+  player "I have the rat's tail (ewww), I don't have any burnt meat, I don't have an onion, and I don't have an eye of newt."
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_0:
+  if has burnt_meat -> wp_have_01
+  goto wp_have_00
+
+wp_have_01:
+  if has onion -> wp_have_011
+  goto wp_have_010
+
+wp_have_011:
+  if has eye_of_newt -> wp_have_0111
+  goto wp_have_0110
+
+wp_have_0111:
+  player "I don't have a rat's tail, I have the burnt meat, I have an onion, and I have the eye of newt, yum!"
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_0110:
+  player "I don't have a rat's tail, I have the burnt meat, I have an onion, and I don't have an eye of newt."
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_010:
+  if has eye_of_newt -> wp_have_0101
+  goto wp_have_0100
+
+wp_have_0101:
+  player "I don't have a rat's tail, I have the burnt meat, I don't have an onion, and I have the eye of newt, yum!"
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_0100:
+  player "I don't have a rat's tail, I have the burnt meat, I don't have an onion, and I don't have an eye of newt."
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_00:
+  if has onion -> wp_have_001
+  goto wp_have_000
+
+wp_have_001:
+  if has eye_of_newt -> wp_have_0011
+  goto wp_have_0010
+
+wp_have_0011:
+  player "I don't have a rat's tail, I don't have any burnt meat, I have an onion, and I have the eye of newt, yum!"
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_0010:
+  player "I don't have a rat's tail, I don't have any burnt meat, I have an onion, and I don't have an eye of newt."
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_000:
+  if has eye_of_newt -> wp_have_0001
+  goto wp_have_0000
+
+wp_have_0001:
+  player "I don't have a rat's tail, I don't have any burnt meat, I don't have an onion, and I have the eye of newt, yum!"
+  npc "Great, but I'll need the other ingredients as well."
+  end
+
+wp_have_0000:
+  goto wp_none
+

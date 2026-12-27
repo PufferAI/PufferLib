@@ -1,0 +1,428 @@
+# Romeo & Juliet. Dialogue: wiki Transcript:Romeo & Juliet (truth). Romeo's opening line is random among six on the live game; the first is used
+# here (no quest RNG). Progress: lostcity-content quest_romeojuliet constants (10 spoken to Romeo, 20 message from Juliet, 30 message passed,
+# 40 spoken to Father Lawrence, 50 spoken to the Apothecary, 60 Juliet in the crypt, 100 done = cache endstate). Cutscenes are pages only.
+# Draul Leptoc, Phillipa and the Apothecary's non-quest options have no dialogue here.
+# Rewards: wiki Romeo & Juliet: 5 QP (cache row), nothing else.
+quest quest_romeoandjuliet
+world cadavaberries
+
+on talk romeo -> rj_romeo
+on talk juliet -> rj_juliet
+on talk father_lawrence -> rj_lawrence
+on talk apothecary -> rj_apothecary
+on usenpc julietmessage romeo -> rj_wave
+
+rj_romeo:
+  if status quest_romeoandjuliet done -> end
+  if var progress == 60 -> rj_romeo_crypt
+  if var progress >= 40 -> rj_romeo_potion
+  if var progress >= 20 -> rj_romeo_message
+  if var progress == 10 -> rj_romeo_again
+  mes "Romeo approaches you..."
+  npc "Blub! Blub...where is my Juliet? Have you seen her?"
+  menu "Select an Option"
+    "Yes, I have seen her actually!" -> rj_seen
+    "No sorry, I haven't seen her." -> rj_not_seen
+    "Perhaps I could help to find her for you?" -> rj_help
+
+rj_seen:
+  player "Yes, I have seen her actually!"
+  player "At least, I think it was her... Blonde? A bit stressed?"
+  npc "Golly...yes, yes...you make her sound very interesting!"
+  npc "And I'll bet she's a bit of a fox!"
+  player "Well, I guess she could be considered attractive..."
+  npc "I'll bet she is! Wooooooooo!"
+  npc "Sorry, all that jubilation has made me forget what we were talking about."
+  player "You were asking me about Juliet? You seemed to know her?"
+  npc "Oh yes, Juliet!"
+  npc "The fox...could you tell her that she is the love of my long and that I life to be with her?"
+  player "What? Surely you mean that she is the love of your life and that you long to be with her?"
+  npc "Oh yeah...what you said...tell her that, it sounds much better! Oh you're so good at this!"
+  goto rj_start
+
+rj_not_seen:
+  player "No sorry, I haven't seen her."
+  npc "Oh...well, that's a shame...I was rather hoping you had."
+  player "Why? Is she a fugitive? Does she owe you some money or something?"
+  npc "Hmmm, she might do? Perhaps she does? How do you know?"
+  player "I don't know? I was asking 'YOU' how 'YOU' know Juliet!"
+  npc "Ahh, yes Juliet, she's my one true love. Well, one of my one true loves! If you see her, could you tell her that she is the love of my long and that I life to be with her?"
+  player "What? Surely you mean that 'she is the love of your life and that you long to be with her?'"
+  npc "Oh yeah...what you said...tell her that, it sounds much better! Oh you're so good at this!"
+  goto rj_start
+
+rj_help:
+  player "Perhaps I can help find her for you? What does she look like?"
+  npc "Oh would you? That would be great! She has this sort of hair..."
+  player "Hair...check.."
+  npc "...and she these...great lips..."
+  player "Lips...right."
+  npc "Oh and she has these lovely shoulders as well.."
+  player "Shoulders...right, so she has hair, lips and shoulders...that should cut it down a bit."
+  npc "Oh yes, Juliet is very different...please tell her that she is the love of my long and that I life to be with her?"
+  player "What? Surely you mean that 'she is the love of your life and that you long to be with her?'"
+  npc "Oh yeah...what you said...tell her that, it sounds much better! Oh you're so good at this!"
+  goto rj_start
+
+rj_start:
+  menu "Start the Romeo & Juliet quest?"
+    "Yes." -> rj_yes
+    "No." -> rj_no
+
+rj_no:
+  player "Sorry Romeo, I've got better things to do right now. Maybe later?"
+  npc "Oh, okay, well, I guess my Juliet and I can spend some time apart. And as the old saying goes, 'Absinthe makes the heart glow longer'."
+  player "Don't you mean that, 'Absence makes the..."
+  player "Actually forget it..."
+  npc "Okay!"
+  end
+
+rj_yes:
+  player "Yes, okay. I'll let her know."
+  set progress 10
+  npc "Oh great! And tell her that I want to kiss her a give."
+  player "You mean you want to give her a kiss!"
+  npc "Oh you're good...you are good!"
+  npc "I see I've picked a true professional...!"
+  goto rj_info
+
+rj_info:
+  menu "Select an option"
+    "Where can I find Juliet?" -> rj_where
+    "Is there anything else you can tell me about Juliet?" -> rj_else
+    "Ok, thanks." -> rj_thanks
+
+rj_where:
+  player "Where can I find Juliet?"
+  npc "Why do you ask?"
+  player "So that I can try and find her for you!"
+  npc "Ah yes....quite right. Hmmm, let me think now."
+  npc "She may still be locked away at her Father's house on the sest vide of Warrock."
+  npc "Oh, I remember how she loved it when I would sing up to her balcony! She would reward me with her own personal items..."
+  player "What, she just gave you her stuff?"
+  npc "Well, not exactly give...more like 'throw with considerable force'...she's always a kidder that Juliet!"
+  goto rj_info
+
+rj_else:
+  player "Is there anything else you can tell me about Juliet?"
+  npc "Oh, there is so much to tell...she is my true love, we intend to spend together forever...I can tell you so much about her.."
+  player "Great!"
+  npc "Ermmm....."
+  npc "So much can I tell you..."
+  player "Yes.."
+  npc "So much to tell...why, where do I start!"
+  player "Yes..yes! Please go on...don't let me interrupt..."
+  npc "Ermmm....."
+  npc "..."
+  player "You can't remember can you?"
+  npc "Not a thing sorry...."
+  goto rj_info
+
+rj_thanks:
+  player "Ok, thanks."
+  end
+
+rj_romeo_again:
+  player "Hello again, remember me?"
+  npc "Of course, yes....how are.. you....ermmm..."
+  player "You haven't got a clue who I am do you?"
+  npc "Not a clue my friend, but you seem to have a friendly face...a little blood stained, and perhaps in need of a wash, but friendly none the less."
+  player "You asked me to look for Juliet for you!"
+  npc "Ah yes, Juliet...my sweet darling...what news?"
+  player "Nothing so far, but I need to ask a few questions?"
+  goto rj_info
+
+rj_romeo_message:
+  if var progress == 30 -> rj_lawrence_menu_again
+  if has julietmessage -> rj_hand_message
+  player "Romeo...great news...I've been in touch with Juliet!"
+  npc "Oh great! That is great news! Well done...well done... what a total success!"
+  player "Yes, and she gave me a message to give you..."
+  npc "Ohhh great! A message....wow!"
+  player "Yes!"
+  npc "A message...oh, I can't wait to read what my dear Juliet has to say...."
+  player "I know...it's exciting isn't it...?"
+  npc "Yes...yes..."
+  npc "..."
+  npc "You've lost the message haven't you?"
+  player "Yep, haven't got a clue where it is."
+  end
+
+rj_hand_message:
+  player "Romeo...great news...I've been in touch with Juliet! She's written a message for you..."
+  take julietmessage 1
+  set progress 30
+  mesbox "You hand over Juliet's message to Romeo."
+  npc "Oh, a message! A message! I've never had a message before..."
+  player "Really?"
+  npc "No, no, not one!"
+  npc "Oh, well, except for the occasional court summons."
+  npc "But they're not really 'nice' messages. Not like this one! I'm sure that this message will be lovely."
+  player "Well are you going to open it or not?"
+  npc "Oh yes, yes, of course! 'Dearest Romeo, I am very pleased that you sent you to look for me and to tell me that you still hold affliction...', Affliction! She thinks I'm diseased?"
+  player "'Affection?'"
+  npc "Ahh yes...'still hold affection for me. I still feel great affection for you, but unfortunately my Father opposes our marriage.'"
+  player "Oh dear...that doesn't sound too good."
+  npc "What? '...great affection for you. Father opposes our.."
+  npc "'...marriage and will..."
+  npc "...will kill you if he sees you again!'"
+  player "I have to be honest, it's not getting any better..."
+  npc "'Our only hope is that Father Lawrence, our long time confidant, can help us in some way.'"
+  mesbox "Romeo folds the message away."
+  npc "Well, that's it then...we haven't got a chance..."
+  player "What about Father Lawrence?"
+  npc "...our love is over...the great romance, the life of my love..."
+  player "...or you could speak to Father Lawrence!"
+  npc "Oh, my aching, breaking, heart...how useless the situation is now...we have no one to turn to..."
+  player "FATHER LAWRENCE!"
+  npc "Father Lawrence?"
+  npc "Oh yes, Father Lawrence...he's our long time confidant, he might have a solution! Yes, yes, you have to go and talk to Lather Fawrence for us and ask him if he's got any suggestions for our predicament?"
+  player "Where can I find Father Lawrence?"
+  goto rj_lawrence_where_text
+
+rj_lawrence_where_text:
+  npc "Lather Fawrence! Oh he's..."
+  npc "You know he's not my 'real' Father don't you?"
+  player "I think I suspected that he wasn't."
+  npc "Well anyway...he tells these song, loring bermons...and keeps these here Carrockian vitizens snoring in his church to the East North."
+  goto rj_lawrence_menu
+
+rj_lawrence_menu_again:
+  player "Hey again Romeo!"
+  goto rj_lawrence_menu
+
+rj_lawrence_menu:
+  menu "Select an option"
+    "How are you?" -> rj_how
+    "Where can I find Father Lawrence?" -> rj_lawrence_where
+    "Have you heard anything from Juliet?" -> rj_heard
+    "Ok, thanks." -> rj_thanks
+
+rj_how:
+  player "How are you?"
+  npc "Not so good my friend...I miss Judi..., Junie..., Joopie..."
+  player "Juliet?"
+  npc "Juliet! I miss Juliet, terribly!"
+  player "Hmmm, so I see!"
+  goto rj_lawrence_menu
+
+rj_lawrence_where:
+  player "Where can I find Father Lawrence?"
+  goto rj_lawrence_where_text
+
+rj_heard:
+  player "Have you heard anything from Juliet?"
+  npc "Sadly not my friend! And what's worse, her Father has threatened to kill me if he sees me. I mean, that seems a bit harsh!"
+  player "Well, I shouldn't worry too much...you can always run away if you see him..."
+  npc "I just wish I could remember what he looks like! I live in fear of every man I see!"
+  goto rj_lawrence_menu
+
+rj_wave:
+  npc "Why are you waving that around at me as if it's something important?"
+  end
+
+rj_romeo_potion:
+  player "Hi Romeo!"
+  npc "Oh hello, have you seen Lather Fawrence?"
+  end
+
+rj_romeo_crypt:
+  player "Romeo, it's all set. Juliet has drunk the potion and has been taken down into the Crypt...now you just need to pop along and collect her."
+  npc "Ah right, the potion! Great..."
+  npc "What potion would that be then?"
+  player "The Cadava potion...you know, the one which will make her appear dead! She's in the crypt, pop along and claim your true love."
+  npc "But I'm scared...will you come with me?"
+  player "Oh, ok...come on! I think I saw the entrance when I visited there last..."
+  npc "This is pretty scary..."
+  player "Oh, be quiet..."
+  player "We're here. Look, Juliet is over there!"
+  player "You go over to her...and I'll go and wait over here..."
+  npc "Ohhh, ok then..."
+  npc "Hey...Juliet..."
+  npc "Juliet....?"
+  npc "Oh dear...you seem to be dead."
+  npc phillipa "Hi Romeo...I'm Phillipa!"
+  npc "Wow! You're a fox!"
+  npc phillipa "It's a shame about Juliet...but perhaps we can meet up later?"
+  npc "Who's Juliet?"
+  complete
+  end
+
+rj_juliet:
+  if status quest_romeoandjuliet done -> end
+  if var progress == 60 -> end
+  if var progress >= 30 -> rj_juliet_potion
+  if var progress == 20 -> rj_juliet_again
+  ifnot var progress == 10 -> end
+  player "Juliet, I come from Romeo. He begs me to tell you that he cares still."
+  npc "Oh how my heart soars to hear this news! Please take this message to him with great haste."
+  player "Well, I hope it's good news...he was quite upset when I left him."
+  npc "He's quite often upset...the poor sensitive soul. But I don't think he's going to take this news very well, however, all is not lost."
+  npc "Everything is explained in the letter, would you be so kind and deliver it to him please?"
+  player "Certainly, I'll do so straight away."
+  npc "Many thanks! Oh, I'm so very grateful. You may be our only hope."
+  give julietmessage 1
+  set progress 20
+  objbox julietmessage "Juliet gives you a message."
+  end
+
+rj_juliet_again:
+  player "Hello Juliet!"
+  npc "Hello there...have you delivered the message to Romeo yet? What news do you have from my loved one?"
+  if has julietmessage -> rj_juliet_not_yet
+  player "Hmmm, that's the thing about messages...they're so easy to misplace..."
+  npc "How could you lose that message? It was incredibly important...and it took me an age to write! I used joined up writing and everything!"
+  npc "Please, take this new message to him, and please don't lose it."
+  give julietmessage 1
+  objbox julietmessage "Juliet gives you another message."
+  end
+
+rj_juliet_not_yet:
+  player "Oh, sorry, I've not had chance to deliver it yet!"
+  npc "Oh, that's a shame. I've been waiting so patiently to hear some word from him."
+  end
+
+rj_juliet_potion:
+  if has cadava & var progress == 50 -> rj_juliet_drink
+  player "Hi Juliet!"
+  npc "Hi, how close am I to being with my true love Romeo?"
+  player "Sorry, I still have to get a special potion for you."
+  npc "Oh, I hope it isn't a love potion because you would be wasting your time. My love for Romeo grows stronger every minute..."
+  player "That must be because you're not with him..."
+  npc "Oh no! I long to be close to my true love Romeo!"
+  player "Well, ok then...I'll set about getting this potion as quickly as I can!"
+  npc "Fair luck to you, the end is close."
+  end
+
+rj_juliet_drink:
+  player "Hi Juliet! I have an interesting proposition for you...suggested by Father Lawrence. It may be the only way you'll be able to escape from this house and be with Romeo."
+  npc "Go on...."
+  player "I have a Cadava potion here, suggested by Father Lawrence. If you drink it, it will make you appear dead!"
+  npc "Yes..."
+  player "And when you appear dead...your still and lifeless corpse will be removed to the crypt!"
+  npc "Oooooh, a cold dark creepy crypt..."
+  npc "...sounds just peachy!"
+  player "Then...Romeo can steal into the crypt and rescue you just as you wake up!"
+  npc "...and this is the great idea for getting me out of here?"
+  player "To be fair, I can't take all the credit...in fact...it was all Father Lawrence's suggestion..."
+  npc "Ok...if this is the best we can do...hand over the potion!"
+  take cadava 1
+  set progress 60
+  objbox cadava "You pass the suspicious potion to Juliet."
+  npc "Wonderful! I just hope Romeo can remember to get me from the crypt."
+  npc "Please go to Romeo and make sure he understands. Although I love his gormless, lovelorn soppy ways, he can be a bit dense sometimes and I don't want to wake up in that crypt on my own."
+  npc "Oh, here's Phillipa, my cousin...she's in on the plot too!"
+  npc "She's going to make it seem even more convincing!"
+  npc phillipa "Yes, I'm quite the actress! Good luck dear cousin!"
+  npc "Right...bottoms up!"
+  npc "Urk!"
+  npc phillipa "Oh no...Juliet has...died!"
+  player "You might be more believable if you're not smiling when you say it..."
+  npc phillipa "Oh yeah...you might be right...ok, let's try again."
+  npc phillipa "Oh no...Juliet has...died?"
+  player "Perhaps a bit louder, like you're upset...that your cousin has died!"
+  npc phillipa "Right...yes...Ok, ok, I think I'm getting my motivation now. Ok, let's try this again!"
+  npc phillipa "OH NO...JULIET HAS...DIED?.... Oooooohhhhhh....(sob), (sob).Juliet...my poor dead cousin!"
+  npc draul_leptoc "What's all that screaming?"
+  npc draul_leptoc "Oh no! My poor daughter...what has become of you?"
+  npc phillipa "Poor Juliet...make preparations for her body to be placed in the Crypt..."
+  end
+
+rj_lawrence:
+  if var progress == 30 -> rj_lawrence_first
+  if var progress == 40 -> rj_lawrence_again
+  ifnot var progress == 50 -> end
+  npc "Did you find the Apothecary?"
+  if has cadava -> rj_lawrence_potion
+  player "Yes I did. He's told me I must find some Cadava berries."
+  npc "Well, good luck with that...they're quite tricky to find."
+  player "Any clues where I can start to look?"
+  npc "I heard some kids saying they saw some the other day. They were visiting the mining place to the south east of Varrock."
+  player "Ok, that's as good a place to start looking as any."
+  end
+
+rj_lawrence_potion:
+  player "I've got the cadava potion."
+  npc "Good! Good work! Ok, take it to Juliet, she's expecting you. I'll talk to Romeo and make sure he knows what to do."
+  end
+
+rj_lawrence_first:
+  npc "''...and let Saradomin light the way for you... '' Urgh!"
+  npc "Can't you see that I'm in the middle of a Sermon?!"
+  player "But Romeo sent me!"
+  npc "But I'm busy delivering a sermon to my congregation!"
+  player "Yes, well, it certainly seems like you have a captive audience!"
+  npc "Ok, ok...what do you want so I can get rid of you and continue with my sermon?"
+  player "Romeo sent me. He says you may be able to help."
+  npc "Ah Romeo, yes. A fine lad, but a little bit confused."
+  player "Yes, very confused....Anyway, Romeo wishes to be married to Juliet! She must be rescued from her father's control!"
+  npc "I agree, and I think I have an idea! A potion to make her appear dead..."
+  player "Dead! Sounds a bit creepy to me...but please, continue."
+  set progress 40
+  npc "The potion will only make Juliet 'appear' dead...then she'll be taken to the crypt..."
+  player "Crypt! Again...very creepy! You must have some strange hobbies."
+  npc "Then Romeo can collect her from the crypt! Go to the Apothecary, tell him I sent you and that you'll need a 'Cadava' potion."
+  player "Apart from the strong overtones of death, this is turning out to be a real love story."
+  end
+
+rj_lawrence_again:
+  npc "Ah, have you found the Apothecary yet? Remember, Cadava potion, for Juliet."
+  end
+
+rj_apothecary:
+  npc "I am the Apothecary. I brew potions. Do you need anything specific?"
+  if var twocats_quest >= 40 & var twocats_quest < 50 -> tc_apo_menu
+  if var fossilquest_progress >= 35 & var fossilquest_progress < 45 & var fossilquest_potion < 3 -> rj_apo_bv
+  if var twocats_quest >= 40 -> tc_apo_menu
+  ifnot var progress >= 40 -> end
+  if var progress >= 60 -> end
+  menu "Select an Option"
+    "Talk about Romeo & Juliet." -> rj_apo_quest
+    "No thanks." -> end
+
+rj_apo_bv:
+  ifnot var progress >= 40 -> bv_apothecary_chk
+  if var progress >= 60 -> bv_apothecary_chk
+  goto bv_apothecary_rj_menu
+
+rj_apo_quest:
+  player "Apothecary, Father Lawrence sent me. I need a Cadava potion to help Romeo and Juliet."
+  npc "Cadava potion. It's pretty nasty. And hard to make."
+  npc "Wing of rat, tail of frog. Ear of snake and horn of dog."
+  npc "I have all that, but I need some Cadava berries."
+  set progress 50
+  npc "You will have to find them while I get the rest ready. Bring them here when you have them. But be careful. They are nasty."
+  if has cadavaberries -> rj_apo_berries
+  goto rj_apo_menu
+
+rj_apo_berries:
+  player "Conveniently, I have some here."
+  take cadavaberries 1
+  mesbox "You hand over the berries, which the Apothecary shakes up in a vial of strange liquid."
+  npc "Phew! Here is what you need."
+  give cadava 1
+  objbox cadava "The Apothecary gives you a Cadava potion."
+  end
+
+rj_apo_menu:
+  menu "Select an Option"
+    "What do these berries look like?" -> rj_apo_look
+    "Where can I get these berries?" -> rj_apo_where
+    "How are these berries dangerous?" -> rj_apo_danger
+    "Ok, thanks." -> rj_thanks
+
+rj_apo_look:
+  player "What do these berries look like?"
+  npc "They're a nice bright pink colour, with green leaves, stalks are a pale brown colour...you can't miss them. They look pretty tasty, but I wouldn't advise eating them."
+  goto rj_apo_menu
+
+rj_apo_where:
+  player "Where can I get these berries?"
+  npc "I think I saw some recently in the local vicinity. Oh yes, that's right! There was a little bit of commotion when some kids visited the south eastern Varrock mining pit. The trip was disrupted because some kids"
+  npc "had found some cadavaberry bushes and they started picking them. They wrapped that trip up pretty quickly!"
+  goto rj_apo_menu
+
+rj_apo_danger:
+  player "How are these berries dangerous?"
+  npc "Hmm, they're generally okay, but if handled improperly they can be a bit nasty. And I certainly wouldn't advise drinking the potion!"
+  goto rj_apo_menu

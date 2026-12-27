@@ -1,0 +1,143 @@
+# The Port Sarim - Musa Point ships. Captain Tobias, Seaman Lorris and Seaman Thresnor show their _1op views (multivar sailing_intro 0..14,
+# osrs-dumps rev 241 dump.npc: Talk-to, Travel) to every account, as does the customs officer at Musa Point. Fare 30 coins both ways
+# (wiki Seaman Lorris, Customs officer). Talk-to lines: wiki Transcript:Seaman Lorris and Transcript:Customs officer (before Pirate's
+# Treasure: the search, rum confiscated; after: the plantation worker line, rum still confiscated on a spot inspection). Travel (op 3):
+# OpenRune db69cb0 KaramjaFerryScript.kt payAndSail, the wiki's Pay-Fare transcript (no search on the right-click; the wiki Karamjan rum
+# page: travelling with the customs officer confiscates it, so Travel confiscates rum too before boarding). The voyage: OpenRune
+# ShipTravel.kt sailFerry (delay 1 + 4, telejump to 2956,3146 or 3029,3217). Karamja gloves, the Ring of Charos(a) and The Pandemonium
+# do not exist. The transcript's one-option menu before the confiscation is a player line (the quest source takes menus of 2 or more).
+
+on talk captain_tobias_1op -> sailor
+on talk seaman_lorris_1op -> sailor
+on talk seaman_thresnor_1op -> sailor
+on opnpc captain_tobias_1op "Travel" -> sail_musa
+on opnpc seaman_lorris_1op "Travel" -> sail_musa
+on opnpc seaman_thresnor_1op "Travel" -> sail_musa
+on talk customs_officer_1op -> customs
+on opnpc customs_officer_1op "Travel" -> customs_travel
+
+sailor:
+  npc "Hello there. Do you want to go on a trip to Karamja? We can take you to Musa Point for only 30 coins."
+  menu
+    "Yes please." -> sailor_yes
+    "No, thank you." -> sailor_no
+
+sailor_no:
+  player "No, thank you."
+  end
+
+sailor_yes:
+  ifnot has coins 30 -> sailor_poor
+  player "Yes please."
+  goto sail_musa
+
+sailor_poor:
+  player "Oh dear, I don't seem to have enough money."
+  end
+
+sail_musa:
+  ifnot has coins 30 -> fare_short
+  take coins 30
+  mes "You pay 30 coins and board the ship."
+  delay 5
+  tele 2956 3146 0
+  end
+
+fare_short:
+  mes "You do not have enough coins to pay passage, you need 30."
+  end
+
+customs:
+  npc "Can I help you?"
+  menu "Select an option"
+    "Can I journey on this ship?" -> customs_journey
+    "Does Karamja have unusual customs then?" -> customs_unusual
+
+customs_unusual:
+  player "Does Karamja have any unusual customs then?"
+  npc "I'm not that sort of customs officer."
+  end
+
+customs_journey:
+  player "Can I journey on this ship?"
+  if status quest_piratestreasure done -> customs_known
+  npc "You need to be searched before you can board."
+  goto customs_search_menu
+
+customs_search_menu:
+  menu "Select an option"
+    "Why?" -> customs_why
+    "Search away, I have nothing to hide." -> customs_search
+    "You're not putting your hands on my things!" -> customs_refuse
+
+customs_why:
+  player "Why?"
+  npc "Because Asgarnia has banned the import of intoxicating spirits."
+  goto customs_search_menu
+
+customs_refuse:
+  player "You're not putting your hands on my things!"
+  npc "You're not getting on this ship then."
+  end
+
+customs_search:
+  player "Search away, I have nothing to hide."
+  if has karamja_rum -> customs_smuggler
+  npc "Well you've got some odd stuff, but it's all legal. Now you need to pay a boarding charge of 30 coins."
+  goto customs_pay_menu
+
+customs_smuggler:
+  npc "Aha, trying to smuggle rum are we?"
+  goto customs_confiscate
+
+customs_confiscate:
+  player "Umm... it's for personal use?"
+  mes "The customs officer confiscates your rum."
+  take karamja_rum all
+  end
+
+customs_known:
+  if has karamja_rum -> customs_spot
+  npc "Hey, I know you, you work at the plantation."
+  npc "I don't think you'll try smuggling anything, you just need to pay a boarding charge of 30 coins."
+  goto customs_pay_menu
+
+customs_spot:
+  npc "Spot inspection. You don't mind do you?"
+  npc "Aha, trying to smuggle rum eh?"
+  goto customs_confiscate
+
+customs_pay_menu:
+  menu "Select an option"
+    "Ok." -> customs_ok
+    "Oh, I'll not bother then." -> customs_no
+
+customs_no:
+  player "Oh, I'll not bother then."
+  end
+
+customs_ok:
+  player "Ok."
+  ifnot has coins 30 -> customs_poor
+  goto sail_sarim
+
+customs_poor:
+  player "Oh dear, I don't seem to have enough money."
+  end
+
+customs_travel:
+  ifnot has coins 30 -> fare_short
+  if has karamja_rum -> travel_confiscate
+  goto sail_sarim
+
+travel_confiscate:
+  mes "The customs officer confiscates your rum."
+  take karamja_rum all
+  goto sail_sarim
+
+sail_sarim:
+  take coins 30
+  mes "You pay 30 coins and board the ship."
+  delay 5
+  tele 3029 3217 0
+  end

@@ -1,0 +1,285 @@
+# The Knight's Sword. Dialogue: wiki Transcript:The Knight's Sword (truth). Options the transcript lists without text (Thurgo's cape, Reldo's
+# trade, quest and job questions) are left out, so a menu with one sourced option is skipped. Mechanics: lostcity-content quest_squire
+# (portrait from Sir Vyvin's cupboard, two iron bars and a blurite ore make faladian_sword). Progress: 1 started, 2 spoken to Reldo, 3 pie
+# given to Thurgo, 4 squire told of the portrait, 5 portrait taken, 6 portrait given, 7 done (cache endstate). The cupboard's Open gives the
+# portrait directly (no open-cupboard loc change) and Sir Vyvin never catches the agent. The Giant Dwarf branches are absent (members quest).
+# Reldo's Talk-to lives in shield_of_arrav.qst (lostcity reldo.rs2 is one menu for both quests) and offers ks_reldo_imcando at progress 1.
+# Rewards: wiki The Knight's Sword, Rewards: 1 QP and 12,725 Smithing XP (cache row).
+quest quest_knightssword
+world redberry_pie iron_bar blurite_ore
+
+on talk squire -> ks_squire
+on talk thurgo -> ks_thurgo
+on oploc vyvincupboardshut "Open" -> ks_cupboard
+
+ks_squire:
+  if status quest_knightssword done -> end
+  if var progress >= 1 -> ks_squire_progress
+  npc "Hello. I am the squire to Sir Vyvin."
+  menu "Select an option"
+    "And how is life as a squire?" -> ks_life
+    "Wouldn't you prefer to be a squire for me?" -> ks_for_me
+
+ks_for_me:
+  player "Wouldn't you prefer to be a squire for me?"
+  npc "No, sorry, I'm loyal to Sir Vyvin."
+  end
+
+ks_life:
+  player "And how is life as a squire?"
+  npc "Well, Sir Vyvin is a good guy to work for, however, I'm in a spot of trouble today. I've gone and lost Sir Vyvin's sword!"
+  menu "Select an option"
+    "Do you know where you lost it?" -> ks_where
+    "I can make a new sword if you like..." -> ks_make
+    "Is he angry?" -> ks_angry
+
+ks_where:
+  player "Do you know where you lost it?"
+  npc "Well now, if I knew THAT it wouldn't be lost, now would it?"
+  menu "Select an option"
+    "Well, do you know the VAGUE AREA you lost it?" -> ks_vague
+    "I can make a new sword if you like..." -> ks_make
+    "Well, the kingdom is fairly abundant with swords..." -> ks_abundant
+    "Is he angry?" -> ks_angry
+
+ks_vague:
+  player "Well, do you know the VAGUE AREA you lost it in?"
+  npc "No. I was carrying it for him all the way from where he had it stored in Lumbridge. It must have slipped from my pack during the trip, and you know what people are like these days..."
+  npc "Someone will have just picked it up and kept it for themselves."
+  menu "Select an option"
+    "I can make a new sword if you like..." -> ks_make
+    "Well, the kingdom is fairly abundant with swords..." -> ks_abundant
+    "Well, I hope you find it soon." -> ks_hope
+
+ks_angry:
+  player "Is he angry?"
+  npc "He doesn't know yet. I was hoping I could think of something to do before he does find out, But I find myself at a loss."
+  menu "Select an option"
+    "Well, do you know the VAGUE AREA you lost it?" -> ks_vague
+    "I can make a new sword if you like..." -> ks_make
+    "Well, the kingdom is fairly abundant with swords..." -> ks_abundant
+    "Well, I hope you find it soon." -> ks_hope
+
+ks_abundant:
+  player "Well, the kingdom is fairly abundant with swords..."
+  npc "Yes. You can get bronze swords anywhere. But THIS isn't any old sword."
+  goto ks_heirloom
+
+ks_make:
+  player "I can make a new sword if you like..."
+  npc "Thanks for the offer. I'd be surprised if you could though."
+  goto ks_heirloom
+
+ks_heirloom:
+  npc "The thing is, this sword is a family heirloom. It has been passed down through Vyvin's family for five generations! It was originally made by the Imcando dwarves, who were"
+  npc "a particularly skilled tribe of dwarven smiths. I doubt anyone could make it in the style they do."
+  menu "Select an option"
+    "So would these dwarves make another one?" -> ks_dwarves
+    "Well I hope you find it soon." -> ks_hope
+
+ks_hope:
+  player "Well, I hope you find it soon."
+  npc "Yes, me too. I'm not looking forward to telling Vyvin I've lost it. He's going to want it for the parade next week as well."
+  end
+
+ks_dwarves:
+  player "So would these dwarves make another one?"
+  npc "I'm not a hundred percent sure the Imcando tribe exists anymore. I should think Reldo, the palace librarian in Varrock, will know; he has done a lot of research on the races of Gielinor."
+  npc "I don't suppose you could try and track down the Imcando dwarves for me? I've got so much work to do..."
+  if combat >= 20 -> ks_start
+  mesbox "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it. Your combat level is also lower than the recommended level of 20."
+  goto ks_start
+
+ks_start:
+  menu "Start The Knight's Sword quest?"
+    "Yes." -> ks_yes
+    "No." -> ks_no
+
+ks_no:
+  player "No. I've got lots of mining work to do."
+  npc "Oh man... I'm in such trouble..."
+  end
+
+ks_yes:
+  player "Ok, I'll give it a go."
+  set progress 1
+  npc "Thank you very much! As I say, the best place to start should be with Reldo..."
+  end
+
+ks_squire_progress:
+  npc "So how are you doing getting a sword?"
+  if var progress <= 2 -> ks_squire_looking
+  if var progress == 3 -> ks_squire_picture
+  if var progress == 4 -> ks_squire_no_picture
+  if var progress == 5 & has knights_portrait -> ks_squire_have_picture
+  if var progress == 5 -> ks_squire_no_picture
+  if has faladian_sword -> ks_squire_sword
+  if worn faladian_sword -> ks_squire_sword
+  player "I've found a dwarf who will make the sword. I've just got to find the materials for it now!"
+  npc "Please hurry!"
+  end
+
+ks_squire_looking:
+  player "I'm looking for Imcando dwarves to help me."
+  npc "Please try and find them quickly... I am scared Sir Vyvin will find out!"
+  end
+
+ks_squire_picture:
+  player "I've found an Imcando dwarf but he needs a picture of the sword before he can make it."
+  npc "A picture eh? Hmmm.... The only one I can think of is in a small portrait of Sir Vyvin's father... Sir Vyvin keeps it in a cupboard in his room I think."
+  set progress 4
+  player "Ok, I'll try and get that then."
+  npc "Please don't let him catch you! He MUSTN'T know what happened!"
+  end
+
+ks_squire_no_picture:
+  player "I didn't get the picture yet."
+  npc "Please try and get it quickly... I am scared Sir Vyvin will find out!"
+  end
+
+ks_squire_have_picture:
+  player "I have the picture. I'll just take it to the dwarf now!"
+  npc "Please hurry!"
+  end
+
+ks_squire_sword:
+  player "I have retrieved your sword for you."
+  ifnot has faladian_sword -> ks_squire_unequip
+  npc "Thank you, thank you, thank you! I was seriously worried I would have to own up to Sir Vyvin!"
+  take faladian_sword 1
+  mesbox "You give the sword to the squire."
+  complete
+  end
+
+ks_squire_unequip:
+  npc "So can you un-equip it and hand it over to me now please?"
+  end
+
+ks_reldo_imcando:
+  player "What do you know about the Imcando dwarves?"
+  npc "The Imcando dwarves, you say? Let's see..."
+  npc "Ah, yes... For many hundreds of years, they were the world's most skilled smiths. They used secret smithing knowledge passed down from generation to generation."
+  npc "Unfortunately, about a century ago, the once thriving group was wiped out during the barbarian invasions of that time."
+  npc "I believe a few of them survived, but with the bulk of their population destroyed, their numbers dwindled even further. If any are left now, they'll no doubt keep to themselves."
+  npc "However, I have heard tales of their love for redberry pie. Perhaps one of those could convince one to reveal their true heritage."
+  set progress 2
+  player "So I just go around offering random dwarves redberry pie?"
+  npc "Well, not totally random. Apparently some of the surviving Imcando made a home for themselves near the cliffs on the Asgarnian southern peninsula. That would be a good place to start."
+  end
+
+ks_thurgo:
+  if status quest_knightssword done -> ks_thurgo_thanks
+  if var progress == 6 -> ks_thurgo_materials
+  if var progress >= 3 -> ks_thurgo_sword
+  ifnot var progress == 2 -> ks_thurgo_old
+  if has redberry_pie -> ks_thurgo_pie_menu
+  goto ks_thurgo_old
+
+ks_thurgo_old:
+  player "Are you an Imcando dwarf? I need a special sword."
+  npc "I don't talk about that sort of thing anymore. I'm getting old."
+  player "I'll come back another time."
+  end
+
+ks_thurgo_pie_menu:
+  menu "Select an option"
+    "Are you an Imcando dwarf? I need a special sword." -> ks_thurgo_imcando
+    "Would you like a redberry pie?" -> ks_thurgo_pie
+
+ks_thurgo_imcando:
+  player "Are you an Imcando dwarf? I need a special sword."
+  npc "I don't talk about that sort of thing anymore. I'm getting old."
+  menu "Select an option"
+    "Would you like a redberry pie?" -> ks_thurgo_pie
+    "I'll come back another time." -> ks_thurgo_later
+
+ks_thurgo_later:
+  player "I'll come back another time."
+  end
+
+ks_thurgo_pie:
+  player "Would you like a redberry pie?"
+  mesbox "You see Thurgo's eyes light up."
+  npc "I'd never say no to a redberry pie! We Imcando dwarves love them - they're GREAT!"
+  take redberry_pie 1
+  set progress 3
+  objbox redberry_pie "You hand over the pie."
+  objbox redberry_pie "Thurgo eats the pie."
+  objbox redberry_pie "Thurgo pats his stomach."
+  npc "By Guthix! THAT was good pie! Anyone who makes pie like THAT has got to be alright!"
+  player "Can you make a special sword for me?"
+  npc "Well, after bringing me my favorite food I guess I should give it a go. What sort of sword is it?"
+  player "I need you to make a sword for one of Falador's knights. He had one which was passed down through five generations, but his squire has lost it."
+  player "So we need an identical one to replace it."
+  npc "A knight's sword eh? Well, I'd need to know exactly how it looked before I could make a new one."
+  npc "All the Faladian knights used to have swords with unique designs according to their position. Could you bring me a picture or something?"
+  player "I'll go and ask his squire and see if I can find one."
+  end
+
+ks_thurgo_sword:
+  player "About that sword..."
+  npc "Have you got a picture of the sword for me yet?"
+  if has knights_portrait -> ks_thurgo_portrait
+  player "Sorry, not yet."
+  npc "Well, come back when you do."
+  end
+
+ks_thurgo_portrait:
+  player "I have found a picture of the sword I would like you to make."
+  take knights_portrait 1
+  set progress 6
+  objbox knights_portrait "You give the Portrait to Thurgo. Thurgo studies the portrait."
+  npc "You'll need to get me some stuff to make this. I'll need two iron bars to make the sword, to start with. I'll also need an ore called blurite."
+  npc "Blurite is useless for making actual weapons, except crossbows, but I'll need some as decoration for the hilt."
+  npc "It is a fairly rare ore. The only place I know to get it is under this cliff here, but it is guarded by a very powerful ice giant."
+  npc "Most of the rocks in that cliff are pretty useless, and don't contain much of anything, but there's DEFINITELY some blurite in there."
+  npc "You'll need a little bit of mining experience to be able to find it."
+  player "Okay. I'll go and find them then."
+  end
+
+ks_thurgo_materials:
+  player "Can you make that replacement sword now?"
+  npc "How are you doing finding those sword materials?"
+  if has blurite_ore & has iron_bar 2 -> ks_thurgo_make
+  if has iron_bar 2 -> ks_thurgo_no_blurite
+  if has blurite_ore -> ks_thurgo_no_bars
+  player "I don't have any of them yet."
+  npc "Well, I need a blurite ore and two iron bars. The only place I know to get blurite is under this cliff here, but it is guarded by a very powerful ice giant."
+  end
+
+ks_thurgo_no_blurite:
+  player "I don't have any blurite ore yet."
+  npc "Better go get some then, huh? The only place I know to get it is under this cliff here, but it is guarded by a very powerful ice giant."
+  end
+
+ks_thurgo_no_bars:
+  player "I don't have two iron bars."
+  npc "Better go get some then, huh?"
+  end
+
+ks_thurgo_make:
+  player "I have them right here."
+  take blurite_ore 1
+  take iron_bar 2
+  give faladian_sword 1
+  objbox faladian_sword "You give the blurite ore and iron bars to Thurgo. Thurgo makes you a sword."
+  player "Thank you very much!"
+  npc "Just remember to call in with more pie some time!"
+  end
+
+ks_thurgo_thanks:
+  player "Thanks for making that sword for me!"
+  npc "You're welcome - thanks for the pie!"
+  end
+
+ks_cupboard:
+  ifnot var progress >= 4 & var progress <= 5 -> ks_cupboard_nothing
+  if owns knights_portrait -> ks_cupboard_nothing
+  give knights_portrait 1
+  set progress 5
+  mesbox "You find a small portrait in here which you take."
+  end
+
+ks_cupboard_nothing:
+  mes "Nothing interesting happens."
+  end

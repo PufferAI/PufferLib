@@ -50,6 +50,11 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+if [ "$ENV" = "osrs_world" ] && { [ "$USE_GPU_ENV" = 1 ] || [ "$MODE" = web ]; }; then
+    echo "Error: osrs_world uses a CPU simulation with native CUDA training or a local --cpu spectator" >&2
+    exit 1
+fi
+
 if [ "$ENV" = "robot_arm" ]; then
     USE_GPU_ENV=1
     case "${MODE:-native}" in
@@ -88,8 +93,6 @@ if [ "$PLATFORM" = "Linux" ]; then
     STANDALONE_LDFLAGS=(-lGL)
 else
     RAYLIB_NAME='raylib-5.5_macos'
-    OMP_PREFIX="$(brew --prefix libomp)"
-    OMP_FLAGS=(-Xclang -fopenmp -I"$OMP_PREFIX/include" -L"$OMP_PREFIX/lib" -lomp)
     OMP_LIB=-lomp
     SANITIZE_FLAGS=()
     STANDALONE_LDFLAGS=(-framework Cocoa -framework IOKit -framework CoreVideo -framework OpenGL)
@@ -123,6 +126,15 @@ if [ "$MODE" = "web" ]; then
     download "$RAYLIB_NAME" "$RAYLIB_URL/$RAYLIB_NAME.zip"
 else
     download "$RAYLIB_NAME" "$RAYLIB_URL/$RAYLIB_NAME.tar.gz"
+fi
+
+if [ "$ENV" = "osrs_world" ] && [ "$MODE" = cpu ]; then
+    exec bash ocean/osrs/tools/world_view.sh --build-only
+fi
+
+if [ "$PLATFORM" != "Linux" ]; then
+    OMP_PREFIX="$(brew --prefix libomp)"
+    OMP_FLAGS=(-Xclang -fopenmp -I"$OMP_PREFIX/include" -L"$OMP_PREFIX/lib" -lomp)
 fi
 
 RAYLIB_A="$RAYLIB_NAME/lib/libraylib.a"
@@ -208,6 +220,10 @@ fi
 EXTRA_CFLAGS+=(-DPUFFER_${ENV^^})
 
 case "$ENV" in
+    osrs_world)
+        python3 ocean/osrs/scripts/world_tables.py
+        OSRS_ASSET_MANIFEST=ocean/osrs_world/world_assets.json bash ocean/osrs/scripts/setup-data.sh
+        ;;
     osrs_*)
         python3 ocean/osrs/scripts/osrs_asset_manifest.py generate-c-header \
             ocean/osrs/asset_manifest.json \
@@ -489,6 +505,11 @@ if [ "$MODE" = "native" ]; then
     fi
     OSRS_RENDER_OBJECT=""
     case "$ENV" in
+        osrs_world)
+            # Clang accepts the C99 array designators in the content tables.
+            ENV_COMPILE_FLAGS+=(-ccbin clang++ -allow-unsupported-compiler -Xcompiler=-march=native)
+            if [ -z "$DEBUG" ]; then ENV_COMPILE_FLAGS+=(-Xcompiler=-O3); fi
+            ;;
         osrs_*)
             OSRS_RENDER_OBJECT="build/osrs_puffer_render.o"
             ENV_COMPILE_FLAGS+=(-DOSRS_PUFFER_RENDER)

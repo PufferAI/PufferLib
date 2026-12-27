@@ -1,0 +1,31 @@
+# The Cooks' Guild door (lostcity skill_cooking cooking_guild.rs2 [oploc1,chefdoor]): from outside it wants Cooking 32 and a chef's hat
+# worn (the head chef turns the agent away otherwise); from inside it lets out. The wiki Cooks' Guild also lets in the cooking cape and
+# its trimmed version and Varrock armour 3 and 4 in place of the hat.
+# Not built: the golden chef's hat (an event item), the door's open-and-close animation.
+
+on oploc fai_varrock_cook_guild_door "Open" -> cg_door
+
+cg_door:
+  if axis -> cg_pass
+  ifnot stat cooking >= 32 -> cg_level
+  if worn chefs_hat -> cg_pass
+  if worn skillcape_cooking -> cg_pass
+  if worn skillcape_cooking_trimmed -> cg_pass
+  if worn varrock_armour_hard -> cg_pass
+  if worn varrock_armour_elite -> cg_pass
+  npc head_chef "You can't come in here unless you're wearing a chef's hat."
+  end
+
+cg_level:
+  mes "You need a cooking level of 32 to enter the Chef's Guild."
+  if worn chefs_hat -> cg_level_hat
+  npc head_chef "Sorry. Only the finest chefs are allowed in here. Get your cooking level up to 32 and come back wearing a chef's hat."
+  end
+
+cg_level_hat:
+  npc head_chef "Sorry. Only the finest chefs are allowed in here. Get your cooking level up to 32."
+  end
+
+cg_pass:
+  pass
+  end

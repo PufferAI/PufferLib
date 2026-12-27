@@ -533,20 +533,28 @@ static inline void osrs_consume_recoil_charges(Player* defender, int recoil_dama
     osrs_refresh_player_equipment(defender);
 }
 
-static inline void osrs_tick_special_regen(Player* player) {
-    osrs_ensure_player_equipment(player);
-    if (player->special_energy >= 100) {
-        player->item_effect_state.special_regen_ticks = 0;
+static inline int osrs_dharok_max_hit(int max_hit, int base_hp, int current_hp) {
+    int missing_hp = base_hp > current_hp ? base_hp - current_hp : 0;
+    return max_hit * (10000 + base_hp * missing_hp) / 10000;
+}
+
+/** One tick of special energy regeneration (wiki Special attacks: 10% per 50 ticks, per 25 with Lightbearer). */
+static inline void osrs_special_regen_step(int* energy, int* ticks, OsrsSpecRegenMode mode) {
+    if (*energy >= 100) {
+        *ticks = 0;
         return;
     }
-
-    int regen_interval = player->equipment_effect_profile.spec_regen_mode ==
-        OSRS_SPEC_REGEN_MODE_LIGHTBEARER ? OSRS_SPEC_REGEN_LIGHTBEARER : OSRS_SPEC_REGEN_INTERVAL;
-    player->item_effect_state.special_regen_ticks += 1;
-    if (player->item_effect_state.special_regen_ticks >= regen_interval) {
-        player->special_energy = clamp(player->special_energy + OSRS_SPEC_REGEN_AMOUNT, 0, 100);
-        player->item_effect_state.special_regen_ticks = 0;
+    *ticks += 1;
+    if (*ticks >= (mode == OSRS_SPEC_REGEN_MODE_LIGHTBEARER ? OSRS_SPEC_REGEN_LIGHTBEARER : OSRS_SPEC_REGEN_INTERVAL)) {
+        *energy = clamp(*energy + OSRS_SPEC_REGEN_AMOUNT, 0, 100);
+        *ticks = 0;
     }
+}
+
+static inline void osrs_tick_special_regen(Player* player) {
+    osrs_ensure_player_equipment(player);
+    osrs_special_regen_step(&player->special_energy, &player->item_effect_state.special_regen_ticks,
+                            player->equipment_effect_profile.spec_regen_mode);
 }
 
 #endif

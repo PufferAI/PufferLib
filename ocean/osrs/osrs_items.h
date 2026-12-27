@@ -66,6 +66,21 @@ typedef struct {
 
 #include "osrs_items_generated.h"
 
+/* The world also resolves specials for weapons outside the fixed encounter
+ * gear table. These keys name combat effects, not extra ITEM_DATABASE rows. */
+enum {
+    ITEM_ABYSSAL_DAGGER_BH = NUM_ITEMS,
+    ITEM_ABYSSAL_DAGGER_BH_P_PLUS_PLUS,
+    ITEM_DRAGON_MACE_BH,
+    ITEM_GRANITE_MAUL_ORNATE,
+    ITEM_VESTAS_BLIGHTED,
+    ITEM_DRAGON_WARHAMMER,
+    ITEM_SARADOMIN_SWORD,
+    ITEM_TONALZTICS_OF_RALOS,
+    OSRS_COMBAT_ITEM_COUNT,
+};
+static_assert((int)OSRS_COMBAT_ITEM_COUNT <= (int)ITEM_NONE, "combat key overlaps ITEM_NONE");
+
 static inline const Item* get_item(uint8_t item_index) {
     if (item_index >= NUM_ITEMS) return NULL;
     return &ITEM_DATABASE[item_index];
@@ -142,5 +157,20 @@ static inline uint8_t osrs_suppress_shield_for_two_handed_weapon(
 #define STAT_NORM_PRAYER 10.0f
 #define STAT_NORM_SPEED 10.0f
 #define STAT_NORM_RANGE 15.0f
+
+/* Cache objs that autocast the Ancient Magicks (wiki Autocast, Ancient Magicks; OpenRune AutocastWeapons.AncientAutocastWeapons, osrs-dumps
+   symbols/obj.sym): Ancient staff, the ancient sceptres, Thammaron's and Accursed sceptre (a), Blue Moon spear, master, dragon hunter and
+   kodai wands, the nightmare staves, their beta, bounty and deadman variants. Ahrim's staff is left out (wiki: only with the full Ahrim's set
+   and the amulet of the damned). Sorted. */
+static const uint16_t OSRS_ANCIENT_AUTOCAST_OBJS[] = {
+    4675, 6914, 20560, 21006, 22555, 23626, 24422, 24424, 24425, 25489, 25490, 25491, 25492, 25517, 27624, 27626, 27665, 27679, 27788,
+    28260, 28262, 28264, 28266, 28473, 28474, 28475, 28476, 28988, 29602, 29609, 29849, 30070,
+};
+
+static inline int osrs_obj_ancient_autocast(uint16_t obj) {
+    for (size_t k = 0; k < sizeof(OSRS_ANCIENT_AUTOCAST_OBJS) / sizeof(OSRS_ANCIENT_AUTOCAST_OBJS[0]); k++)
+        if (OSRS_ANCIENT_AUTOCAST_OBJS[k] == obj) return 1;
+    return 0;
+}
 
 #endif

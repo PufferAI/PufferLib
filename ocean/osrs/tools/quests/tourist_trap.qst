@@ -1,0 +1,2812 @@
+# The Tourist Trap. Dialogue and mechanics from lostcity-content 65b754f scripts/quests/quest_desertrescue (quest_desertrescue.rs2, irena.rs2,
+# mercenary_captain.rs2, mercenary.rs2, camp_guard.rs2, mining_slave.rs2, captain_siad.rs2, al_shabim.rs2, bedabin_nomad_guard.rs2, ana.rs2,
+# mine_cart_driver.rs2, desertrescue.constant) and areas/area_alkharid/scripts/shantay_pass.rs2, checked against wiki The Tourist Trap
+# (walkthrough, rewards) for the OSRS rework: the views are the cache's tourtrap_qip multinpcs and multilocs on their varbits, the cell window
+# bends and the agent escapes over the rocks and the cliff, the winch bucket and winch, the flatback cart.
+# Stages (desertrescue.constant): 1 started, 3 approached the captain, 4 killed him, 5 entered the camp, 6 spoke to the slave, 7 freed him,
+# 8 traded clothes, 9 entered the mine, 10 the guard wants a pineapple, 11 Bedabin key, 12 plans, 13 shown to Al Shabim, 14 dart tip, 15 dart,
+# 16 learned darts (pineapple), 17 pineapple given, 18 rode the mine cart, 19 Ana in a barrel, 20 Ana on the mine cart, 21 Ana retrieved,
+# 22 Ana on the lift, 24 Ana from the barrel (the winch hands her over: the winchside barrel multiloc has no view at value 0, so the obs
+# never lists it, and stage 23 is skipped), 25 Ana on the cart, 26 escaped, 27 Ana home, 28 first skill, 30 done.
+# Rewards: wiki The Tourist Trap ==Rewards==: 2 QP (cache row), 4,650 xp in two picks of Agility, Fletching, Smithing or Thieving (Irena),
+# 6 bronze darts (Al Shabim), the wrought iron key (Ana), the slave robes kept.
+# Coordinates: lostcity desertrescue.constant (prison 3285,3034, lower mine cart 3303,9417), the teleports of quest_desertrescue.rs2, world.bin
+# placements. The underground landing is north of the exit doors (3278,9427): world.bin has no door state for the landing pocket below them.
+quest quest_touristtrap
+var tt_bet 3
+var tt_punish 2
+var tt_dump 2
+var tt_find_shabim 1
+var tt_spoke_shabim 1
+var tt_sailing 1
+var tt_distracted 1
+var tt_tent 1
+var tt_locks 2
+var tt_ana_mc 1
+var tt_ana_lift 1
+var tt_ready 1
+var tt_roll 3
+objset tt_pickaxes bronze_pickaxe iron_pickaxe steel_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+world desert_shirt desert_robe desert_boots bronze_bar hammer feather shantay_pass coins
+area tt_camp 3274 3011 3306 3043 0
+area tt_mine 3264 9408 3327 9471 0
+area tt_shantay 3300 3109 3314 3122 0
+area tt_cave_guard 3274 9413 3284 9423 0
+area tt_winch_guard 3290 9422 3293 9424 0
+area tt_lower_cart 3300 9414 3306 9420 0
+area tt_cell 3284 3031 3287 3037 0
+area tt_camp_up 3274 3011 3306 3043 1
+area tt_tent 3167 3046 3172 3049 0
+
+on oploc shantay_pass_henge_doorway "Go-through" -> tt_shantay_gate
+on talk shantay_guard_still -> tt_shantay_guard
+on opnpc shantay_guard_still "Pass" -> tt_shantay_pass
+on talk irena -> tt_irena
+on talk tourtrap_qip_irena_happy -> tt_irena
+on oploc anatracks1 "Search" -> tt_tracks
+on talk desertminingcaptain -> tt_capt
+on opnpc desertminingcaptain "Watch" -> tt_capt_watch
+on kill desertminingcaptain -> tt_capt_killed
+on talk tourtrap_qip_desert_mining_merc_1 -> tt_merc
+on talk tourtrap_qip_desert_mining_merc_2 -> tt_merc
+on talk tourtrap_qip_desert_mining_merc_3 -> tt_merc
+on talk tourtrap_qip_desert_mining_merc_4 -> tt_merc
+on talk tourtrap_qip_desert_mining_guard_1 -> tt_guard
+on talk tourtrap_qip_desert_mining_guard_2 -> tt_guard
+on talk tourtrap_qip_desert_mining_guard_3 -> tt_guard
+on talk tourtrap_qip_desert_mining_guard_4 -> tt_guard
+on talk tourtrap_qip_desert_mining_guard_5 -> tt_guard
+on talk tourtrap_qip_desert_mining_guard_6 -> tt_guard
+on talk tourtrap_qip_desert_mining_guard_still_1 -> tt_guard
+on talk tourtrap_qip_desert_mining_guard_still_2 -> tt_guard
+on talk tourtrap_qip_desert_mining_guard_still_3 -> tt_guard
+on talk tourtrap_qip_rowdy_desert_mining_guard_1 -> tt_guard
+on usenpc tentipineapple tourtrap_qip_desert_mining_guard_still_2 -> tt_pineapple_give
+on usenpc tentipineapple tourtrap_qip_desert_mining_guard_still_3 -> tt_pineapple_give
+on oploc miningcampgateclosedl "Open" -> tt_gate
+on oploc miningcampgateclosedr "Open" -> tt_gate
+on useloc metal_key miningcampgateclosedl -> tt_gate
+on useloc metal_key miningcampgateclosedr -> tt_gate
+on oploc miningcampgateclosedl "Search" -> tt_gate_search
+on oploc miningcampgateclosedr "Search" -> tt_gate_search
+on oploc desertdoorclosed "Open" at 3291 3030 0 -> tt_curtain
+on oploc tourtrap_qip_desert_table "Search" at 3291 3034 0 -> tt_table_cellkey
+on oploc tourtrap_qip_desert_table "Search" at 3286 3033 1 -> tt_table_gatekey
+on oploc tourtrap_qip_desert_table "Search" at 3290 3033 1 -> tt_table_empty
+on oploc capt_siad_cell_door "Open" -> tt_cell_door
+on useloc thcelldoorkey capt_siad_cell_door -> tt_cell_door_key
+on oploc tourtrap_qip_cell_bar_wall_bars "Bend" -> tt_bend
+on oploc tourtrap_qip_cell_bar_wall_bars_bent "Escape" -> tt_window
+on oploc tourtrap_qip_climb_rock_1 "Climb" -> tt_rock
+on oploc tourtrap_qip_clifftop_climbup "Climb-up" -> tt_cliff_up
+on oploc tourtrap_qip_clifftop_climbdown "Climb-down" -> tt_cliff_down
+on talk mining_slave_male -> tt_slave
+on talk escaped_slave -> tt_escaped
+on talk tourtrap_qip_slave_male_1 -> tt_busy_slave
+on talk tourtrap_qip_mining_slave_male_2 -> tt_busy_slave
+on talk tourtrap_qip_mining_slave_female_1 -> tt_busy_slave
+on talk tourtrap_qip_mining_slave_female_2 -> tt_busy_slave
+on oploc thttmineentrancel "Open" -> tt_mine_door
+on oploc thttmineentrancer "Open" -> tt_mine_door
+on oploc thttmineentrancel "Watch" -> tt_mine_watch
+on oploc thttmineentrancer "Watch" -> tt_mine_watch
+on oploc thttmineexitl "Open" -> tt_mine_exit
+on oploc thttmineexitr "Open" -> tt_mine_exit
+on oploc thminecavel "Walk through" -> tt_cave
+on oploc thminecaver "Walk through" -> tt_cave
+on talk capt_siad_vis -> tt_siad
+on oploc capt_siad_bookcase "Search" -> tt_bookcase
+on oploc captain_siads_chest_closed "Open" -> tt_chest
+on useloc thbedobinkey captain_siads_chest_closed -> tt_chest_key
+on opheld thcaptplans "Read" -> tt_plans_read
+on talk al_shabim -> tt_shabim
+on usenpc thprotodart al_shabim -> tt_shabim_dart
+on usenpc thcaptplans al_shabim -> tt_shabim_plans
+on talk bedabin_guard -> tt_bguard
+on usenpc thcaptplans bedabin_guard -> tt_bguard_plans
+on oploc bedabin_tentdoor "Walk-through" -> tt_tent_door
+on oploc experimental_anvil "Use" -> tt_anvil_look
+on useloc bronze_bar experimental_anvil -> tt_anvil
+on useloc thcaptplans experimental_anvil -> tt_anvil
+on useheld feather thprotodarttip -> tt_dart
+on oploc thminebarrel_empty "Search" -> tt_barrel_empty
+on oploc thminebarrel_full "Search" -> tt_barrel_full
+on oploc touristtrap_minecart "Search" at 3303 9417 0 -> tt_minecart_lower
+on oploc touristtrap_minecart "Search" at 3318 9430 0 -> tt_minecart_upper
+on useloc thanainabarrel touristtrap_minecart at 3303 9417 0 -> tt_minecart_back
+on useloc thanainabarrel touristtrap_minecart at 3318 9430 0 -> tt_minecart_ana
+on talk ana -> tt_ana
+on usenpc thminebarrel_empty ana -> tt_ana_barrel
+on opheld thanainabarrel "Look" -> tt_barrel_look
+on opheld thanainabarrel "Drop" -> tt_barrel_drop
+on oploc tourtrap_qip_ropepullthingy2 "Use" -> tt_bucket
+on useloc thanainabarrel tourtrap_qip_ropepullthingy2 -> tt_bucket_barrel
+on oploc tourtrap_qip_ropepullthingy "Operate" -> tt_winch
+on oploc tourtrap_qip_cart_normal "Search" -> tt_cart
+on oploc tourtrap_qip_cart_ana "Search" -> tt_cart
+on useloc thanainabarrel tourtrap_qip_cart_normal -> tt_cart_ana
+on talk mining_cart_driver -> tt_driver
+
+# ---- Shantay Pass (shantay_pass.rs2) ----
+
+tt_shantay_gate:
+  if has thanainabarrel & var progress == 26 -> tt_ana_home
+  if side south -> tt_shantay_out
+  goto tt_shantay_pass
+
+tt_shantay_out:
+  tele_rel 0 3
+  end
+
+tt_shantay_guard:
+  npc "Hello there! What can I do for you?"
+  menu
+    "I'd like to go into the desert please." -> tt_shantay_guard_go
+    "Nothing thanks." -> tt_shantay_guard_no
+
+tt_shantay_guard_no:
+  player "Nothing thanks."
+  end
+
+tt_shantay_guard_go:
+  player "I'd like to go into the desert please."
+  goto tt_shantay_pass
+
+tt_shantay_pass:
+  ifnot has shantay_pass -> tt_shantay_nopass
+  if has thshantaydisc -> tt_shantay_hand
+  mesbox "There is a large poster on the wall near the gateway. It reads:"
+  mesbox "The Desert is a VERY Dangerous place. Do not enter if you are scared of dying. Beware of high temperatures, sand storms, robbers, and slavers."
+  mesbox "That seems pretty scary! Are you sure you want to go through?"
+  menu "Go into Desert?"
+    "Yeah, that poster doesn't scare me!" -> tt_shantay_hand
+    "No, I'm having serious second thoughts now." -> end
+
+tt_shantay_nopass:
+  npc shantay_guard_still "You need a Shantay pass to get through this gate. See Shantay, he will sell you one for a very reasonable price."
+  end
+
+tt_shantay_hand:
+  npc shantay_guard_still "Can I see your Shantay Desert Pass please."
+  objbox shantay_pass "You hand over a Shantay Pass."
+  player "Sure, here you go!"
+  take shantay_pass 1
+  if has thshantaydisc -> tt_shantay_enter
+  give thshantaydisc 1
+  npc shantay_guard_still "Here, have a disclaimer... It means that Shantay isn't responsible if you die in the desert."
+  goto tt_shantay_enter
+
+tt_shantay_enter:
+  mes "You go through the gate."
+  tele 3304 3115 0
+  end
+
+# ---- Irena (irena.rs2) ----
+
+tt_irena:
+  if status quest_touristtrap done -> tt_irena_done
+  if var progress == 0 -> tt_irena_start
+  if var progress >= 27 -> tt_irena_reward
+  if var progress == 26 & has thanainabarrel -> tt_ana_home
+  npc "Please bring my daughter back to me. She is most likely lost in the Desert somewhere. I miss her so much... Wahhhhh! *Sob*"
+  end
+
+tt_irena_done:
+  mes "Irena seems happy now that her daughter has returned home."
+  npc "Thanks so much for returning my daughter to me. I expect that she will go on another trip soon though. She is the adventurous type... a bit like yourself really! Okay, see you around then!"
+  end
+
+tt_irena_start:
+  mesbox "Irena seems to be very upset and cries as you approach her."
+  npc "Boo hoo! Oh dear, my only daughter...."
+  menu
+    "What's the matter?" -> tt_irena_matter
+    "Cheer up, it might never happen." -> tt_irena_cheer
+
+tt_irena_matter:
+  player "What's the matter?"
+  npc "Oh dear... my daughter, Ana, has gone missing in the desert. I fear that she is lost, or perhaps... *sob* even worse."
+  goto tt_irena_ask
+
+tt_irena_cheer:
+  player "Cheer up, it might never happen."
+  npc "It may already have happened you thoughtless oaf! My daughter, Ana, could be dead or dying in the desert!"
+  goto tt_irena_ask
+
+tt_irena_ask:
+  menu
+    "When did she go into the desert?" -> tt_irena_when
+    "What did she go into the desert for?" -> tt_irena_what
+    "Is there a reward if I get her back?" -> tt_irena_rewardq
+
+tt_irena_when:
+  player "When did she go into the desert?"
+  npc "*Sob* she went in there just a few days ago, *Sob* she said she would be back yesterday."
+  npc "*Sob* And she's not..."
+  end
+
+tt_irena_what:
+  player "What did she go into the desert for?"
+  mesbox "Irena's bottom lip trembles a little."
+  npc "She was just travelling, a tourist you might say. *Sob* She said she would be safe and now she could be. *Whhhhhaaaaa*"
+  mesbox "Irena cries her heart out in front of you."
+  menu
+    "When did she go into the desert?" -> tt_irena_when
+    "Is there a reward if I get her back?" -> tt_irena_rewardq
+    "I'll look for your daughter." -> tt_irena_look
+
+tt_irena_rewardq:
+  player "Is there a reward if I get her back?"
+  npc "Well, yes, you'll have my gratitude."
+  npc "And I'm sure that Ana will also be very pleased! And I may see if I can get a small reward together... But I cannot promise anything. So does that mean that you'll look for her then?"
+  goto tt_irena_commit
+
+tt_irena_look:
+  player "I'll look for your daughter."
+  npc "That would be very good of you. You would have the gratitude of a very loving mother. Are you sure you want to take on that responsibility?"
+  goto tt_irena_commit
+
+tt_irena_commit:
+  menu
+    "Okay Irena, calm down. I'll get your daughter back for you." -> tt_irena_yes
+    "No, sorry, I'm just too busy!" -> tt_irena_busy
+
+tt_irena_busy:
+  player "No, sorry, I'm just too busy!"
+  npc "Oh really, is there no way I can persuade you to help me?"
+  end
+
+tt_irena_yes:
+  player "Okay Irena, calm down. I'll get your daughter back for you."
+  set progress 1
+  npc "That would be great! That's really very nice of you! She was wearing a red silk scarf when she left."
+  end
+
+tt_ana_home:
+  npc irena "Hey, great you've found Ana!"
+  npc anabarrel "-- You show Irena the barrel With Ana in it. -- Hey great, there's my Mum!"
+  take thanainabarrel 1
+  set progress 27
+  set tourtrap_ana_visible_shanty_pass 1
+  npc ana "Great! Thanks for getting me out of that mine! And that barrel wasn't too bad anyway! Pop by again sometime, I'm sure we'll have a barrel of laughs!"
+  if has thgoodminekey -> tt_ana_wave
+  npc ana "Oh! I nearly forgot! Here's a key I found in the tunnels. It might be of some use to you, not sure what it opens. Sorry, but I have to go now."
+  give thgoodminekey 1
+  objbox thgoodminekey "Ana gives you a wrought iron key..."
+  goto tt_ana_wave
+
+tt_ana_wave:
+  mes "Ana spots Irena and waves..."
+  npc irena "Thank you very much for returning my daughter to me. I'm really very grateful... I would like to reward you for your bravery and daring."
+  npc irena "I can offer you increased knowledge in two of the following areas."
+  goto tt_irena_xp
+
+tt_irena_reward:
+  if var progress == 28 -> tt_irena_second
+  npc "Thank you very much for returning my daughter to me. I'm really very grateful... I would like to reward you for your bravery and daring. I can offer you increased knowledge in two of the following areas."
+  goto tt_irena_xp
+
+tt_irena_second:
+  npc "Thank you very much for returning my daughter to me. I'm really very grateful... I would like to reward you for your bravery and daring. I can offer you increased knowledge in one of the following areas."
+  goto tt_irena_xp
+
+tt_irena_xp:
+  menu
+    "Fletching." -> tt_xp_fletching
+    "Agility." -> tt_xp_agility
+    "Smithing." -> tt_xp_smithing
+    "Thieving" -> tt_xp_thieving
+
+tt_xp_fletching:
+  xp fletching 4650
+  mes "You advance your stat in Fletching."
+  goto tt_xp_picked
+
+tt_xp_agility:
+  xp agility 4650
+  mes "You advance your stat in Agility."
+  goto tt_xp_picked
+
+tt_xp_smithing:
+  xp smithing 4650
+  mes "You advance your stat in Smithing."
+  goto tt_xp_picked
+
+tt_xp_thieving:
+  xp thieving 4650
+  mes "You advance your stat in Thieving."
+  goto tt_xp_picked
+
+tt_xp_picked:
+  if var progress == 28 -> tt_irena_complete
+  set progress 28
+  npc irena "Okay, now choose your second skill."
+  goto tt_irena_xp
+
+tt_irena_complete:
+  set tourtrap_qip_irena_state 1
+  npc irena "Okay, that's all the skills I can teach you!"
+  complete
+  end
+
+tt_tracks:
+  if var progress == 0 -> tt_tracks_plain
+  mesbox "You search the footsteps more closely. You can see that there are five sets of footprints. One set of footprints seems lighter than the others. The four other footsteps were made by heavier people with boots."
+  end
+
+tt_tracks_plain:
+  mesbox "You just see some footsteps in the sand."
+  end
+
+# ---- Mercenary Captain (mercenary_captain.rs2). The duel is the agent's attack: combat owns Attack. ----
+
+tt_capt:
+  if var progress >= 4 & has metal_key -> tt_capt_move
+  if var progress >= 4 -> tt_capt_approach
+  if var progress == 0 -> tt_capt_move
+  goto tt_capt_approach
+
+tt_capt_move:
+  npc "Move along now... we've had enough of your sort!"
+  end
+
+tt_capt_watch:
+  mesbox "You watch the Mercenary Captain for some time. He has a large metal key attached to his belt. You notice that he usually gets his men to do his dirty work."
+  end
+
+tt_capt_approach:
+  mesbox "You approach the Mercenary Captain."
+  if var progress != 1 -> tt_capt_menu
+  set progress 3
+  goto tt_capt_menu
+
+tt_capt_menu:
+  if var tt_spoke_shabim == 1 -> tt_capt_menu4
+  menu
+    "Wow! A real captain!" -> tt_capt_real
+    "You there!" -> tt_capt_you
+    "Hey ugly!" -> tt_capt_ugly
+
+tt_capt_menu4:
+  menu
+    "Wow! A real captain!" -> tt_capt_real
+    "You there!" -> tt_capt_you
+    "Hey ugly!" -> tt_capt_ugly
+    "I've some information for you about Al Zaba Bhasim" -> tt_capt_alzaba
+
+tt_capt_alzaba:
+  player "I've some information for you about Al Zaba Bhasim"
+  npc "Oh yes and what might that be?"
+  player "Al Zaba Bhasim is a figment of your diseased imagination. Go look for him yourself and waste your own time if you think he still exists."
+  npc "Why, I've never been so insulted in all my days. Prepare to defend yourself wretch, I'll run you through myself!"
+  mesbox "The guards gather around to watch the fight."
+  end
+
+tt_capt_real:
+  player "Wow! A real captain!"
+  npc "Be off effendi, you are not wanted around here."
+  menu
+    "That's rude, I ought to teach you some manners." -> tt_capt_rude
+    "I'd love to work for a tough guy like you!" -> tt_capt_tough
+
+tt_capt_tough:
+  player "I'd love to work for a tough guy like you!"
+  npc "Hmmm, oh yes, what can you do?"
+  menu
+    "I can mine!" -> tt_capt_mine
+    "Can't I do something for a strong Captain like you?" -> tt_capt_strong
+
+tt_capt_mine:
+  player "I can mine!"
+  npc "Ha, ha, ha! You come to a mining camp and offer us your mining skills! Thanks effendi, but we have all the miners we'll ever need."
+  npc "Now be off with you, before we reduce you to a bloody mess on the sand."
+  menu
+    "Can't I do something for a strong Captain like you?" -> tt_capt_strong
+    "You don't scare me!" -> tt_capt_scare
+
+tt_capt_strong:
+  player "Can't I do something for a strong Captain like you?"
+  mesbox "The Captain ponders a moment and then looks at you critically."
+  npc "You could bring me the head of Al Zaba Bhasim."
+  npc "He is the leader of the notorius desert bandits, they plague us daily. You should find them west of here. You should have no problem in finishing them all off. Do this for me and maybe I will consider helping you."
+  set tt_find_shabim 1
+  menu
+    "Consider it done." -> tt_capt_done
+    "Sorry Sir, I don't think I can do that." -> tt_capt_sorry
+
+tt_capt_done:
+  player "Consider it done."
+  npc "Good... run along then. You stand around flapping your tongue chatting like an insane camel."
+  end
+
+tt_capt_sorry:
+  player "Sorry Sir, I don't think I can do that."
+  npc "Hmm, well yes, I did consider that you might not be right for the job. Be off with you then before I turn my men loose on you."
+  menu
+    "It's a funny captain who can't fight his own battles!" -> tt_capt_battles
+    "Okay, I'll be moving along then." -> tt_capt_along
+
+tt_capt_battles:
+  player "It's a funny captain who can't fight his own battles!"
+  mesbox "The men around you fall silent and the Captain silently fumes. All eyes turn to the Captain..."
+  npc "Very well, if you're challenging me, let's get on with it!"
+  mesbox "The guards gather around to watch the fight."
+  end
+
+tt_capt_along:
+  player "Okay, I'll be moving along then."
+  npc "Effendi, I think you'll find that is the wisest decision you have made today."
+  end
+
+tt_capt_rude:
+  player "That's rude, I ought to teach you some manners."
+  npc "Oh yes! How might you do that? You seem little more than a gutter dweller. How could you teach me manners?"
+  menu
+    "With my right fist and a good deal of force." -> tt_capt_fist
+    "Err, sorry, I thought I was talking to someone else." -> tt_capt_else
+
+tt_capt_fist:
+  player "With my right fist and a good deal of force."
+  npc "Oh yes, ready your weapon then! I'm sure you won't mind if my men join in? Har, har, har! Guards, kill this gutter dwelling slime."
+  goto tt_punish
+
+tt_capt_else:
+  player "Err, sorry, I thought I was talking to someone else."
+  npc "Well, Effendi, you do need to be careful of what you say to people. Or they may take it the wrong way. Thankfully, I'm very understanding. I'll just let my guards deal with you."
+  npc "Guards, teach this desert weed some manners."
+  goto tt_punish
+
+tt_capt_you:
+  player "You there!"
+  npc "How dare you talk to me like that! Explain your business quickly... or my guards will slay you where you stand."
+  mesbox "Some guards close in around you."
+  menu
+    "I'm lost, can you help me?" -> tt_capt_lost
+    "What are you guarding?" -> tt_capt_guarding
+
+tt_capt_ugly:
+  player "Hey ugly!"
+  npc "I will not tolerate such insults.. Guards, kill them!"
+  mesbox "The captain marches away in disgust leaving his guards to tackle you."
+  goto tt_punish
+
+tt_capt_lost:
+  player "I'm lost, can you help me?"
+  mesbox "The captain smiles broadly and with a sickening voice says..."
+  npc "We are not a charity effendi, Be off with you before I have your head removed from your body."
+  menu
+    "What are you guarding?" -> tt_capt_guarding
+    "You don't scare me!" -> tt_capt_scare
+
+tt_capt_guarding:
+  player "What are you guarding?"
+  npc "Effendi..."
+  npc "For just one second, imagine that it's none of your business!"
+  npc "Also imagine having your limbs pulled from your body one at a time."
+  npc "Now, what was the question again?"
+  menu
+    "Do you have sand in your ears, I said, 'What are you guarding?'" -> tt_capt_sand
+    "You don't scare me!" -> tt_capt_scare
+
+tt_capt_scare:
+  player "You don't scare me!"
+  npc "Well, perhaps I can try a little harder. Guards, kill this infidel."
+  goto tt_punish
+
+tt_capt_sand:
+  player "Do you have sand in your ears, I said, 'What are you guarding?'"
+  npc "Why... you ignorant, rude and eternally damned infidel, -- The Captain is very angry at what you just said. -- Guards, kill this infidel!"
+  goto tt_punish
+
+# mercenary_capt_randompunish: four escalating visits, the fourth dumps the agent in the desert (one of three lostcity tiles).
+tt_punish:
+  if var tt_punish == 1 -> tt_punish_1
+  if var tt_punish == 2 -> tt_punish_2
+  if var tt_punish == 3 -> tt_punish_3
+  set tt_punish 1
+  mesbox "A guard approaches you and pretends to start hitting you."
+  npc tourtrap_qip_desert_mining_merc_1 "Take that you infidel!"
+  mesbox "The guard leans closer to you and says in a low voice."
+  npc tourtrap_qip_desert_mining_merc_1 "We're sick of having to kill every lunatic that comes along and insults the captain, it makes such a mess. Thankfully, he's a bit decrepit so he doesn't notice so please, buzz off and don't come here again."
+  end
+
+tt_punish_1:
+  set tt_punish 2
+  mesbox "The guard approaches you again and gives you a sharp kick."
+  damage 1
+  npc tourtrap_qip_desert_mining_merc_1 "Take that you mad child of a dog!"
+  mesbox "The guard leans closer to you and says in a low voice."
+  npc tourtrap_qip_desert_mining_merc_1 "What are you doing here again? Didn't I tell you to get out of here! Now get lost, properly this time! Or we may be forced to see his orders through properly."
+  end
+
+tt_punish_2:
+  set tt_punish 3
+  npc tourtrap_qip_desert_mining_merc_1 "Prepare to die effendi!"
+  mesbox "The guard leans close and whispers"
+  npc tourtrap_qip_desert_mining_merc_1 "Are you mad effendi? This is your last chance! Leave now and never come back or I'll introduce you to my friend."
+  objbox bronze_scimitar "The guard half draws his fearsome looking scimitar."
+  npc tourtrap_qip_desert_mining_merc_1 "And we'll be pleased to clean the mess up after you've been dispatched."
+  end
+
+tt_punish_3:
+  set tt_punish 0
+  mes "An angry guard approaches you and whips out his sword."
+  goto tt_dump
+
+tt_dump:
+  delay 2
+  mes "The guards grab you and rough you up a bit."
+  mes "You're bundled into the back of a cart and blindfolded... "
+  delay 3
+  mes "Sometime later you wake up in the desert."
+  roll tt_dump 3
+  if var tt_dump == 2 -> tt_dump_2
+  if var tt_dump == 3 -> tt_dump_3
+  tele 3238 3091 0
+  goto tt_dumped
+
+tt_dump_2:
+  tele 3209 3119 0
+  goto tt_dumped
+
+tt_dump_3:
+  tele 3229 3046 0
+  goto tt_dumped
+
+tt_dumped:
+  mesbox "The guards move off leaving you stranded in the desert."
+  end
+
+tt_capt_killed:
+  mes "You kill the captain!"
+  if var progress != 3 -> tt_capt_key
+  set progress 4
+  goto tt_capt_key
+
+tt_capt_key:
+  if has metal_key -> end
+  give metal_key 1
+  objbox metal_key "The mercenary captain drops a metal key on the floor. You quickly grab the key and add it to your inventory."
+  end
+
+# ---- mercenaries at the gate (mercenary.rs2) ----
+
+tt_merc:
+  if var progress >= 5 -> tt_merc_move
+  if var progress == 4 -> tt_merc_bet
+  npc "Yeah, what do you want?"
+  if var progress >= 1 -> tt_merc_menu3
+  menu
+    "What is this place?" -> tt_merc_place1
+    "What are you guarding?" -> tt_merc_guarding1
+
+tt_merc_move:
+  npc "Move along now, we've had enough of your sort!"
+  end
+
+tt_merc_menu3:
+  menu
+    "What is this place?" -> tt_merc_place1
+    "What are you guarding?" -> tt_merc_guarding1
+    "I'm looking for a woman called Ana, have you seen her?" -> tt_merc_ana
+
+tt_merc_bet:
+  if var tt_bet == 5 -> tt_merc_move
+  if var tt_bet == 0 -> tt_merc_clean
+  player "Hey, I've come to collect my bet!"
+  npc "Well, I guess congratulations are in order."
+  player "Thanks!"
+  npc "And we'll only charge the paltry sum of.. erm... -- The guards starts to do some mental calculations. -- -- You can see his brow furrow and he starts to sweat profusely. --"
+  if var tt_bet == 2 -> tt_merc_win2
+  if var tt_bet == 3 -> tt_merc_win3
+  if var tt_bet == 4 -> tt_merc_win4
+  npc "Five gold for cleaning up the mess. You have won 1 Gold pieces! Well done..! Ha, ha, ha ha! -- The guards walk off chuckling to themselves. --"
+  give coins 1
+  set tt_bet 5
+  end
+
+tt_merc_win2:
+  npc "10 gold for cleaning up the mess. You have won 2 Gold pieces! Well done..! Ha, ha, ha ha! -- The guards walk off chuckling to themselves. --"
+  give coins 2
+  set tt_bet 5
+  end
+
+tt_merc_win3:
+  npc "15 gold for cleaning up the mess. You have won 4 Gold pieces! Well done..! Ha, ha, ha ha! -- The guards walk off chuckling to themselves. --"
+  give coins 4
+  set tt_bet 5
+  end
+
+tt_merc_win4:
+  npc "20 gold for cleaning up the mess. You have won 10 Gold pieces! Well done..! Ha, ha, ha ha! -- The guards walk off chuckling to themselves. --"
+  give coins 10
+  set tt_bet 5
+  end
+
+tt_merc_clean:
+  npc "Well, you've killed our Captain. I guess you've proved yourself in combat. But you've left a horrible mess now. And it's gonna cost you for us to clean it up. Let's say 20 gold and we won't have to get rough with you?"
+  menu
+    "Yeah, okay, I'll give you 20 gold." -> tt_merc_give20
+    "I'll give you 15, that's all you're gettin'" -> tt_merc_give15
+    "You can whistle for your money, I'll take you all on." -> tt_merc_whistle
+
+tt_merc_give20:
+  player "Yeah, okay, I'll give you 20 gold."
+  ifnot has coins 20 -> tt_merc_nogold
+  take coins 20
+  npc "Good! Seeya, we have some cleaning to do."
+  set tt_bet 5
+  end
+
+tt_merc_give15:
+  player "I'll give you 15, that's all you're gettin'"
+  ifnot has coins 15 -> tt_merc_nogold
+  take coins 15
+  npc "Okay, we'll take fifteen, you push a hard bargain!"
+  set tt_bet 5
+  end
+
+tt_merc_nogold:
+  npc "You don't have the gold and now we're gonna teach you a lesson."
+  goto tt_caught
+
+tt_merc_whistle:
+  player "You can whistle for your money, I'll take you all on."
+  npc "Okay, that's it, we're gonna teach you a lesson."
+  goto tt_caught
+
+tt_merc_ana:
+  player "I'm looking for a woman called Ana, have you seen her?"
+  npc "No, now get lost!"
+  menu
+    "Perhaps five gold coins will help you remember?" -> tt_merc_coins_ana
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_coins_ana:
+  player "Perhaps five gold coins will help you remember?"
+  ifnot has coins 5 -> tt_merc_fool
+  npc "Well, it certainly will help!"
+  objbox coins "-- The guard takes the five gold coins. --"
+  take coins 5
+  npc "Now then, what did you want to know?"
+  menu
+    "I'm looking for a woman called Ana, have you seen her?" -> tt_merc_ana2
+    "What is this place?" -> tt_merc_place2
+    "What are you guarding?" -> tt_merc_guarding2
+
+tt_merc_fool:
+  npc "Don't try to fool me, you don't have five gold coins! Before you try to bribe someone, make sure you have the money effendi!"
+  goto tt_dump
+
+tt_merc_ana2:
+  player "I'm looking for a woman called Ana, have you seen her?"
+  npc "Hmm, well, we get a lot of people in here. But not many women though... Saw one come in last week...."
+  npc "But I don't know if it's the woman you're looking for?"
+  menu
+    "What is this place?" -> tt_merc_place2
+    "What are you guarding?" -> tt_merc_guarding2
+
+tt_merc_place1:
+  player "What is this place?"
+  npc "It's none of your business now get lost."
+  menu
+    "Perhaps five gold coins will make it my business?" -> tt_merc_coins_place
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_coins_place:
+  player "Perhaps five gold coins will make it my business?"
+  ifnot has coins 5 -> tt_merc_fool
+  take coins 5
+  npc "Well, it certainly will help... -- The guard takes the five gold coins. -- Now then, what did you want to know?"
+  menu
+    "What is this place?" -> tt_merc_place2
+    "What are you guarding?" -> tt_merc_guarding2
+
+tt_merc_guarding1:
+  player "What are you guarding?"
+  npc "Get lost before I chop off your head!"
+  menu
+    "Okay, thanks." -> tt_merc_thanks
+    "Perhaps these five gold coins will sweeten your mood?" -> tt_merc_coins_mood
+
+tt_merc_coins_mood:
+  player "Perhaps five gold coins will sweeten your mood?"
+  ifnot has coins 5 -> tt_merc_fool
+  npc "Well, it certainly will help!"
+  objbox coins "-- The guard takes the five gold coins. --"
+  take coins 5
+  npc "Now then, what did you want to know?"
+  menu
+    "What is this place?" -> tt_merc_place1
+    "What are you guarding?" -> tt_merc_guarding1
+
+tt_merc_place2:
+  player "What is this place?"
+  npc "It's just a mining camp. Prisoners are sent here from Al Kharid. They serve out their sentence by mining. Most prisoners will end their days here, surrounded by desert."
+  player "So you could almost say that they got their ... 'Just Desserts'"
+  npc "You could say that... -- There is an awkward pause --"
+  npc "But it wouldn't be very funny."
+  player "When they talk about 'the silence of the desert', this must be what they mean."
+  menu
+    "Can I take a look around the place?" -> tt_merc_look
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_look:
+  player "Can I take a look around the place?"
+  npc "Not really. The Captain won't let you in the compound. He's the only one who has the key to the gate. And if you talk to him, he'll probably just order us to kill you. Unless..."
+  menu
+    "Does the Captain order you to kill a lot of people?" -> tt_merc_orders
+    "Unless what?" -> tt_merc_unless
+
+tt_merc_unless:
+  player "Unless what?"
+  npc "Unless he has a use for you. He's been trying to track down someone called 'Al Zaba Bhasim'. You could offer to catch him and that might put you in his good books?"
+  menu
+    "Where would I find this Al Zaba Bhasim?" -> tt_merc_alzaba
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_alzaba:
+  player "Where would I find this Al Zaba Bhasim?"
+  npc "Well, he could be anywhere. He's a nomadic desert dweller. However, they say that he's frequently to be found to the west in the hospitality of the tenti's."
+  menu
+    "The Tenti's, who are they?" -> tt_merc_tentis
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_tentis:
+  player "The Tenti's, who are they?"
+  npc "Well, we're not really sure what their proper name is. But they live in tents so we call them the 'Tenti's'."
+  menu
+    "Okay, thanks." -> tt_merc_thanks
+    "Is Al Zaba Bhasim very tough?" -> tt_merc_tough
+
+tt_merc_tough:
+  player "Is Al Zaba Bhasim very tough?"
+  npc "Well, I'm not sure, but by all accounts, he is a slippery fellow. The Captain has been trying to capture him for years. A bit of a waste of time if you ask me. Anyway, I have to get going, I do have work to do."
+  mes "The guard walks off."
+  end
+
+tt_merc_guarding2:
+  player "What are you guarding?"
+  npc "Well, if you have to know, we're making sure that no prisoners get out. -- The guard gives you a disapproving look. -- And to make sure that unauthorised people don't get in."
+  npc "-- The guard looks around nervously. -- You'd better go soon before the Captain orders us to kill you."
+  menu
+    "Does the Captain order you to kill a lot of people?" -> tt_merc_orders
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_orders:
+  player "Does the Captain order you to kill a lot of people?"
+  npc "-- The guard snorts. -- *Snort* Just about anyone who talks to him."
+  npc "Unless he has a use for you, he'll probably just order us to kill you. And it's such a horrible job cleaning up the mess afterwards."
+  menu
+    "Not to mention the senseless waste of human life." -> tt_merc_waste
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_waste:
+  player "Not to mention the senseless waste of human life."
+  npc "Huh? Them's your words, not mine."
+  menu
+    "It doesn't sound as if you respect your Captain much." -> tt_merc_respect
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_respect:
+  player "It doesn't sound as if you respect your Captain much."
+  npc "Well, to be honest. -- The guard looks around conspiratorially. -- We think he's not exactly as brave as he makes out. But we have to follow his orders."
+  npc "If someone called him a coward, or managed to trick him into a one-on-one duel. Many of us bet that he'll be slaughtered in double quick time, and all the men agreed that they wouldn't intervene."
+  menu
+    "Can I have a bet on that?" -> tt_merc_canbet
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_canbet:
+  player "Can I have a bet on that?"
+  if var tt_bet != 0 -> tt_merc_taken
+  npc "Well, if you think you stand a chance, sure. But remember, if he gives us an order, we have to obey."
+  menu
+    "I'll bet 5 gold that I win." -> tt_bet5
+    "I'll bet 10 gold that I win." -> tt_bet10
+    "I'll bet 15 gold that I win." -> tt_bet15
+    "I'll bet 20 gold that I win." -> tt_bet20
+    "Okay, thanks." -> tt_merc_thanks
+
+tt_merc_taken:
+  npc "Sorry, we've already taken your bet, wouldn't want any cheating now. Anyway, I have to get back to work. See ya around..."
+  end
+
+tt_bet5:
+  player "I'll bet 5 gold that I win."
+  ifnot has coins 5 -> tt_bet_broke
+  take coins 5
+  set tt_bet 1
+  npc "Great, I'll take that bet."
+  npc "Okay, if you win, you'll get 6 gold back. Anyway, I have to get going, I do have work to do. -- The guard walks off. --"
+  end
+
+tt_bet10:
+  player "I'll bet 10 gold that I win."
+  ifnot has coins 10 -> tt_bet_broke
+  take coins 10
+  set tt_bet 2
+  npc "Great, I'll take that bet."
+  npc "Okay, if you win, you'll get 12 gold back. Anyway, I have to get going, I do have work to do. -- The guard walks off. --"
+  end
+
+tt_bet15:
+  player "I'll bet 15 gold that I win."
+  ifnot has coins 15 -> tt_bet_broke
+  take coins 15
+  set tt_bet 3
+  npc "Great, I'll take that bet."
+  npc "Okay, if you win, you'll get 19 gold back. Anyway, I have to get going, I do have work to do. -- The guard walks off. --"
+  end
+
+tt_bet20:
+  player "I'll bet 20 gold that I win."
+  ifnot has coins 20 -> tt_bet_broke
+  take coins 20
+  set tt_bet 4
+  npc "Great, I'll take that bet."
+  npc "Okay, if you win, you'll get 30 gold back. Anyway, I have to get going, I do have work to do. -- The guard walks off. --"
+  end
+
+tt_bet_broke:
+  npc "Huh! It looks like you're betting with money you don't have."
+  end
+
+tt_merc_thanks:
+  player "Okay, thanks."
+  npc "Yeah, whatever!"
+  end
+
+# ---- the camp: gate, building, cell (quest_desertrescue.rs2) ----
+
+tt_gate_search:
+  mes "You search the gate."
+  mes "Inside the compound you can see that there are lots of slaves mining away."
+  mes "They all seem to be dressed in dirty disgusting desert rags."
+  mes "And equiped only with a mining pick."
+  mes "Each slave is chained to a rock where they seemingly mine all day long."
+  mes "Guards patrol the area extensively."
+  mes "But you might be able to sneak past them if you try to blend in."
+  end
+
+tt_gate:
+  if has thanainabarrel -> tt_gate_barrel
+  if side east & worn slave_shirt -> tt_gate_slave
+  if side east & worn slave_robe -> tt_gate_slave
+  if side east & worn slave_boots -> tt_gate_slave
+  ifnot has metal_key -> tt_gate_locked
+  mes "You use the metal key to unlock the gates."
+  mes "You manage to sneak past the guards!"
+  if var progress == 4 -> tt_gate_first
+  goto tt_gate_pass
+
+tt_gate_first:
+  set progress 5
+  goto tt_gate_pass
+
+tt_gate_pass:
+  pass
+  if side west -> end
+  goto tt_search_equip
+
+tt_gate_locked:
+  mes "This gate needs a key in order to be opened."
+  end
+
+tt_gate_slave:
+  mes "A guard notices you as you try to slip past..."
+  goto tt_caught
+
+tt_gate_barrel:
+  mes "Guard: Hey! Where d'ya think you're going with that barrel?"
+  mes "Guard: You should know that they go out on the cart!"
+  mes "The guards prise the lid off the barrel..."
+  mes "Guard: Blimey - it's a jail break! Guards! Guards! Apprehend them!"
+  mes "The guards grab Ana and drag her away."
+  goto tt_caught
+
+# mercenary_search_equip: the guards inside search an agent who wields a weapon other than a pickaxe or wears armour.
+tt_search_equip:
+  if status quest_touristtrap done -> end
+  ifnot wields_only tt_pickaxes -> tt_search_weapon
+  ifnot armoured -> end
+  mes "Guard: Oi You with the armour on, what are you doing?"
+  goto tt_search_caught
+
+tt_search_weapon:
+  if armoured -> tt_search_both
+  mes "Guard: Oi You with the weapon, what are you doing?"
+  goto tt_search_caught
+
+tt_search_both:
+  mes "Guard: Oi You with the weapon and armour, what are you doing?"
+  goto tt_search_caught
+
+tt_search_caught:
+  mes "More guards come to arrest you."
+  goto tt_caught
+
+# desertcamp_guard_search: Ana goes back to the mine, the guards may find a key (1 in 5 each), the agent goes to the cell.
+tt_caught:
+  if status quest_touristtrap done -> end
+  if in tt_camp -> tt_caught_inside
+  if in tt_camp_up -> tt_caught_inside
+  if in tt_mine -> tt_caught_inside
+  goto tt_dump
+
+tt_caught_inside:
+  ifnot has thanainabarrel -> tt_caught_search
+  take thanainabarrel 1
+  give thminebarrel_empty 1
+  mes "The guards drag Ana off into the distance."
+  goto tt_caught_search
+
+tt_caught_search:
+  set tt_ana_mc 0
+  set tt_ana_lift 0
+  set tt_ready 0
+  set tourtrap_qip_flatback_cart_ana 0
+  mes "The guards search you!"
+  roll tt_roll 5
+  if var tt_roll == 1 & has thcelldoorkey -> tt_caught_cellkey
+  goto tt_caught_gatekey
+
+tt_caught_cellkey:
+  take thcelldoorkey 1
+  mes "The guards find the cell door key and remove it!"
+  goto tt_caught_gatekey
+
+tt_caught_gatekey:
+  roll tt_roll 5
+  if var tt_roll == 1 & has metal_key -> tt_caught_metal
+  goto tt_caught_cell
+
+tt_caught_metal:
+  take metal_key 1
+  mes "The guards find the main gate key and remove it!"
+  goto tt_caught_cell
+
+tt_caught_cell:
+  delay 3
+  mes "You are roughed up by the guards and manhandled into a cell."
+  tele 3285 3034 0
+  end
+
+tt_curtain:
+  pass
+  end
+
+tt_table_cellkey:
+  if has thcelldoorkey -> tt_table_empty
+  give thcelldoorkey 1
+  objbox thcelldoorkey "You find a cell door key."
+  end
+
+tt_table_gatekey:
+  if has metal_key -> tt_table_empty
+  if var progress < 4 -> tt_table_empty
+  give metal_key 1
+  objbox metal_key "You find the key to the main gate."
+  end
+
+tt_table_empty:
+  mes "You search the table but find nothing of interest."
+  end
+
+tt_cell_door:
+  mes "The door seems to be pretty locked."
+  end
+
+tt_cell_door_key:
+  pass
+  end
+
+tt_bend:
+  mesbox "You focus all of your strength on the bar. Your muscles ripple!"
+  delay 2
+  if has thanainabarrel -> tt_bend_barrel
+  ifnot chance strength 100 250 -> tt_bend_fail
+  set tourtrap_qip_cell_wall 1
+  xp strength 4
+  mes "You manage to bend the bar!"
+  end
+
+tt_bend_fail:
+  mesbox "You find it hard to bend the bar, perhaps you should try again?"
+  end
+
+tt_bend_barrel:
+  mesbox "You'll never get Ana (in a barrel) through the window. The barrel is just too big."
+  end
+
+tt_window:
+  if has thanainabarrel -> tt_bend_barrel
+  mes "You climb out of the window."
+  pass
+  mes "You land near some rough rocks, which you may be able to climb."
+  end
+
+tt_rock:
+  mes "You start climbing the rocky elevation."
+  delay 2
+  ifnot chance agility 150 250 -> tt_rock_fall
+  tele 3279 3037 0
+  end
+
+tt_rock_fall:
+  mes "You slip a little and tumble the rest of the way down the slope."
+  damage 7
+  end
+
+tt_cliff_up:
+  mes "You climb up the cliff."
+  delay 2
+  tele 3276 3037 0
+  end
+
+tt_cliff_down:
+  mes "You climb down the cliff."
+  delay 2
+  tele 3269 3039 0
+  end
+
+# ---- camp guards (camp_guard.rs2) ----
+
+tt_guard:
+  if status quest_touristtrap done -> tt_guard_sun
+  ifnot worn slave_shirt & worn slave_robe & worn slave_boots -> tt_guard_caught
+  if in tt_cave_guard -> tt_guard_cave
+  if in tt_winch_guard -> tt_guard_winch
+  goto tt_guard_sun
+
+tt_guard_sun:
+  mes "This guard looks as if he's been in the sun for a while."
+  npc "Move along now..."
+  end
+
+tt_guard_caught:
+  npc "Hey, they're interesting clothes!"
+  npc "You're no slave."
+  npc "What are you doing in here?"
+  goto tt_caught
+
+tt_guard_cave:
+  mes "This guard looks as if he's been down here a while."
+  if var progress >= 17 -> tt_guard_ate
+  if has tentipineapple & var progress <= 16 -> tt_pineapple_give
+  npc "Yeah, what do you want?"
+  menu
+    "Er nothing really." -> tt_guard_nothing
+    "I'd like to mine in a different area." -> tt_guard_area
+
+tt_guard_ate:
+  npc "That pineapple was just delicious, many thanks. I don't suppose you could get me another? -- The guard looks at you pleadingly."
+  player "You must be joking! The last one I gave you cost me double shifts working copper ore! You should be grateful you got one at all."
+  npc "Alright, alright, I was only asking!"
+  end
+
+tt_guard_nothing:
+  player "Er nothing really."
+  npc "Okay... so move along and get on with your work."
+  end
+
+tt_guard_area:
+  player "I'd like to mine in a different area."
+  npc "Oh you want to work in another area of the mine eh? -- The guard seems pleased with his rhetorical question. -- Well, I can understand that! A change is as good as a rest they say."
+  menu
+    "Huh, fat chance of a rest for me." -> tt_guard_fat
+    "Yes sir, you're quite right sir." -> tt_guard_right
+
+tt_guard_fat:
+  player "Huh, fat chance of a rest for me."
+  damage 1
+  npc "You miserable whelp! Get back to work!"
+  mes "The guard cuffs you around head."
+  end
+
+tt_guard_right:
+  player "Yes sir, you're quite right sir."
+  npc "Of course I'm right. And what goes around comes around as they say. And it's been absolutely ages since I've had anything different to eat."
+  npc "What I wouldn't give for some whole, fresh, ripe and juicy pineapple for a change. And those Tenti's have the best pineapple in this entire area."
+  mesbox "The guard winks at you."
+  npc "I'm sure you get my meaning..."
+  if var progress != 9 -> tt_guard_wink
+  set progress 10
+  goto tt_guard_wink
+
+tt_guard_wink:
+  menu
+    "How am I going to get some pineapples around here?" -> tt_guard_how
+    "Yes sir, we understand each other perfectly." -> tt_guard_perfect
+    "What are the Tenti's?" -> tt_guard_tentis
+
+tt_guard_how:
+  player "How am I going to get some pineapples around here?"
+  npc "Well, that's not my problem is it? Also, I know that you slaves trade your items down here. I'm sure that if you're resourceful enough, you'll come up with the goods."
+  npc "Now, get along and do some work, before we're both in for it."
+  end
+
+tt_guard_perfect:
+  player "Yes sir, we understand each other perfectly."
+  npc "Okay, good then."
+  mesbox "The guard moves back to his post and winks at you knowingly."
+  end
+
+tt_guard_tentis:
+  player "What are the Tenti's?"
+  npc "Well! You don't come from around here do you? The Tenti's are the nomadic people west of here. They live in tents, so we call them the Tenti's. They have great pineapples! I'm sure you get my meaning?"
+  menu
+    "How am I going to get some pineapples around here?" -> tt_guard_how
+    "Yes sir, we understand each other perfectly." -> tt_guard_perfect
+
+tt_pineapple_give:
+  player "Hey... I have something for you!"
+  objbox tentipineapple "You show the Tenti pineapple to the guard."
+  take tentipineapple 1
+  if var progress != 16 -> tt_pineapple_yum
+  set progress 17
+  goto tt_pineapple_yum
+
+tt_pineapple_yum:
+  npc "Great! Just what I've been looking for! Mmmmmmm... Delicious!! This is soo nice! Mmmmm, *SLURP* Yummmm... Oh yes, this is great."
+  player "So, can I go through now please?"
+  npc "Yes, yes, of course... a deal's a deal!"
+  end
+
+tt_guard_winch:
+  if has thanainabarrel -> tt_barrel_help
+  npc "Yes, what do you want?"
+  menu
+    "Nothing thanks - sorry for disturbing you." -> tt_winch_nothing
+    "Your head on a stick." -> tt_winch_head
+
+tt_winch_nothing:
+  player "Nothing thanks - sorry for disturbing you."
+  npc "Well... I guess that's okay, get on your way though."
+  end
+
+tt_winch_head:
+  player "Your head on a stick."
+  npc "Why you ungrateful whelp.. I'll teach you some manners."
+  mes "The guard shouts for help."
+  mes "Other guards start arriving."
+  mes "The guards rough you up a bit and then drag you to a cell."
+  damage 3
+  goto tt_caught
+
+# ---- the slave (mining_slave.rs2) ----
+
+tt_busy_slave:
+  mes "This person doesn't want to talk to you."
+  if worn slave_shirt & worn slave_robe & worn slave_boots -> end
+  goto tt_guard_caught
+
+tt_slave:
+  if in tt_mine -> tt_busy_slave
+  if var progress >= 8 -> tt_slave_again
+  if var progress == 7 -> tt_slave_clothes
+  if var progress == 6 -> tt_slave_unlock_again
+  npc "You look like a new 'recruit'. How long have you been here?"
+  menu
+    "I've just arrived." -> tt_slave_arrived
+    "Oh, I've been here ages." -> tt_slave_ages
+
+tt_slave_again:
+  if worn slave_shirt & worn slave_robe & worn slave_boots -> tt_slave_mine
+  npc "Oh bother, I was caught by the guards again... Listen, if you can get me some Desert Clothes, I'll trade you for my slaves clothes again.. Do you want to trade?"
+  goto tt_slave_trade_menu
+
+tt_slave_mine:
+  npc "Not much to do here but mine all day long."
+  end
+
+tt_slave_clothes:
+  npc "Do you have the Desert Clothes yet?"
+  goto tt_slave_trade_menu
+
+tt_slave_trade_menu:
+  menu
+    "Yes, I'll trade." -> tt_slave_trade
+    "No thanks..." -> tt_slave_notrade
+
+tt_slave_notrade:
+  player "No thanks..."
+  npc "Okay, fair enough, let me know if you change your mind though."
+  end
+
+tt_slave_unlock_again:
+  npc "Hello again, do you want to try and unlock my chains? I'd really appreciate it!"
+  menu "Unlock Prisoner's Chains?"
+    "Yeah, okay, let's give it a go." -> tt_slave_unlock
+    "I need to do some other things first." -> tt_slave_other
+
+tt_slave_other:
+  player "I need to do some other things first."
+  npc "Okay, fair enough. Let me know when you want to give it another go."
+  end
+
+tt_slave_ages:
+  player "Oh, I've been here ages."
+  npc "That's funny, I haven't seen you around here before. You're clothes look too clean for you to have been here ages."
+  menu
+    "Okay, you caught me out." -> tt_slave_caughtout
+    "The guards allow me to clean my clothes." -> tt_slave_cleanclothes
+
+tt_slave_caughtout:
+  player "Okay, you caught me out."
+  npc "Ah ha! I knew it! A new recruit then? It's a shame that I won't be around long enough to get to know you. I'm making a break for it today."
+  npc "I have a plan to get out of here! It's amazing in its sophistication."
+  goto tt_slave_plan
+
+tt_slave_cleanclothes:
+  player "The guards allow me to clean my clothes."
+  npc "Oh, a special relationship with the guards heh? How very nice of them. Maybe you could persuade them to let me out of here?"
+  end
+
+tt_slave_arrived:
+  player "I've just arrived."
+  npc "Yeah, it looks like it as well. It's a shame that I won't be around long enough to get to know you. I'm making a break for it today. I have a plan to get out of here! It's amazing in its sophistication."
+  goto tt_slave_plan
+
+tt_slave_plan:
+  menu
+    "What are those big wooden doors in the corner of the compound?" -> tt_slave_doors
+    "Oh yes, that sounds interesting." -> tt_slave_interesting
+
+tt_slave_doors:
+  player "What are those big wooden doors in the corner of the compound?"
+  npc "They lead to an underground mine, but you really don't want to go down there."
+  npc "I've only seen slaves and guards go down there, I never see the slaves come back up. At least up here you have a nice view and a bit of sun. -- The slave smiles at you and goes back to his work. --"
+  end
+
+tt_slave_interesting:
+  player "Oh yes, that sounds interesting."
+  npc "Yes, it is actually. I have all the details figured out except for one."
+  menu
+    "What's that then?" -> tt_slave_what
+    "Oh, that's a shame..." -> tt_slave_shame
+
+tt_slave_shame:
+  player "Oh, that's a shame..."
+  player "Still, 'worse things happen at sea right?'"
+  npc "You've obviously never worked as a slave"
+  npc "...in a mining camp..."
+  npc "...in the middle of the desert."
+  player "Well I suppose I'd better be getting on my way now..."
+  npc "-- The slave nods in agreement and goes back to work."
+  end
+
+tt_slave_what:
+  player "What's that then?"
+  npc "-- The slave rattles the chains on his arms loudly. -- These bracelets, I can't seem to get them off. If I could get them off, I'd be able to climb my way out of here."
+  menu
+    "I can try to undo them for you." -> tt_slave_undo
+    "That's ridiculous, you're talking rubbish." -> tt_slave_rubbish
+
+tt_slave_rubbish:
+  player "That's ridiculous, you're talking rubbish."
+  npc "No, it's true, I can make a break for it If I can just get these bracelets off."
+  menu
+    "Good luck!" -> tt_slave_luck
+    "I can try to undo them for you." -> tt_slave_undo
+
+tt_slave_luck:
+  player "Good luck!"
+  npc "Thanks... same to you."
+  end
+
+tt_slave_undo:
+  player "I can try to undo them for you."
+  if var progress != 5 -> tt_slave_undo_talk
+  set progress 6
+  goto tt_slave_undo_talk
+
+tt_slave_undo_talk:
+  npc "Really, that would be great... -- The slave looks at you strangely. -- Hang on a minute... I suppose you want something for doing this?"
+  npc "The last time I did a trade in this place, I nearly lost the shirt from my back!"
+  menu
+    "It's funny you should say that..." -> tt_slave_funny
+    "That sounds awful." -> tt_slave_awful
+
+tt_slave_awful:
+  player "That sounds awful."
+  npc "Yeah, bunch of no hopers, tried to rob me blind. But I guess that's what you get when you deal with convicts."
+  end
+
+tt_slave_funny:
+  player "It's funny you should say that actually."
+  npc "-- The slave looks at you blankly. --"
+  npc "Yeah, go on!"
+  player "If I can get the chains off, you have to give me something, okay?"
+  npc "Sure, what do you want?"
+  player "I want your clothes!"
+  npc "Blimey!"
+  player "I can dress like a slave and gain access to the mine area to scout it out."
+  npc "You're either incredibly brave or incredibly stupid. But what would I wear if you take my clothes? Get me some nice desert clothes and I'll think about it?"
+  npc "Do you still want to try and undo the locks for me?"
+  menu
+    "Yeah, okay, let's give it a go." -> tt_slave_unlock
+    "I need to do some other things first." -> tt_slave_other
+
+tt_slave_unlock:
+  player "Yeah, okay, let's give it a go."
+  npc "Great!"
+  goto tt_picklock
+
+tt_picklock:
+  mesbox "You use some nearby bits of wood and wire to try and pick the lock."
+  if chance thieving 20 250 -> tt_picklock_ok
+  mes "You fail!"
+  if var tt_locks >= 2 -> tt_picklock_spotted
+  add tt_locks 1
+  mesbox "You didn't manage to pick the lock this time, would you like another go?"
+  menu
+    "Yeah I'll give it another go." -> tt_picklock
+    "I'll try something different instead." -> tt_picklock_stop
+
+tt_picklock_stop:
+  mes "You decide to try something else."
+  npc "Are you givin' in already?"
+  player "I just want to try something else."
+  npc "Okay, if you want to try again, let me know."
+  end
+
+tt_picklock_spotted:
+  set tt_locks 0
+  mes "A nearby guard spots you!"
+  mes "Slave: Oh oh!"
+  mes "Guard: Oi, what are you two doing?"
+  goto tt_caught
+
+tt_picklock_ok:
+  set tt_locks 0
+  set progress 7
+  mesbox "You hear a satisfying 'click' as you tumble the lock mechanism."
+  npc "Great! You did it! Do you want to trade clothes now?"
+  goto tt_slave_trade_menu
+
+tt_slave_trade:
+  player "Yes, I'll trade."
+  ifnot has desert_shirt -> tt_slave_shirt_worn
+  goto tt_slave_robe
+
+tt_slave_shirt_worn:
+  ifnot worn desert_shirt -> tt_slave_need
+  goto tt_slave_robe
+
+tt_slave_robe:
+  if has desert_robe -> tt_slave_boots
+  ifnot worn desert_robe -> tt_slave_need
+  goto tt_slave_boots
+
+tt_slave_boots:
+  if has desert_boots -> tt_slave_swap
+  ifnot worn desert_boots -> tt_slave_need
+  goto tt_slave_swap
+
+tt_slave_need:
+  npc "I need a desert robe, a desert shirt and desert boots if you want these clothes off me."
+  end
+
+tt_slave_swap:
+  if var progress != 7 -> tt_slave_swap_talk
+  set progress 8
+  goto tt_slave_swap_talk
+
+tt_slave_swap_talk:
+  npc "Great! You have the Desert Clothes! -- The slave starts undressing right in front of you -- Okay, here's the clothes, I won't need them anymore."
+  mes "The slave takes your desert robe."
+  mes "The slave takes your desert shirt."
+  mes "The slave takes your desert boots."
+  swap desert_robe slave_robe
+  swap desert_shirt slave_shirt
+  swap desert_boots slave_boots
+  objbox slave_robe "The slave gives you his dirty, flea infested robe."
+  objbox slave_shirt "The slave gives you his muddy, sweat soaked shirt."
+  objbox slave_boots "The slave gives you a smelly pair of decomposing boots."
+  set tourtrap_qip_mineslave 1
+  npc escaped_slave "Right, I'm off! Good luck!"
+  player "Yeah, good luck to you too!"
+  end
+
+tt_escaped:
+  if var progress < 8 -> tt_slave_mine
+  goto tt_slave_again
+
+# ---- the mine (quest_desertrescue.rs2 open_camp_door, _desertrescue_minecave) ----
+
+tt_mine_watch:
+  mesbox "You watch the doors for some time. You notice that only slaves seem to go down there. You might be able to sneak down if you pass as a slave."
+  end
+
+tt_mine_door:
+  mes "You push the door."
+  delay 2
+  ifnot worn slave_shirt & worn slave_robe & worn slave_boots -> tt_mine_door_caught
+  mes "The doors open with some effort!"
+  tele 3278 9427 0
+  if var progress != 8 -> end
+  set progress 9
+  mesbox "The huge doors open into a dark, dank and smelly tunnel. The associated smells of a hundred sweaty miners greets your nostrils. And your ears ring with the 'CLANG CLANG CLANG' as metal hits rock."
+  end
+
+tt_mine_door_caught:
+  mes "A guard notices you and approaches..."
+  mes "Guard: Hey, you're no slave, where do you think you're going!"
+  mes "Guard: Guards! Guards!"
+  goto tt_caught
+
+tt_mine_exit:
+  mes "You push the door."
+  delay 2
+  mes "The doors open with some effort!"
+  tele 3301 3036 0
+  end
+
+tt_cave:
+  if side west -> tt_cave_east
+  ifnot worn slave_shirt & worn slave_robe & worn slave_boots -> tt_guard_caught
+  if has thanainabarrel -> tt_cave_barrel
+  mes "You walk into the darkness of the cavern..."
+  delay 2
+  mes "...and emerge in a different part of this huge underground complex."
+  tele 3278 9415 0
+  end
+
+tt_cave_east:
+  ifnot worn slave_shirt & worn slave_robe & worn slave_boots -> tt_guard_caught
+  if var progress < 17 -> tt_cave_blocked
+  mes "You walk into the dark of the cavern..."
+  delay 2
+  mes "And emerge in a different part of this huge underground complex."
+  tele 3286 9415 0
+  end
+
+tt_cave_blocked:
+  mes "Two guards block your way further into the caves."
+  npc tourtrap_qip_desert_mining_guard_still_2 "Hey you, move away from there!"
+  end
+
+tt_cave_barrel:
+  mes "Guard: Hey, where d'ya think you're going with that Barrel?"
+  mes "A guard comes over and takes the barrel off you."
+  mes "Guard: Cor! This barrel is really heavy! Have you been mining lead?"
+  mes "Ana: How rude! Why I ought to teach you a lesson."
+  mes "The guards kick the barrel open!"
+  mes "The guards drag Ana off and then throw you into a cell."
+  goto tt_caught
+
+# ---- Captain Siad (captain_siad.rs2) ----
+
+tt_siad:
+  mes "The captain looks up from his work as you address him."
+  goto tt_siad_talk
+
+tt_siad_talk:
+  if has thcaptplans -> tt_siad_busy
+  npc capt_siad_vis "What are you doing in here?"
+  menu
+    "I wanted to have a chat?" -> tt_siad_chat
+    "What's it got to do with you?" -> tt_siad_dowith
+    "Prepare to die!" -> tt_siad_die
+    "All the slaves have broken free!" -> tt_siad_slaves
+    "Fire! Fire!" -> tt_siad_fire
+
+tt_siad_busy:
+  npc capt_siad_vis "I don't have time to talk to you. Move along please!"
+  end
+
+tt_siad_chat:
+  player "I wanted to have a chat?"
+  npc capt_siad_vis "You don't belong in here, get out!"
+  menu
+    "But I just need two minutes of your time?" -> tt_siad_2mins
+    "Prepare to die!" -> tt_siad_die
+    "All the slaves have broken free!" -> tt_siad_slaves
+    "Fire! Fire!" -> tt_siad_fire
+    "You seem to have a lot of books!" -> tt_siad_books
+
+tt_siad_2mins:
+  player "But I just need two minutes of your time?"
+  npc capt_siad_vis "Well, okay, but very quickly. I am a very busy person you know!"
+  menu
+    "Well, er... erm, I err...." -> tt_siad_weller
+    "Oh my, a dragon just flew straight past your window!" -> tt_siad_dragon
+
+tt_siad_dragon:
+  player "Oh my, a dragon just flew straight past your window!"
+  roll tt_roll 5
+  if var tt_roll == 1 -> tt_siad_distract_dragon
+  npc capt_siad_vis "Really! Where? I don't see any dragons? Now, please get out of my office, I have work to do."
+  mes "The Captain goes back to his work."
+  end
+
+tt_siad_distract_dragon:
+  set tt_distracted 1
+  mesbox "The captain seems distracted with what you just said. The captain looks out of the window for the dragon."
+  end
+
+tt_siad_dowith:
+  player "What's it got to do with you?"
+  npc capt_siad_vis "This happens to be my office. Now explain yourself before I run you through!"
+  goto tt_siad_explain
+
+tt_siad_explain:
+  if var progress >= 11 -> tt_siad_explain3
+  menu
+    "The guard downstairs said you were lonely." -> tt_siad_lonely
+    "I need to service your chest." -> tt_siad_service
+
+tt_siad_explain3:
+  menu
+    "I'm here to take your plans, hand them over now or I'll kill you!" -> tt_siad_take
+    "The guard downstairs said you were lonely." -> tt_siad_lonely
+    "I need to service your chest." -> tt_siad_service
+
+tt_siad_books:
+  player "You seem to have a lot of books!"
+  npc capt_siad_vis "Yes, I do. Now please get to the point?"
+  if var tt_sailing == 1 -> tt_siad_books3
+  menu
+    "How long have you been interested in books?" -> tt_siad_interest
+    "I could get you some books!" -> tt_siad_getbooks
+
+tt_siad_books3:
+  menu
+    "How long have you been interested in books?" -> tt_siad_interest
+    "I could get you some books!" -> tt_siad_getbooks
+    "So, you're interested in sailing?" -> tt_siad_sailing
+
+tt_siad_interest:
+  player "How long have you been interested in books?"
+  npc capt_siad_vis "Long enough to know when someone is stalling!"
+  npc capt_siad_vis "Okay, that's it, get out! Guards!"
+  goto tt_caught
+
+tt_siad_getbooks:
+  player "I could get you some books!"
+  npc capt_siad_vis "Oh, really!"
+  npc capt_siad_vis "Sorry, not interested!"
+  goto tt_caught
+
+tt_siad_sailing:
+  player "So, you're interested in sailing?"
+  mesbox "The captain's interest seems to perk up."
+  npc capt_siad_vis "Well, yes actually... It's been a passion of mine for some years..."
+  menu
+    "I could tell by the cut of your jib." -> tt_siad_jib
+    "Not much sailing to be done around here though?" -> tt_siad_notsail
+
+tt_siad_notsail:
+  player "Not much sailing to be done around here though?"
+  npc capt_siad_vis "Well of course there isn't, we're surrounded by desert. Now, why are you here exactly?"
+  menu
+    "Oh my, a dragon just flew straight past your window!" -> tt_siad_dragon
+    "Well, er... erm, I err...." -> tt_siad_weller
+
+tt_siad_jib:
+  player "I could tell by the cut of your jib."
+  npc capt_siad_vis "Oh yes? Really?"
+  mesbox "-- The Captain looks flattered. --"
+  npc capt_siad_vis "Well, I was quite a catch in my day you know!"
+  set tt_distracted 1
+  mesbox "The captain starts rambling on about his days as a salty sea dog. He looks quite distracted..."
+  end
+
+tt_siad_take:
+  player "I'm here to take your plans, hand them over now or I'll kill you!"
+  npc capt_siad_vis "Don't be silly! I'm going to teach you a lesson! Guards! Guards!"
+  goto tt_caught
+
+tt_siad_die:
+  player "Prepare to die!"
+  npc capt_siad_vis "I'll teach you a lesson! Guards! Guards!"
+  goto tt_caught
+
+tt_siad_slaves:
+  player "All the slaves have broken free!"
+  npc capt_siad_vis "Don't talk rubbish, the warning siren isn't sounding. Now state your business before I have you thrown out."
+  goto tt_siad_explain
+
+tt_siad_lonely:
+  player "The guard downstairs said you were lonely."
+  npc capt_siad_vis "Well, I most certainly am not lonely!"
+  npc capt_siad_vis "I'm an incredibly busy man you know! Now, get to the point, what do you want?"
+  end
+
+tt_siad_fire:
+  player "Fire! Fire!"
+  roll tt_roll 4
+  if var tt_roll == 1 -> tt_siad_distract_fire
+  npc capt_siad_vis "Where's the fire? I don't see any fire? Stop messing me around and state your business!"
+  menu
+    "It's down in the lower mines, sound the alarm!" -> tt_siad_lower
+    "Oh yes, you're right, they must have put it out!" -> tt_siad_out
+
+tt_siad_distract_fire:
+  set tt_distracted 1
+  mesbox "The captain seems distracted with what you just said. The captain looks out of the window to see if there is a fire."
+  end
+
+tt_siad_lower:
+  player "It's down in the lower mines, sound the alarm!"
+  npc capt_siad_vis "You go and sound the alarm, I can't see anything wrong with the mine. Have you seen the fire yourself?"
+  menu
+    "Yes actually!" -> tt_siad_yes
+    "Er, no, one of the slaves told me." -> tt_siad_noslave
+
+tt_siad_yes:
+  player "Yes actually!"
+  npc capt_siad_vis "Well, why didn't you raise the alarm?"
+  menu
+    "I don't know where the alarm is." -> tt_siad_where
+    "I was so concerned for your safety that I rushed to save you." -> tt_siad_safety
+
+tt_siad_where:
+  player "I don't know where the alarm is."
+  npc capt_siad_vis "That's the most ridiculous thing I've heard. Who are you? Where do you come from? It doesn't matter... Guards! Show this person out!"
+  goto tt_caught
+
+tt_siad_safety:
+  player "I was so concerned for your safety that I rushed to save you."
+  npc capt_siad_vis "Well, that's very good of you. But as you can see, I am very fine and well thanks! Now, please leave so that I can get back to my work."
+  mes "The Captain goes back to his desk."
+  end
+
+tt_siad_service:
+  player "I need to service your chest."
+  npc capt_siad_vis "You need to what?"
+  player "I need to service your chest?"
+  npc capt_siad_vis "There's nothing wrong with the chest, it's fine, now get out!"
+  if var progress >= 11 -> tt_siad_service_plans
+  menu
+    "Fire! Fire!" -> tt_siad_fire
+    "Oh my, a dragon just flew straight past your window!" -> tt_siad_dragon
+
+tt_siad_service_plans:
+  menu
+    "I'm here to take your plans, hand them over now or I'll kill you!" -> tt_siad_take
+    "Fire! Fire!" -> tt_siad_fire
+
+tt_siad_out:
+  player "Oh yes, you're right, they must have put it out!"
+  npc capt_siad_vis "Good, now perhaps you can leave me in peace? After all I do have some work to do."
+  menu
+    "Er, yes okay then." -> tt_siad_eryes
+    "Well, er... erm, I err...." -> tt_siad_weller
+
+tt_siad_weller:
+  player "Well, er... erm, I err...."
+  npc capt_siad_vis "Come on, spit it out! Right that's it! Guards!"
+  goto tt_caught
+
+tt_siad_noslave:
+  player "Er, no, one of the slaves told me."
+  npc capt_siad_vis "Well... you can't believe them, they're all a bunch of convicts. Anyway, it doesn't look as if there is a fire down there. So I'm going to get on with my work. Please remove yourself from my office."
+  mes "The Captain goes back to his desk and starts studying."
+  end
+
+tt_siad_eryes:
+  player "Er, yes okay then."
+  npc capt_siad_vis "Good! Please remove yourself from my office."
+  mes "The Captain goes back to his desk and starts studying."
+  end
+
+tt_bookcase:
+  set tt_sailing 1
+  mesbox "You notice several books on the subject of sailing."
+  end
+
+tt_chest:
+  if var tt_distracted == 1 -> tt_chest_open
+  mes "The captain spots you before you manage to open the chest..."
+  goto tt_siad_talk
+
+tt_chest_open:
+  set tt_distracted 0
+  ifnot has thbedobinkey -> tt_chest_locked
+  goto tt_chest_plans
+
+tt_chest_locked:
+  mes "This chest needs a key to unlock it."
+  end
+
+tt_chest_key:
+  if var tt_distracted == 1 -> tt_chest_key_open
+  goto tt_siad_talk
+
+tt_chest_key_open:
+  set tt_distracted 0
+  goto tt_chest_plans
+
+tt_chest_plans:
+  if has thcaptplans -> tt_chest_emptied
+  ifnot var progress >= 11 -> tt_chest_emptied
+  objbox thcaptplans "While the Captain's distracted, you quickly unlock the chest. You use the Bedobin Copy Key to open the chest. You open the chest and take out the plans."
+  give thcaptplans 1
+  if var progress != 11 -> end
+  set progress 12
+  end
+
+tt_chest_emptied:
+  mes "The chest is empty."
+  end
+
+tt_plans_read:
+  objbox thcaptplans "The plans look very technical! But you can see that this item will require a bronze bar and at least 10 feathers."
+  end
+
+# ---- the Bedabin camp (al_shabim.rs2, bedabin_nomad_guard.rs2) ----
+
+tt_shabim:
+  npc "Hello Effendi!"
+  if var progress >= 16 -> tt_shabim_after
+  if var progress == 15 & has thprotodart -> tt_shabim_madeit
+  if var progress >= 11 & has thcaptplans -> tt_shabim_plans
+  if var progress >= 11 & has thbedobinkey -> tt_shabim_going
+  if var progress >= 11 -> tt_shabim_lost
+  npc "I am Al Shabim, greetings on behalf of the Bedabin nomads."
+  if var progress == 10 -> tt_shabim_menu_pineapple
+  if var progress >= 1 & var tt_find_shabim == 1 -> tt_shabim_menu_bhasim
+  menu
+    "Who are you?" -> tt_shabim_who
+    "What is this place?" -> tt_shabim_place
+
+tt_shabim_menu_pineapple:
+  menu
+    "I am looking for a pineapple." -> tt_shabim_pineapple
+    "What is this place?" -> tt_shabim_place
+    "Who are you?" -> tt_shabim_who
+
+tt_shabim_menu_bhasim:
+  menu
+    "Who are you?" -> tt_shabim_who
+    "I am looking for Al Zaba Bhasim." -> tt_shabim_looking
+    "What is this place?" -> tt_shabim_place
+
+tt_shabim_after:
+  npc "Many thanks with your help previously Effendi!"
+  if var progress >= 17 -> end
+  if has tentipineapple -> tt_shabim_after_menu
+  menu
+    "I am looking for a pineapple." -> tt_shabim_pineapple
+    "What is this place?" -> tt_shabim_place
+
+tt_shabim_after_menu:
+  menu
+    "What is this place?" -> tt_shabim_place
+    "Goodbye!" -> tt_shabim_bye
+
+tt_shabim_going:
+  npc "How are things going Effendi?"
+  menu
+    "What is this place?" -> tt_shabim_place
+    "Goodbye!" -> tt_shabim_bye
+
+tt_shabim_lost:
+  menu
+    "I've lost the key and the plans!" -> tt_shabim_lostboth
+    "What is this place?" -> tt_shabim_place
+    "Goodbye!" -> tt_shabim_bye
+
+tt_shabim_lostboth:
+  player "I've lost the key and the plans!"
+  npc "How very careless of you!"
+  mesbox "Al Shabim thinks for a moment."
+  delay 5
+  npc al_shabim "The Captain may have some new plans drawn up. Go back and see if you can collect them."
+  npc al_shabim "Here is the key you'll need for the chest!"
+  give thbedobinkey 1
+  objbox thbedobinkey "Al Shabim gives you another key."
+  end
+
+tt_shabim_madeit:
+  npc "Wonderful, I see you have made the new weapon!"
+  goto tt_shabim_dart
+
+tt_shabim_dart:
+  if var progress >= 16 -> tt_shabim_confiscate
+  ifnot var progress == 15 -> tt_shabim_nodart
+  objbox thprotodart "You show Al Shabim the prototype dart."
+  npc al_shabim "This is truly fantastic Effendi!"
+  ifnot has thcaptplans -> tt_shabim_secrets
+  npc al_shabim "We will take the technical plans for the weapon as well."
+  objbox thcaptplans "You hand over the technical plans for the weapon."
+  take thcaptplans 1
+  goto tt_shabim_secrets
+
+tt_shabim_nodart:
+  mes "Nothing interesting happens."
+  end
+
+tt_shabim_confiscate:
+  take thprotodart 1
+  npc al_shabim "Where did you get this from Effendi! I'll have to confiscate this for your own safety!"
+  end
+
+tt_shabim_secrets:
+  npc al_shabim "We are forever grateful for this gift. My advisors have discovered some secrets which we will share with you."
+  mesbox "Al Shabim's advisors show you some advanced techniques for making the new weapon."
+  if has bronze_dart -> tt_shabim_key
+  npc al_shabim "Please accept this selection of six bronze throwing darts as a token of our appreciation."
+  objbox bronze_dart "You receive six bronze throwing darts from Al Shabim."
+  give bronze_dart 6
+  goto tt_shabim_key
+
+tt_shabim_key:
+  ifnot has thbedobinkey -> tt_shabim_learned
+  npc al_shabim "I'll take that key off your hands as well effendi! Many thanks!"
+  take thbedobinkey 1
+  goto tt_shabim_learned
+
+tt_shabim_learned:
+  set progress 16
+  take thprotodart 1
+  objbox thprotodart "*** Dart Construction *** Congratulations! You can now construct darts."
+  npc al_shabim "Oh, and here is your pineapple!"
+  give tentipineapple 1
+  objbox tentipineapple "You receive a tasty looking pineapple from Al Shabim"
+  end
+
+tt_shabim_who:
+  player "Who are you?"
+  npc al_shabim "I am Al Shabim Effendi! I am the leader of the Bedabin peoples!"
+  menu
+    "Okay thanks!" -> tt_shabim_ok
+    "What is there to do around here?" -> tt_shabim_whatdo
+    "What is this place?" -> tt_shabim_place
+
+tt_shabim_plans:
+  if var progress >= 16 -> tt_shabim_takeplans
+  npc al_shabim "Aha! I see you have the plans. This is great! However, these plans do indeed look very technical. My people have further need of your skills."
+  npc al_shabim "If you can help us to manufacture this item, we will share its secret with you. Does this deal interest you effendi?"
+  menu
+    "Yes, I'm very interested." -> tt_shabim_yesplans
+    "No, sorry." -> tt_shabim_no
+
+tt_shabim_takeplans:
+  take thcaptplans 1
+  mesbox "Al Shabim takes the technical plans off you."
+  npc al_shabim "Thanks for the technical plans Effendi! We've been lost without them!"
+  end
+
+tt_shabim_place:
+  player "What is this place?"
+  npc al_shabim "This is the home of the Bedabin. We're a peaceful tribe of desert dwellers. Some idiots call us 'Tenti's', a childish name borne of ignorance."
+  npc al_shabim "We're renowned for surviving in the harshest desert climate. We also grow the 'Bedabin ambrosia.'... A pineapple of such delicious sumptiousness that it defies description."
+  npc al_shabim "Take a look around our camp if you like!"
+  menu
+    "Okay thanks!" -> tt_shabim_ok
+    "What is there to do around here?" -> tt_shabim_whatdo
+
+tt_shabim_looking:
+  player "I am looking for Al Zaba Bhasim."
+  if var tt_spoke_shabim == 1 -> tt_shabim_already
+  npc al_shabim "Huh! You have been talking to the guards at the mining camp. Or worse, that cowardly mercenary captain. Al Zaba Bhasim does not exist, he is a figment of their imagination!"
+  npc al_shabim "Go back and tell this captain that if he wants to find this man he should search for him personally. See how much of his own time he would like to waste."
+  set tt_spoke_shabim 1
+  end
+
+tt_shabim_already:
+  npc al_shabim "I've already explained that he doesn't exist. Now, can we move on?"
+  end
+
+tt_shabim_whatdo:
+  player "What is there to do around here?"
+  npc al_shabim "Well, we are all very busy most of the time, tending to the pineapples. They are grown in a secret location, to stop thieves from raiding our most precious prize."
+  end
+
+tt_shabim_ok:
+  player "Okay Thanks!"
+  npc al_shabim "Good day Effendi!"
+  end
+
+tt_shabim_pineapple:
+  player "I am looking for a pineapple."
+  if var progress >= 16 -> tt_shabim_another
+  npc al_shabim "Oh yes, well that is interesting. Our sweet pineapples are renowned throughout the whole of Kharid ! And I'll give you one if you do me a favour?"
+  player "Oh yes?"
+  npc al_shabim "Captain Siad at the mining camp is holding some secret information. It is very important to us and we would like you to get it for us. It gives details of an interesting, yet ancient weapon."
+  npc al_shabim "We would gladly share this information with you. All you have to do is gain access to his private room upstairs. We have a key for the chest that contains this information. Are you interested in our deal?"
+  menu
+    "Yes, I'm interested." -> tt_shabim_deal
+    "Not at the moment." -> tt_shabim_notnow
+
+tt_shabim_another:
+  give tentipineapple 1
+  npc al_shabim "Here is another pineapple, try not to lose this one."
+  mes "Al Shabim gives you another pineapple."
+  end
+
+tt_shabim_deal:
+  player "Yes, I'm interested."
+  npc al_shabim "That's great Effendi!"
+  npc al_shabim "Here is a copy of the key that should give you access to the chest."
+  set progress 11
+  give thbedobinkey 1
+  objbox thbedobinkey "Al Shabim gives you a key."
+  npc al_shabim "Bring us back the plans inside the chest, they should be sealed. All haste to you Effendi!"
+  end
+
+tt_shabim_notnow:
+  player "Not at the moment."
+  npc al_shabim "Very well Effendi!"
+  end
+
+tt_shabim_bye:
+  player "Goodbye!"
+  npc al_shabim "Very well, good day Effendi!"
+  end
+
+tt_shabim_yesplans:
+  player "Yes, I'm very interested."
+  if has bronze_bar & has feather 10 -> tt_shabim_haveitems
+  npc al_shabim "Great, we need the following items: a bar of pure bronze, 10 feathers and a hammer. Bring them to me and we'll continue to make the item."
+  end
+
+tt_shabim_haveitems:
+  npc al_shabim "Aha! I see you have the items we need! Are you still willing to help make the weapon?"
+  menu
+    "Yes, I'm kind of curious." -> tt_shabim_curious
+    "No, sorry." -> tt_shabim_no
+
+tt_shabim_no:
+  player "No, sorry."
+  npc al_shabim "As you wish Effendi!"
+  npc al_shabim "Come back if you change your mind!"
+  end
+
+tt_shabim_curious:
+  player "Yes, I'm kind of curious."
+  npc al_shabim "Okay Effendi, you need to follow the plans. You will need some special tools for this... There is an anvil in the other tent. You have my permission to use it, but show the plans to the guard."
+  npc al_shabim "You have the plans and all the items needed. You should be able to complete the item on your own. Please bring me the item when it is finished."
+  if var progress != 12 -> end
+  set progress 13
+  end
+
+tt_bguard:
+  if var progress >= 17 -> tt_bguard_thanks
+  if var tt_tent == 1 & var progress < 16 -> tt_bguard_remember
+  npc "Sorry, but you can't use the tent without permission. Orders of Al Shabim."
+  ifnot var progress == 13 -> end
+  ifnot has thcaptplans -> tt_bguard_noplans
+  npc "Okay, you can go in, Al Shabim has told me about you."
+  set tt_tent 1
+  goto tt_tent_in
+
+tt_bguard_thanks:
+  npc "Sorry, but you can't use the tent without permission. But thanks for all your help with the Bedabin people."
+  end
+
+tt_bguard_remember:
+  npc "Oh, I remember you; yeah go on in. Hope the weapon construction is going okay."
+  goto tt_tent_in
+
+tt_bguard_noplans:
+  npc "Sorry, no one is allowed to enter."
+  player "But Al Shabim said I could enter!"
+  npc "I can only let someone in who has plans for the secret weapon."
+  end
+
+tt_bguard_plans:
+  if var progress >= 13 & var progress <= 15 -> tt_bguard_plans_in
+  if var progress == 12 -> tt_bguard_plans_show
+  take thcaptplans 1
+  npc "Sorry, but you can't use the tent without permission. But thanks for all your help with the Bedabin people. And we'll take those plans off your hands as well!"
+  end
+
+tt_bguard_plans_in:
+  npc "Okay, you can go in, Al Shabim has told me about you."
+  set tt_tent 1
+  goto tt_tent_in
+
+tt_bguard_plans_show:
+  npc "Hmm, those plans look interesting. Go and show them to Al Shabim... I'm sure he'll be pleased to see them."
+  end
+
+tt_tent_in:
+  tele 3169 3046 0
+  end
+
+tt_tent_door:
+  if var tt_tent == 1 & var progress < 16 -> tt_tent_walk
+  if in tt_tent -> tt_tent_walk
+  if var progress >= 17 -> tt_bguard_thanks
+  if var progress == 13 & has thcaptplans -> tt_tent_plans
+  npc bedabin_guard "Sorry, this is a private tent, no one is allowed in. Orders of Al Shabim..."
+  end
+
+tt_tent_plans:
+  player "Al Shabim said I could enter, here are the plans!"
+  npc bedabin_guard "Okay go ahead."
+  set tt_tent 1
+  goto tt_tent_walk
+
+tt_tent_walk:
+  pass
+  end
+
+tt_anvil_look:
+  mes "To forge items use the metal you wish to work with the anvil."
+  end
+
+tt_anvil:
+  if has thprotodarttip -> tt_anvil_hastip
+  if has thprotodart -> tt_anvil_hasdart
+  ifnot has bronze_bar -> tt_anvil_nobar
+  ifnot has hammer -> tt_anvil_nohammer
+  ifnot has thcaptplans -> tt_anvil_noplans
+  objbox thcaptplans "Do you want to follow the technical plans ?"
+  menu "Follow the technical plans?"
+    "Yes, I'd like to try." -> tt_anvil_try
+    "No, not just yet." -> tt_anvil_no
+
+tt_anvil_hastip:
+  objbox thprotodarttip "You have already made the prototype dart tip. You don't need to make another one."
+  end
+
+tt_anvil_hasdart:
+  objbox thprotodart "You have already made the prototype dart. You don't need to make another one."
+  end
+
+tt_anvil_nobar:
+  objbox bronze_bar "You need a bronze bar to make this weapon."
+  end
+
+tt_anvil_nohammer:
+  objbox hammer "You need a hammer to work anything on the anvil."
+  end
+
+tt_anvil_noplans:
+  mesbox "This anvil is experimental... You need detailed plans of the item you want to make in order to use it."
+  end
+
+tt_anvil_no:
+  mesbox "You decide not to follow the technical plans."
+  end
+
+tt_anvil_try:
+  if stat smithing < 20 -> tt_anvil_level
+  delay 2
+  mes "You begin experimenting in forging the weapon..."
+  take bronze_bar 1
+  delay 2
+  mes "You follow the plans carefully."
+  delay 2
+  mes "And after a long time of careful work."
+  delay 2
+  ifnot chance smithing 61 245 -> tt_anvil_waste
+  mes "You finally manage to forge a sharp, pointed..."
+  delay 2
+  mes "... dart tip."
+  give thprotodarttip 1
+  if var progress != 13 -> tt_anvil_study
+  set progress 14
+  goto tt_anvil_study
+
+tt_anvil_study:
+  mesbox "You study the technical plans even more... You need to attach feathers to the tip to complete the weapon."
+  end
+
+tt_anvil_level:
+  mesbox "You need level 20 in smithing before you can attempt this."
+  end
+
+tt_anvil_waste:
+  mes "You waste the bronze bar through an unlucky accident."
+  end
+
+tt_dart:
+  ifnot has feather 10 -> tt_dart_feathers
+  objbox feather "You try to attach feathers to the bronze dart tip."
+  if stat fletching < 10 -> tt_dart_level
+  ifnot chance fletching 61 254 -> tt_dart_waste
+  mesbox "Following the plans is tricky, but you persevere."
+  objbox thprotodart "You successfully attach the feathers to the dart tip."
+  delay 2
+  if var progress != 14 -> tt_dart_made
+  set progress 15
+  goto tt_dart_made
+
+tt_dart_made:
+  xp fletching 10
+  take feather 10
+  take thprotodarttip 1
+  give thprotodart 1
+  end
+
+tt_dart_feathers:
+  mes "You need at least ten feathers to make this item."
+  end
+
+tt_dart_level:
+  mesbox "You need a fletching level of at least 10 to complete this."
+  end
+
+tt_dart_waste:
+  take feather 10
+  mesbox "An unlucky accident causes you to waste the feathers. But you feel that you're close to making this item though."
+  end
+
+# ---- Ana, the barrels, the mine carts, the winch (ana.rs2, quest_desertrescue.rs2, mine_cart_driver.rs2) ----
+
+tt_ana:
+  if in tt_shantay -> tt_ana_home_talk
+  ifnot in tt_mine -> end
+  if var progress >= 27 -> tt_ana_bored
+  if has thanainabarrel -> tt_ana_bored
+  ifnot worn slave_shirt & worn slave_robe & worn slave_boots -> tt_ana_clothes
+  player "Hello!"
+  npc "Hello there, I don't think I've seen you before."
+  menu
+    "No, I'm new here!" -> tt_ana_new
+    "What's your name." -> tt_ana_name
+
+tt_ana_home_talk:
+  npc "Great! Thanks for getting me out of that mine! And that barrel wasn't too bad anyway! Pop by again sometime, I'm sure we'll have a barrel of laughs!"
+  end
+
+tt_ana_bored:
+  mes "This slave does not appear interested in talking to you."
+  end
+
+tt_ana_clothes:
+  mes "Ana: Ooops... looks like a guard has seen your fancy clothes."
+  goto tt_guard_caught
+
+tt_ana_new:
+  player "No, I'm new here!"
+  npc "I thought so you know! How do you like the hospitality down here? Not exactly Al Kharid town style is it? Well, I guess I'd better get back to work."
+  npc "Don't want to get into trouble with the guards again."
+  menu
+    "Do you get into trouble with guards often?" -> tt_ana_trouble
+    "I want to try and get you out of here." -> tt_ana_out
+
+tt_ana_name:
+  player "What's your name."
+  npc "My name? Oh, how sweet, my name is Ana. I come from Al-Kharid though we've only recently moved there. I was born, and did most of my growing up, in Varrock. I thought the desert might be interesting."
+  npc "What a surprise I got!"
+  menu
+    "What kind of surprise did you get?" -> tt_ana_surprise
+    "Do you want to go back to Al-Kharid?" -> tt_ana_alkharid
+
+tt_ana_out:
+  player "I want to try and get you out of here."
+  npc "Wow! You're brave. How do you propose we do that? In case you hadn't noticed, this place is quite well guarded."
+  menu
+    "We could try to sneak out." -> tt_ana_sneak
+    "Have you got any suggestions?" -> tt_ana_suggest
+
+tt_ana_sneak:
+  player "We could try to sneak out."
+  npc "That doesn't sound very likely. How did you get in here anyway? Did you deliberately hand yourself over to the guards? Ha, ha ha ha! Sorry, just kidding."
+  menu
+    "I managed to sneak past the guards." -> tt_ana_sneaked
+    "Huh, these guards are rubbish, it was easy to sneak past them!" -> tt_ana_rubbish
+
+tt_ana_sneaked:
+  player "I managed to sneak past the guards."
+  npc "Hmm, impressive, but can you so easily sneak out again? How did you manage to get through the gate?"
+  menu
+    "I have a key." -> tt_ana_key
+    "It's a trade secret!" -> tt_ana_secret
+
+tt_ana_key:
+  player "I used a key."
+  mes "Guard: I heard that! So you used a key did you?!"
+  ifnot has metal_key -> tt_ana_heard
+  mes "Guard: Right, we'll have that key off you!"
+  take metal_key 1
+  goto tt_ana_heard
+
+tt_ana_heard:
+  mes "Guard: Guards! Guards!"
+  goto tt_caught
+
+tt_ana_rubbish:
+  player "Huh, these guards are rubbish, it was easy to sneak past them!"
+  mes "Guard: I heard that! So you managed to sneak in did you!"
+  goto tt_ana_heard
+
+tt_ana_secret:
+  player "It's a trade secret!"
+  npc "Oh, right, well, I guess you know what you're doing. Anyway, I have to get back to work. The guards will come along soon and give us some trouble else."
+  end
+
+tt_ana_suggest:
+  player "Have you got any suggestions?"
+  npc "Hmmm, let me think..."
+  npc "Hmmm."
+  npc "No, sorry..."
+  npc "The only thing that gets out of here is the rock that we mine."
+  npc "Not even the dead get a decent funeral. Bodies are just thrown down disused mine holes. It's very disrespectful..."
+  menu
+    "Okay, I'll check around for another way to try and get out." -> tt_ana_anotherway
+    "How does the rock get out?" -> tt_ana_rock
+
+tt_ana_anotherway:
+  player "Okay, I'll check around for another way to try and get out."
+  npc "Good luck!"
+  end
+
+tt_ana_rock:
+  player "How does the rock get out?"
+  npc "Well, we mine it in this section, then someone scoops it into a barrel. The barrels are loaded onto a mine cart. Then they're deposited near the surface lift."
+  npc "I have no idea where they go from there. But that's not going to help us, is it?"
+  end
+
+tt_ana_trouble:
+  player "Do you get into trouble with guards often?"
+  npc "No, not really, because I'm usually working very hard. Come to think of it, I'd better get back to work."
+  menu
+    "Do you enjoy it down here?" -> tt_ana_enjoy
+    "Okay, see ya!" -> tt_ana_seeya
+
+tt_ana_enjoy:
+  player "Do you enjoy it down here?"
+  npc "Of course not! I just don't have much choice about it a the moment."
+  menu
+    "I want to try and get you out of here." -> tt_ana_out
+    "Do you have any ideas about how we can get out of here?" -> tt_ana_ideas
+
+tt_ana_seeya:
+  player "Okay, see ya!"
+  npc "Goodbye and good luck!"
+  end
+
+tt_ana_ideas:
+  player "Do you have any ideas about how we can get out of here?"
+  npc "Hmmm, not really, I would have tried them already if I did. The guards seem to live in the compound. How did you get in there anyway?"
+  menu
+    "I managed to sneak past the guards." -> tt_ana_sneaked
+    "Huh, these guards are rubbish, it was easy to sneak past them!" -> tt_ana_rubbish
+
+tt_ana_surprise:
+  player "What kind of surprise did you get?"
+  npc "Well, I was just touring the desert looking for the nomad tribe to the West. And I was set upon by these armoured men."
+  npc "I think that the guards think I am an escaped prisoner. They didn't understand that I was exploring the desert as an adventurer."
+  end
+
+tt_ana_alkharid:
+  player "Do you want to go back to Al Kharid?"
+  npc "Sure, I miss my Mum, her name is Irena and she is probably waiting for me. How do you propose we get out of here though?"
+  npc "I'm sure you've noticed the many square jawed guards around here. You look like you can handle yourself, but I have my doubts that you can take them all on!"
+  end
+
+tt_ana_barrel:
+  ifnot in tt_mine -> end
+  if var progress >= 27 -> tt_ana_confused
+  if has thanainabarrel -> tt_ana_twobarrels
+  set tt_ana_mc 0
+  set tt_ana_lift 0
+  set tt_ready 0
+  set tourtrap_qip_flatback_cart_ana 0
+  if var progress < 19 -> tt_ana_first_barrel
+  npc "Hey, what do you think you're doing? Leave me alone and let me get on with my work. Else we'll both be in trouble. Oh no, NOT AGAIN!"
+  goto tt_ana_in_barrel
+
+tt_ana_first_barrel:
+  npc "Hey, what do you think you're doing?"
+  set progress 19
+  goto tt_ana_in_barrel
+
+tt_ana_in_barrel:
+  take thminebarrel_empty 1
+  give thanainabarrel 1
+  npc anabarrel "-- You manage to squeeze Ana into the barrel, -- -- despite her many complaints. -- I djont fit in dis bawwel... Wet me out!!"
+  end
+
+tt_ana_confused:
+  mes "You have already completed this quest."
+  npc "I think you might have me confused with someone else."
+  end
+
+tt_ana_twobarrels:
+  mes "You already have Ana in a barrel, you can't get two in there!"
+  end
+
+tt_barrel_look:
+  npc anabarrel "-- Ana looks pretty angry, she starts shouting at you. -- Get me out of here! Do you hear me! Get me OUT OF HERE I say!"
+  end
+
+tt_barrel_drop:
+  if in tt_camp -> tt_barrel_dropped
+  if in tt_mine -> tt_barrel_dropped
+  npc anabarrel "You can't drop me here! I'll die in the desert on my own. Take me to the Shantay pass near Al Kharid."
+  end
+
+tt_barrel_dropped:
+  npc anabarrel "You drop the barrel on the floor, Ana gets out."
+  if in tt_cell -> end
+  mes "Ana: How dare you put me in that barrel you barbarian!"
+  mes "Ana's outburst attracts the guards, they come running over."
+  goto tt_caught
+
+tt_barrel_empty:
+  if has thanainabarrel -> tt_barrel_carrying
+  if has thminebarrel_empty -> tt_barrel_one
+  if var tt_ana_mc == 1 & in tt_lower_cart -> tt_barrel_ana
+  if var tt_ana_mc == 1 -> tt_barrel_notana
+  objbox thminebarrel_empty "This barrel is quite big, but you may be able to carry one. Would you like to take one?"
+  menu "Take an empty barrel?"
+    "Yeah, cool!" -> tt_barrel_take
+    "No thanks." -> tt_barrel_decline
+
+tt_barrel_take:
+  objbox thminebarrel_empty "You take the barrel, it's not that heavy, just awkward."
+  give thminebarrel_empty 1
+  end
+
+tt_barrel_decline:
+  mes "You decide not to take the barrel."
+  end
+
+tt_barrel_carrying:
+  mes "You cannot carry another barrel while you're carrying Ana."
+  end
+
+tt_barrel_one:
+  mes "You can only manage one of these at a time."
+  end
+
+tt_barrel_notana:
+  mes "You can see plenty of barrels, but not the one with Ana in it."
+  end
+
+tt_barrel_ana:
+  mesbox "You search the barrels and find Ana."
+  npc anabarrel "Let me out!"
+  ifnot slots >= 1 -> tt_barrel_full_inv
+  set tt_ana_mc 0
+  give thanainabarrel 1
+  mes "You pick up Ana in a Barrel."
+  if var progress != 20 -> end
+  set progress 21
+  end
+
+tt_barrel_full_inv:
+  mesbox "You're carrying so many items that you cannot manage Ana as well."
+  end
+
+tt_barrel_full:
+  mesbox "This looks like a full mining barrel. Slaves use this to load up the rocks and stones that they're mining. This barrel is full of rocks rich in tin ore."
+  end
+
+tt_minecart_lower:
+  mesbox "You search the mine cart..."
+  mesbox "There may be just enough space to squeeze yourself into the cart. Would you like to try?"
+  menu "Squeeze into the cart?"
+    "Yes, of course." -> tt_minecart_ride_up
+    "No thanks, it looks pretty dangerous." -> tt_minecart_no
+
+tt_minecart_upper:
+  mesbox "You search the mine cart..."
+  mesbox "There may be just enough space to squeeze yourself into the cart. Would you like to try?"
+  menu "Squeeze into the cart?"
+    "Yes, of course." -> tt_minecart_ride_back
+    "No thanks, it looks pretty dangerous." -> tt_minecart_no
+
+tt_minecart_no:
+  mes "You decide not to get into the dangerous looking mine cart."
+  end
+
+tt_minecart_ride_up:
+  if has thanainabarrel -> tt_minecart_nospace
+  ifnot chance agility 100 250 -> tt_minecart_fall
+  if var progress != 17 -> tt_minecart_up
+  set progress 18
+  goto tt_minecart_up
+
+tt_minecart_up:
+  mes "You succeed!"
+  tele 3319 9431 0
+  mesbox "You appear in a large open room with what looks like lots of miners working away. This is a very rough looking area, the miners look like they're on their last legs."
+  end
+
+tt_minecart_ride_back:
+  if has thanainabarrel -> tt_minecart_nospace
+  ifnot chance agility 100 250 -> tt_minecart_fall
+  mes "You succeed!"
+  tele 3302 9417 0
+  mesbox "You appear back in the barrel loading room. A nearby slave looks surprised to see you popping out of the cart."
+  end
+
+tt_minecart_nospace:
+  npc anabarrel "There isn't enough space for both you and this barrel in the cart."
+  end
+
+tt_minecart_fall:
+  mes "You fail to fit yourself into the cart in time before it starts it's journey."
+  mes "You fall and hurt yourself."
+  damage 2
+  end
+
+tt_minecart_back:
+  mesbox "You dare not put the barrel back in the mine cart. The guards might see you."
+  end
+
+tt_minecart_ana:
+  mes "You carefully place Ana in the barrel into the mine cart."
+  take thanainabarrel 1
+  set tt_ana_mc 1
+  delay 2
+  mes "Soon the cart moves out of sight and then it returns."
+  if var progress != 19 -> end
+  set progress 20
+  end
+
+tt_bucket:
+  if var tt_ana_lift == 1 -> tt_bucket_operate
+  if has thanainabarrel -> tt_barrel_help
+  npc tourtrap_qip_desert_mining_guard_still_1 "Hey there, what do you want?"
+  menu
+    "What is this thing?" -> tt_bucket_thing
+    "Can I use this?" -> tt_bucket_use
+
+tt_bucket_operate:
+  npc tourtrap_qip_desert_mining_guard_still_1 "Hey, you'd better go and operate that lift yourself if you want that big heavy barrel to go anywhere."
+  end
+
+tt_bucket_thing:
+  player "What is this thing?"
+  npc tourtrap_qip_desert_mining_guard_still_1 "It is quite clearly a lift. Any fool can see that it's used to transport rock to the surface."
+  menu
+    "Can I use this?" -> tt_bucket_use
+    "Ok, thanks." -> end
+
+tt_bucket_use:
+  player "Can I use this?"
+  npc tourtrap_qip_desert_mining_guard_still_1 "Of course not, you'd be doing me out of a job. Anyway, you haven't got any barrels that need to go to the surface."
+  npc tourtrap_qip_desert_mining_guard_still_1 "Now, move along and get some work done before you get a good beating."
+  end
+
+tt_bucket_barrel:
+  goto tt_barrel_help
+
+tt_barrel_help:
+  mesbox "The guard notices the barrel (with Ana in it) that you're carrying."
+  npc tourtrap_qip_desert_mining_guard_still_1 "Hey, that Barrel looks heavy, do you need a hand?"
+  menu
+    "Yes please." -> tt_help_yes
+    "No thanks, I can manage." -> tt_help_no
+
+tt_help_no:
+  player "No thanks, I can manage."
+  npc tourtrap_qip_desert_mining_guard_still_1 "Ok, fair enough, I was only offering."
+  end
+
+tt_help_yes:
+  player "Yes please."
+  mesbox "The guard comes over and helps you. He takes one end of the barrel."
+  npc tourtrap_qip_desert_mining_guard_still_1 "Blimey! This is heavy!"
+  npc anabarrel "Why you cheeky....!"
+  npc tourtrap_qip_desert_mining_guard_still_1 "~ The guard looks around suprised at Ana's outburst. ~ What was that?"
+  player "Oh, it was nothing."
+  npc tourtrap_qip_desert_mining_guard_still_1 "I could have sworn I heard something!"
+  npc anabarrel "Yes you did you ignoramus."
+  npc tourtrap_qip_desert_mining_guard_still_1 "What was that you said?"
+  menu
+    "I said you were very gregarious!" -> tt_help_gregarious
+    "Oh, nothing." -> tt_help_nothing
+
+tt_help_nothing:
+  player "Oh, nothing."
+  npc tourtrap_qip_desert_mining_guard_still_1 "I heard you say something, now spit it out!"
+  end
+
+tt_help_gregarious:
+  player "I said you were very gregarious!"
+  npc anabarrel "You creep!"
+  npc tourtrap_qip_desert_mining_guard_still_1 "Oh, right, how very nice of you to say so. -- The guard seems flattered. --"
+  npc tourtrap_qip_desert_mining_guard_still_1 "Anyway, let's get this barrel up to the surface, plenty more work for you to do!"
+  mesbox "The guard places the barrel carefully on the lift platform."
+  npc tourtrap_qip_desert_mining_guard_still_1 "Oh, there's no one operating the lift up top, hope this barrel isn't urgent? You'd better get back to work!"
+  take thanainabarrel 1
+  set tt_ana_lift 1
+  if var progress != 21 -> end
+  set progress 22
+  end
+
+tt_winch:
+  mes "You pull on the winch."
+  delay 3
+  if var tt_ana_lift == 1 -> tt_winch_ana
+  mes "You pull on the winch and a heavy barrel filled with stone comes to the surface."
+  end
+
+tt_winch_ana:
+  ifnot slots >= 1 -> tt_barrel_full_inv
+  set tt_ana_lift 0
+  mesbox "You see a barrel coming to the surface. Before too long you haul it onto the side. The barrel seems quite heavy and you hear a muffled sound coming from inside."
+  npc anabarrel "-- You search the barrels and find Ana. -- Get me OUT OF HERE!"
+  give thanainabarrel 1
+  mes "You pick up Ana in a Barrel."
+  if var progress != 22 -> end
+  set progress 24
+  end
+
+tt_cart:
+  if var tt_ready == 1 -> tt_cart_ride
+  if var tourtrap_qip_flatback_cart_ana == 1 -> tt_cart_hasana
+  if has thanainabarrel -> tt_cart_space
+  mes "You search the cart."
+  mes "This looks like a cart which takes barrels out of the encampment to Al Kharid."
+  end
+
+tt_cart_hasana:
+  mesbox "You can see the barrel with Ana in it on the cart already."
+  end
+
+tt_cart_space:
+  mesbox "There should be enough space for Ana (in the barrel) to go on here."
+  end
+
+tt_cart_ride:
+  mesbox "There is space on the cart for you get on, would you like to try?"
+  menu
+    "Yes, I'll get on." -> tt_cart_geton
+    "No, I've got other plans." -> tt_cart_plans
+    "Attract mine cart drivers attention." -> tt_cart_attract
+
+tt_cart_plans:
+  mes "You decide not to get onto the cart."
+  end
+
+tt_cart_attract:
+  npc mining_cart_driver "Hurry up, get in the cart or I'll go without you!"
+  end
+
+tt_cart_geton:
+  mesbox "You decide to climb onto the cart."
+  delay 1
+  if var progress != 25 -> tt_cart_away
+  set progress 26
+  goto tt_cart_away
+
+tt_cart_away:
+  set tt_ready 0
+  set tourtrap_qip_flatback_cart_ana 0
+  tele 3258 3029 0
+  give thanainabarrel 1
+  mesbox "As soon as you get on the cart, it starts to move. Before too long you are past the gates. You jump off the cart taking Ana with you."
+  end
+
+tt_cart_ana:
+  take thanainabarrel 1
+  set tourtrap_qip_flatback_cart_ana 1
+  mesbox "You place Ana (In the barrel) carefully on the cart. This was the last barrel to go on the cart, but the cart driver doesn't seem to be in any rush to get going. And the desert heat will soon get to Ana."
+  if var progress != 24 -> end
+  set progress 25
+  end
+
+tt_driver:
+  if has thanainabarrel -> tt_driver_barrel
+  if var tt_ready == 1 -> tt_cart_attract
+  if var tourtrap_qip_flatback_cart_ana == 1 -> tt_driver_cleaning
+  npc "Don't trouble me, can't you see I'm busy?"
+  end
+
+tt_driver_barrel:
+  npc "What're you doing carrying that big barrel around? Put it in the back of the cart like all the others!"
+  end
+
+tt_driver_cleaning:
+  mesbox "The cart driver seems to be festidiously cleaning his cart. It doesn't look as if he wants to be disturbed."
+  menu
+    "Hello!" -> tt_driver_hello
+    "Nice cart." -> tt_driver_nice
+    "Pssst..." -> tt_driver_psst
+
+tt_driver_hello:
+  player "Hello!"
+  npc "Can't you see I'm busy? Now get out of here!"
+  menu
+    "Oh, okay, sorry." -> tt_driver_sorry
+    "Nice cart." -> tt_driver_nice
+    "Pssst..." -> tt_driver_psst
+
+tt_driver_nice:
+  player "Nice cart."
+  mesbox "The cart driver looks around at you and tries to weigh you up."
+  npc "Hmmm."
+  mesbox "He tuts to himself and starts checking the wheels."
+  menu
+    "I wonder if you could help me?" -> tt_driver_help
+    "One wagon wheel says to the other, 'I'll see you around'." -> tt_driver_wheel
+    "Can I help you at all?" -> tt_driver_helpyou
+
+tt_driver_wheel:
+  player "One wagon wheel says to the other, 'I'll see you around'."
+  npc "-- The cart driver smirks a little. --"
+  mesbox "He starts checking the steering on the cart."
+  menu
+    "'One good turn deserves another'" -> tt_driver_turn
+    "Can you get me the heck out of here please?" -> tt_driver_heck
+
+tt_driver_turn:
+  player "'One good turn deserves another.'"
+  mesbox "The cart driver smiles a bit and then turns to you."
+  npc "Are you trying to get me fired?"
+  menu
+    "No" -> tt_driver_no
+    "Yes" -> tt_driver_yes
+    "Fired... no, shot perhaps!" -> tt_driver_shot
+
+tt_driver_shot:
+  player "Fired... no, shot perhaps!"
+  npc "Ha ha ha! You're funny! -- The cart driver checks that guards aren't watching. -- What're you in fer?"
+  menu
+    "Oh, I'm not supposed to be here at all actually." -> tt_driver_notsupposed
+    "I'm in for murder, so you'd better get me out of here!" -> tt_driver_murder
+    "In for a penny in for a pound." -> tt_driver_penny
+
+tt_driver_notsupposed:
+  player "Oh, I'm not supposed to be here at all actually."
+  npc "Hmmm, interesting... let me guess. You're completely innocent... like all the other inmates in here. Ha ha ha!"
+  mes "The Cart driver goes back to his work."
+  end
+
+tt_driver_murder:
+  player "I'm in for murder, so you'd better get me out of here!"
+  npc "Hmm, well, I wonder what the guards are gonna say about that! Guards! Guards!"
+  goto tt_driver_guards
+
+tt_driver_penny:
+  player "In for a penny in for a pound."
+  mesbox "The cart driver laughs at your pun..."
+  npc "Ha ha ha, oh stop it!"
+  mesbox "The cart driver seems much happier now."
+  npc "What can I do for you anyway?"
+  menu
+    "Can you smuggle me out on your cart?" -> tt_driver_smuggle
+    "Can you smuggle my friend Ana out on your cart?" -> tt_driver_smuggle_ana
+    "Well, you see, it's like this..." -> tt_driver_well
+
+tt_driver_smuggle:
+  player "Can you smuggle me out on your cart?"
+  mesbox "The cart driver points at a nearby guard."
+  npc "Ask that man over there if it's okay and I'll consider it! Ha ha ha!"
+  mesbox "The cart driver goes back to his work, laughing to himself."
+  end
+
+tt_driver_smuggle_ana:
+  player "Can you smuggle my friend Ana out on your cart?"
+  npc "As long as your friend is a barrel full of rocks. I don't think it would be a problem at all! Ha ha ha!"
+  mes "The cart driver goes back to his work, laughing to himself."
+  end
+
+tt_driver_well:
+  player "Well, you see, it's like this..."
+  npc "Yeah!"
+  menu
+    "Prison riot in ten minutes, get your cart out of here!" -> tt_driver_riot
+    "There's ten gold in it for you if you leave now - no questions asked." -> tt_driver_10gold
+
+tt_driver_riot:
+  player "Prison riot in ten minutes, get your cart out of here!"
+  mesbox "The cart driver seems visibly shaken..."
+  npc "Oh, right..yes... yess, okay..."
+  mesbox "The cart driver quickly starts preparing the cart."
+  menu
+    "Good luck!" -> tt_driver_goodluck
+    "You can't leave me here, I'll get killed!" -> tt_driver_killed
+
+tt_driver_10gold:
+  player "There's ten gold in it for you if you leave now no questions asked."
+  npc "If you're going to bribe me, at least make it worth my while. Now, let's say 100 Gold pieces should we? Ha ha ha!"
+  menu
+    "A hundred it is!" -> tt_driver_100
+    "Forget it!" -> tt_driver_forget
+
+tt_driver_killed:
+  player "You can't leave me here, I'll get killed!"
+  set tt_ready 1
+  npc "Oh, right... Okay, you'd better jump in the cart then! Quickly!"
+  end
+
+tt_driver_100:
+  player "A hundred it is!"
+  npc "Great!"
+  ifnot has coins 100 -> tt_driver_cheat
+  take coins 100
+  npc "Okay, get in the back of the cart then!"
+  set tt_ready 1
+  end
+
+tt_driver_cheat:
+  npc "You little cheat, trying to trick me! I'll show you! Guards! Guards!"
+  goto tt_driver_guards
+
+tt_driver_forget:
+  player "Forget it!"
+  npc "Okay, fair enough! But don't bother me anymore."
+  mes "The cart driver goes back to work."
+  end
+
+tt_driver_goodluck:
+  player "Good luck!"
+  npc "Yeah, you too!"
+  mesbox "The cart sets off at a hectic pace. The guards at the gate get suspiscious and search the cart. They find Ana in the Barrel and take her back into the mine."
+  goto tt_caught
+
+tt_driver_no:
+  player "No"
+  npc "It certainly sounds like it, now leave me alone. If you bug me again, I'm gonna call the guards."
+  mes "The cart driver goes back to his work."
+  end
+
+tt_driver_yes:
+  player "Yes"
+  npc "And why would you want to do a crazy thing like that for? I ought to teach you a lesson! Guards! Guards!"
+  goto tt_driver_guards
+
+tt_driver_psst:
+  player "Pssst..."
+  mesbox "The cart driver completely ignores you."
+  menu
+    "Psssst..." -> tt_driver_psst2
+    "Pssssssssttt!!!" -> tt_driver_psst4
+
+tt_driver_psst2:
+  player "Psssst..."
+  mesbox "The driver completely ignores you."
+  menu
+    "Pssst..." -> tt_driver_psst
+    "Pssssssssttt!!!" -> tt_driver_psst4
+
+tt_driver_psst4:
+  player "Pssssssssttt!!!"
+  mesbox "The cart driver turns around quickly to face you."
+  npc "What! Can't you see I'm busy?"
+  menu
+    "Oh, okay, sorry." -> tt_driver_sorry
+    "Shhshhh!" -> tt_driver_shh
+    "I wonder if you could help me?" -> tt_driver_help
+
+tt_driver_sorry:
+  player "Oh, okay, sorry."
+  npc "Look just leave me alone!"
+  mes "The cart driver goes back to his work."
+  end
+
+tt_driver_shh:
+  player "Shhshhh!"
+  npc "Shush yourself!"
+  mes "The cart driver goes back to his work."
+  end
+
+tt_driver_help:
+  player "I wonder if you could help me?"
+  npc "Sorry friend, I'm busy, go bug the guards, I'm sure they'll give ya the time of day."
+  mes "The cart driver chuckles to himself."
+  menu
+    "Can I help you at all?" -> tt_driver_helpyou
+    "Can you get me the heck out of here please?" -> tt_driver_heck
+
+tt_driver_helpyou:
+  player "Can I help you at all?"
+  npc "I'm quite capable thanks... Now get lost before I call the guards."
+  menu
+    "Can you get me the heck out of here please?" -> tt_driver_heck
+    "I could help, I know a lot about carts." -> tt_driver_carts
+
+tt_driver_carts:
+  player "I could help, I know a lot about carts."
+  npc "Are you saying I don't know anything about carts?"
+  npc "Why you cheeky little.... -- The cart driver seems mortally offended -- -- his temper explodes as he calls the guards.-- Guards! Guards!"
+  goto tt_driver_guards
+
+tt_driver_heck:
+  player "Can you get me the heck out of here please?"
+  npc "No way, and if you bug me again, I'm gonna call the guards."
+  mes "The cart driver goes back to his work."
+  end
+
+tt_driver_guards:
+  roll tt_roll 2
+  if var tt_roll == 1 -> tt_driver_slope
+  mes "Some guards notice you and come over."
+  goto tt_caught
+
+tt_driver_slope:
+  mes "You quickly slope away and hide from the guards."
+  end

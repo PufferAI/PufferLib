@@ -1,0 +1,31 @@
+# output obj gameval	gate: quest <OSRS_QUEST_UNLOCK_ suffix>, broader (the Slayer unlock Broader Fletching), never (its quest has no content)	source
+bim_steak_sandwich	quest STEAK_SANDWICH	wiki Steak sandwich: the Blue Moon cook teaches it in Below Ice Mountain
+slayer_broad_arrows	broader	wiki Broad arrows; osrs-dumps dbrow Broader Fletching (bit 7, 300 points): broad arrows, broad bolts, amethyst broad bolts
+slayer_broad_bolt	broader	wiki Broad bolts; Broader Fletching
+slayer_broad_bolt_amethyst	broader	wiki Amethyst broad bolts; Broader Fletching
+tbwt_cooked_karambwan	quest KARAMBWAN_COOKING	lostcity cooking.rs2: the thorough karambwan cook only after Tinsay's final reward (%tbwt_tinsay = claimed_final_reward)
+dragon_dart	never	wiki Dragon dart: Mourning's End Part I
+ogre_arrow_shaft	quest OGRE_ARROWS	wiki Ogre arrow shaft: Big Chompy Bird Hunting (progress >= 5)
+ogre_headless_arrow	quest OGRE_ARROWS	wiki Flighted ogre arrow: Big Chompy Bird Hunting (progress >= 5)
+ogre_arrow	quest OGRE_ARROWS	wiki Ogre arrow: Big Chompy Bird Hunting (progress >= 5)
+unstrung_zogre_bow	quest ZFE_COMP_BOW	wiki Comp ogre bow: Zogre Flesh Eaters (thzfe_makecompozogrebow >= 1)
+zogre_bow	quest ZFE_COMP_BOW	wiki Comp ogre bow: Zogre Flesh Eaters (thzfe_makecompozogrebow >= 1)
+zogre_brutal_bronze	quest ZFE_BRUTAL_ARROWS	wiki Brutal arrows: Zogre Flesh Eaters (thzfe_makebrutalarrow >= 1)
+zogre_brutal_iron	quest ZFE_BRUTAL_ARROWS	wiki Brutal arrows: Zogre Flesh Eaters (thzfe_makebrutalarrow >= 1)
+zogre_brutal_steel	quest ZFE_BRUTAL_ARROWS	wiki Brutal arrows: Zogre Flesh Eaters (thzfe_makebrutalarrow >= 1)
+zogre_brutal_black	quest ZFE_BRUTAL_ARROWS	wiki Brutal arrows: Zogre Flesh Eaters (thzfe_makebrutalarrow >= 1)
+zogre_brutal_mithril	quest ZFE_BRUTAL_ARROWS	wiki Brutal arrows: Zogre Flesh Eaters (thzfe_makebrutalarrow >= 1)
+zogre_brutal_adamant	quest ZFE_BRUTAL_ARROWS	wiki Brutal arrows: Zogre Flesh Eaters (thzfe_makebrutalarrow >= 1)
+zogre_brutal_rune	quest ZFE_BRUTAL_ARROWS	wiki Brutal arrows: Zogre Flesh Eaters (thzfe_makebrutalarrow >= 1)
+rogues_purse_sol	quest ZFE_RELICYMS_BALM	wiki Relicym's balm: Zogre Flesh Eaters (thzfe_makecuredisease >= 1)
+relicyms_balm3	quest ZFE_RELICYMS_BALM	wiki Relicym's balm: Zogre Flesh Eaters (thzfe_makecuredisease >= 1)
+mort_serum3	quest MORTTON_SERUM	lostcity brew_potion.rs2: serum 207 and its ashes vial are refused before Herbi Flax's diary is read (Shades of Mort'ton progress 5)
+ashesvial	quest MORTTON_SERUM	lostcity brew_potion.rs2: serum 207 and its ashes vial are refused before Herbi Flax's diary is read (Shades of Mort'ton progress 5)
+burgh_unfinished_guthix_balance_4	quest IAM_GUTHIX_BALANCE	wiki Guthix balance: requires In Aid of the Myreque (learned from Gadderanks)
+burgh_unfinished_guthix_balance_3	quest IAM_GUTHIX_BALANCE	wiki Guthix balance: requires In Aid of the Myreque (learned from Gadderanks)
+burgh_unfinished_guthix_balance_2	quest IAM_GUTHIX_BALANCE	wiki Guthix balance: requires In Aid of the Myreque (learned from Gadderanks)
+burgh_unfinished_guthix_balance_1	quest IAM_GUTHIX_BALANCE	wiki Guthix balance: requires In Aid of the Myreque (learned from Gadderanks)
+burgh_guthix_balance_4	quest IAM_GUTHIX_BALANCE	wiki Guthix balance: requires In Aid of the Myreque (learned from Gadderanks)
+burgh_guthix_balance_3	quest IAM_GUTHIX_BALANCE	wiki Guthix balance: requires In Aid of the Myreque (learned from Gadderanks)
+burgh_guthix_balance_2	quest IAM_GUTHIX_BALANCE	wiki Guthix balance: requires In Aid of the Myreque (learned from Gadderanks)
+burgh_guthix_balance_1	quest IAM_GUTHIX_BALANCE	wiki Guthix balance: requires In Aid of the Myreque (learned from Gadderanks)

@@ -1,0 +1,1305 @@
+# What Lies Below. Sources: wiki What Lies Below, What Lies Below/Quick guide, Transcript:What Lies Below, Tunnel of Chaos, Dagon'hai
+# history, King Roald, and 2009scape WhatLiesBelow / RatBurgissDialogue / SurokMagisDialogue / AnnaJonesDialogue / ZaffPlugin.
+# Progress is cache varbit surok_quest (varp surok_main bits 0..7, 0..150):
+# 0 unstarted, 5 accepted with full inventory, 10 received empty folder (collect 5 rat's papers from outlaws west of GE),
+# 20 handed full folder to Rat (awaiting space for letter), 25 received Rat's letter to Surok, 30 gave letter to Surok,
+# 50 received metal wand + Sin'keth's diary (infuse wand at Chaos Altar with 15 chaos runes; optional 42 Mining Tunnel of Chaos shortcut),
+# 55 wand infused into glowing wand, 60 delivered infused wand + empty bowl to Surok (received Surok's letter; surok_vis = 1 Dagon'hai robes),
+# 80 delivered Surok's letter to Rat (VPSG reveal, sent to Zaff), 110 received Beacon ring + Zaff's instructions from Zaff,
+# 115 operated Beacon ring too soon during King Roald fight (withdrawn to Zaff's shop), 120 fighting possessed King Roald in library,
+# 140 summoned Zaff at low HP (King Roald cured, Surok sealed in library), 150 complete (1 QP, 8,000 Runecraft XP, 2,000 Defence XP).
+# Cache varbits on surok_main: surok_tunnelcheck (bit 8, Statue of Saradomin excavated), surok_foldercheck (bits 9..11, 0..5 papers in folder),
+# surok_spoken (bit 12, spoke to Anna Jones), surok_portal (bit 15, Tunnel of Chaos return portal active), surok_vis (bits 17..18, multinpc
+# surok_surok 6186 views surok_surok_type1 4159 / surok_surok_type2 4160).
+quest quest_whatliesbelow
+var wlb_roald_weak 1
+var wlb_read_letter2 1
+var wlb_zaff_talked 1
+world bowl_empty chaosrune bronze_pickaxe chaos_talisman tiara_chaos
+world skillcape_runecrafting skillcape_runecrafting_trimmed
+area wlb_library 3205 3490 3217 3498 0
+area wlb_zaff_near 3194 3424 3212 3442 0
+area wlb_varrock_range 3103 3333 3303 3533 0
+
+on talk surok_rat -> wlb_rat
+on oploc surok_rat_cart "Search" -> wlb_cart
+on usenpc surok_rat_emptyfolder surok_rat -> wlb_rat_use_empty
+on usenpc surok_rat_halffolder surok_rat -> wlb_rat_use_half
+on usenpc surok_rat_fullfolder surok_rat -> wlb_rat_use_full
+on usenpc surok_paper surok_rat -> wlb_rat_use_paper
+on usenpc surok_glowingwand surok_rat -> wlb_rat_use_wand
+on usenpc surok_diary surok_rat -> wlb_rat_use_diary
+on usenpc surok_instructions surok_rat -> wlb_rat_use_instructions
+on usenpc surok_ring surok_rat -> wlb_rat_use_ring
+on usenpc surok_letter2 surok_rat -> wlb_rat
+
+on kill surok_outlaw1 -> wlb_outlaw_kill
+on kill surok_outlaw2 -> wlb_outlaw_kill
+on kill surok_outlaw3 -> wlb_outlaw_kill
+on kill surok_outlaw4 -> wlb_outlaw_kill
+on kill surok_outlaw5 -> wlb_outlaw_kill
+on kill surok_outlaw6 -> wlb_outlaw_kill
+on kill surok_outlaw7 -> wlb_outlaw_kill
+on kill surok_outlaw8 -> wlb_outlaw_kill
+on kill surok_outlaw9 -> wlb_outlaw_kill
+on kill surok_outlaw10 -> wlb_outlaw_kill
+
+on useheld surok_paper surok_rat_emptyfolder -> wlb_add_paper_empty
+on useheld surok_paper surok_rat_halffolder -> wlb_add_paper_half
+on opheld surok_rat_emptyfolder "Read" -> wlb_read_empty_folder
+on opheld surok_rat_halffolder "Read" -> wlb_read_papers
+on opheld surok_rat_fullfolder "Read" -> wlb_read_papers
+on opheld surok_paper "Read" -> wlb_read_papers
+on opheld surok_letter1 "Read" -> wlb_read_letter1
+on opheld surok_letter2 "Read" -> wlb_read_letter2
+on opheld surok_diary "Read" -> wlb_read_diary
+on opheld surok_tome "Read" -> wlb_read_tome
+on opheld surok_instructions "Read" -> wlb_read_instructions
+on opheld surok_ring "Operate" -> wlb_ring_operate
+
+on talk surok_surok_type1 -> wlb_surok
+on opnpc surok_surok_type2 "Talk-To" -> wlb_surok
+on usenpc surok_letter1 surok_surok_type1 -> wlb_surok
+on usenpc surok_metalwand surok_surok_type1 -> wlb_surok_use_wand
+on usenpc surok_diary surok_surok_type1 -> wlb_surok_use_diary
+on usenpc surok_diary surok_surok_type2 -> wlb_surok_use_diary
+on usenpc surok_glowingwand surok_surok_type1 -> wlb_surok
+on usenpc bowl_empty surok_surok_type1 -> wlb_surok
+on usenpc surok_ring surok_surok_type1 -> wlb_surok_use_ring
+on usenpc surok_ring surok_surok_type2 -> wlb_surok_use_ring
+on usenpc surok_instructions surok_surok_type1 -> wlb_surok_use_instructions
+on usenpc surok_instructions surok_surok_type2 -> wlb_surok_use_instructions
+on oploc surok_bookcase "Search" -> wlb_bookcase
+on oploc surok_bookcase2 "Search" -> wlb_bookcase2
+
+on opnpc surok_annajones "Talk-To" -> wlb_anna
+on oploc surok_statuebase1 "Excavate" -> wlb_excavate
+on useloc bronze_pickaxe surok_statuebase1 -> wlb_excavate
+on oploc surok_statuebase2 "Enter" -> wlb_tunnel_enter
+on oploc surok_tunnel_steps "Climb" -> wlb_tunnel_exit
+on oploc surok_tunnel_wall_steps "Climb" -> wlb_tunnel_exit
+on opnpc surok_monk1 "Talk-To" -> wlb_monk1
+on opnpc surok_monk2 "Talk-To" -> wlb_monk2
+on opnpc surok_monk3 "Talk-To" -> wlb_monk3
+on oploc surok_entrance_portal "Use" -> wlb_portal_in
+on oploc surok_exit_portal_complete "Use" -> wlb_portal_out
+on oploc surok_exit_portal_uncomplete "Use" -> wlb_portal_out_locked
+
+on useloc surok_metalwand chaos_altar -> wlb_infuse_wand
+on usenpc surok_letter2 king_roald -> wlb_roald_letter
+on talk zaff -> wlb_zaff
+on dienpc surok_king -> wlb_roald_weakened
+
+# ---- Rat Burgiss ----
+
+wlb_cart:
+  mes "The cart has been ransacked. There is nothing of value left inside."
+  end
+
+wlb_rat:
+  if status quest_whatliesbelow done -> wlb_rat_done
+  if var progress == 0 -> wlb_rat_start
+  if var progress == 5 -> wlb_rat_retry_folder
+  if var progress == 10 -> wlb_rat_10
+  if var progress == 20 -> wlb_rat_20
+  if var progress == 25 -> wlb_rat_25
+  if var progress < 60 -> wlb_rat_mid
+  if var progress == 60 -> wlb_rat_60
+  if var progress == 80 -> wlb_rat_80
+  if var progress < 140 -> wlb_rat_vpsg
+  goto wlb_rat_140
+
+wlb_rat_start:
+  ifnot status quest_runemysteries done -> wlb_rat_busy
+  ifnot stat runecraft >= 35 -> wlb_rat_busy
+  npc "Hello there. I'm Rat."
+  player "You're a what?"
+  npc "No, no. My name is Rat. Rat Burgiss."
+  player "Ohhhhh, well, what's up, Ratty?"
+  npc "It's Rat, thank you. And I, uh...heh...I seem to be in a bit of trouble here, as you can probably see."
+  player "Why, what seems to be the matter?"
+  npc "Well, I'm a trader by nature and I was on the way to Varrock with my cart here when I was set upon by outlaws! They ransacked my cart and stole some very important papers that I must get back."
+  menu "Select an Option"
+    "That's awful! You're lucky to be alive!" -> wlb_rat_awful
+    "The papers were the only valuable thing you had?" -> wlb_rat_valuable
+    "Shall I get them back for you?" -> wlb_rat_offer
+    "Oh dear. Well, I hope you get to Varrock okay!" -> wlb_rat_hope
+
+wlb_rat_busy:
+  player "Hello there!"
+  npc "Oh, hello. I'd love to chat right now, but I'm a bit busy. Perhaps you could come back and chat another time?"
+  player "Of course. Sorry to bother you!"
+  npc "Not at all! Farewell!"
+  end
+
+wlb_rat_awful:
+  player "That's awful! You're lucky to be alive!"
+  npc "Yes, I know! I don't know how I survived."
+  player "Maybe you weren't worth killing?"
+  npc "..."
+  npc "Look, do you want to help me or not?"
+  goto wlb_rat_confirm
+
+wlb_rat_valuable:
+  player "The papers were the only valuable thing you had?"
+  npc "Uh...yes. I guess so."
+  player "So you don't sell anything worth having?"
+  npc "Ah! Uhh...no, not really."
+  player "You're not much of a trader are you?"
+  npc "No...I mean yes... Look, that's besides the point. Can you help me?"
+  goto wlb_rat_confirm
+
+wlb_rat_offer:
+  player "Shall I get them back for you?"
+  npc "You mean you want to help?"
+  goto wlb_rat_confirm
+
+wlb_rat_hope:
+  player "Oh dear. Well, I hope you get to Varrock okay!"
+  npc "Uh...so you can't help me?"
+  player "Sorry. I'm a bit busy right now."
+  npc "Don't you want another quest?"
+  player "No thanks. I'm too busy right now."
+  npc "Well, fine!"
+  player "Fine!"
+  npc "Good!"
+  player "Good!!"
+  npc "So go then!"
+  player "I'm going!"
+  npc "Go then!"
+  player "I'm gone!"
+  end
+
+wlb_rat_confirm:
+  menu "Start the What Lies Below quest?"
+    "Yes." -> wlb_rat_accept
+    "No." -> wlb_rat_decline
+
+wlb_rat_decline:
+  player "No, sorry, I have to go!"
+  npc "Oh well. I'll just wait here then and maybe some nice person will help me. Perhaps...one day..."
+  player "Uh, are you guilt tripping me?"
+  npc "No! Not at all! Nuh-uh! Nope! Hardly! Noooo, no no no!"
+  npc "Well, maybe a bit..."
+  player "Well, good luck with that!"
+  npc "Thanks!"
+  player "No, that's not what...oh, never mind!"
+  end
+
+wlb_rat_accept:
+  player "Of course! Tell me what you need me to do."
+  npc "Right, now I heard those outlaws say something about having a small camp site somewhere to the north-west of Varrock. They headed off to the north-west of here. They took 5 pages with them."
+  ifnot slots >= 1 -> wlb_rat_start_full
+  set progress 10
+  set surok_foldercheck 0
+  give surok_rat_emptyfolder 1
+  npc "Kill the outlaws and get those papers back from them for me. Here's a folder in which you can put the pages. Be careful, though; those outlaws are tough."
+  npc "When you find all 5 pages, put them in the folder and bring them back to me!"
+  player "Don't worry, Ratty! I won't let you down!"
+  npc "..."
+  end
+
+wlb_rat_start_full:
+  set progress 5
+  npc "Oh, wait a minute. I was going to give you a folder in which to collect my papers, but you haven't got enough room for it. Talk to me when you do."
+  end
+
+wlb_rat_retry_folder:
+  npc "Ah! You're back! Excellent!"
+  ifnot slots >= 1 -> wlb_rat_start_full
+  goto wlb_rat_accept
+
+wlb_rat_10:
+  if has surok_rat_fullfolder -> wlb_rat_hand_folder
+  if owns surok_rat_emptyfolder -> wlb_rat_10_remind
+  if owns surok_rat_halffolder -> wlb_rat_10_remind
+  if owns surok_rat_fullfolder -> wlb_rat_10_remind
+  player "I lost the folder you gave me. Do you have another one?"
+  ifnot slots >= 1 -> wlb_rat_folder_nospace
+  set surok_foldercheck 0
+  give surok_rat_emptyfolder 1
+  npc "Sure. Here you go. I'll add it to your account."
+  player "My account? Am I in debt?"
+  npc "No, it's just the way you're standing!"
+  player "Okay, thanks!"
+  end
+
+wlb_rat_folder_nospace:
+  npc "You don't have enough room in your inventory for another folder. Talk to me when you do."
+  end
+
+wlb_rat_10_remind:
+  player "I can't remember what I am supposed to do!"
+  npc "Head north-west from here into the forest north-west of Varrock. Find the Outlaw Camp and kill the outlaws there."
+  npc "Collect the pages of my document for me and put them into the folder I gave you. When the folder contains 5 pages, bring it to me!"
+  end
+
+wlb_rat_use_full:
+  ifnot var progress == 10 -> wlb_rat
+  ifnot has surok_rat_fullfolder -> end
+  goto wlb_rat_hand_folder
+
+wlb_rat_hand_folder:
+  player "Hey, Rat! I got your pages back!"
+  npc "Excellent! I knew you could help! Let me take those from you, there."
+  take surok_rat_fullfolder 1
+  take surok_paper all
+  set progress 20
+  npc "Now, I liked the way you handled yourself on that last little 'mission' I gave you there, so I'm going to let you in on a little secret!"
+  player "Wait! Wait! Let me guess! You're actually a rich prince in disguise who wants to help poor people like me!?"
+  npc "Uhhh...no. No, that's not it. You know, on second thought, I think I'll keep my secret for now. Look, instead, you can do another job for me."
+  player "All work and no play makes a dull adventurer!"
+  npc "Yes, well, I'm sure that may be the case. However, what I want you to do is take this letter to someone for me. It's in a different language so, trust me, you won't be able to read it."
+  npc "Take it to a wizard named Surok Magis who resides in the Varrock Palace Library. I'll see about some sort of reward for your work when I get myself sorted out here."
+  ifnot slots >= 1 -> wlb_rat_letter_nospace
+  give surok_letter1 1
+  set progress 25
+  player "Letter. Wizard. Varrock. Library. Got it!"
+  npc "Yes, good luck then."
+  end
+
+wlb_rat_letter_nospace:
+  npc "Talk to me when you have some space in your inventory for the letter."
+  end
+
+wlb_rat_20:
+  npc "Ah, you're back for the letter to Surok Magis!"
+  ifnot slots >= 1 -> wlb_rat_letter_nospace
+  give surok_letter1 1
+  set progress 25
+  player "Letter. Wizard. Varrock. Library. Got it!"
+  npc "Yes, good luck then."
+  end
+
+wlb_rat_25:
+  npc "Ah, hello. How is your task going?"
+  if owns surok_letter1 -> wlb_rat_25_good
+  player "Rat, I think I lost that letter you gave me!"
+  ifnot slots >= 1 -> wlb_rat_25_nospace
+  give surok_letter1 1
+  npc "Goodness me! Not much of a messenger, are you? Here's another one; try not to lose it this time! I've charged the parchment to your account."
+  player "Will you take a cheque?"
+  npc "No thanks. I prefer tartan."
+  end
+
+wlb_rat_25_good:
+  player "Good!"
+  end
+
+wlb_rat_25_nospace:
+  npc "That's probably because you've replaced it with something else, by the looks of it! Talk to me when you have some space in your inventory!"
+  end
+
+wlb_rat_mid:
+  npc "Ah! Good to see you! I heard you got my letter to Surok. Well done!"
+  player "That's right! I did your leg work. Now, how about a reward?"
+  npc "Yes, of course! I'd be happy to give you a reward, but I have a lot on my mind with...you know...trader...stuff!"
+  player "Indeed!"
+  end
+
+wlb_rat_60:
+  npc "Ah! You've returned!"
+  ifnot has surok_letter2 -> wlb_rat_60_missing
+  menu "Select an Option"
+    "Yes! I have a letter for you." -> wlb_rat_60_give
+    "Yes, and you have some explaining to do!" -> wlb_rat_60_explain
+    "What, you're still here?" -> wlb_rat_60_here
+
+wlb_rat_60_missing:
+  player "I'm still searching!"
+  end
+
+wlb_rat_60_here:
+  player "What, you're still here?"
+  npc "Yes. I still haven't found someone to help me yet, but I hear you've been very busy yourself!"
+  player "You have? Who told you that?"
+  npc "Oh, I have my sources. Was there anything else?"
+  end
+
+wlb_rat_60_give:
+  player "Yes! I have a letter for you."
+  goto wlb_rat_60_reveal
+
+wlb_rat_60_explain:
+  player "Yes, and you have some explaining to do!"
+  npc "Why? Whatever do you mean?"
+  player "This letter from Surok to you implies that you're involved in a treasonous plot! I should tell the guards about you!"
+  npc "I'm sure I don't know what you mean. Let me see the letter, please."
+  goto wlb_rat_60_reveal
+
+wlb_rat_60_reveal:
+  ifnot has surok_letter2 -> end
+  take surok_letter2 1
+  set progress 80
+  npc "This letter is treasonous! This does indeed confirm my worst fears. It is time I let you into my secret and hopefully this will answer any questions you may have."
+  player "Okay. Go on."
+  npc "I am not really a trader. I am the Commander of the Varrock Palace Secret Guard. VPSG for short."
+  player "Okay, I had a feeling you weren't a real trader due to the fact that you had nothing to sell! So why the secrecy?"
+  npc "I'm just getting to that. A short while ago, we received word that Surok had discovered a powerful mind-control spell and intended to use it on King Roald himself!"
+  npc "He could control the whole kingdom that way!"
+  player "I think I can believe that. Surok's not the nicest person in Misthalin!"
+  npc "Yes, but until now, the spell has been useless to him as he is currently under guard at the palace and not allowed to leave. He could not get the tools for the spell because if he left the palace he would be arrested!"
+  player "Uh oh! I think I may have helped him by mistake, here. He promised me a big reward if I collected some items for him...but he said it was for a spell to make gold!"
+  npc "Yes, we heard that somehow Surok had obtained the things he needed but we were not sure how. I thought it might have been you."
+  npc "However, I assumed you did not know of his plans; that is why you weren't arrested!"
+  player "Thank you! How can I help fix this mistake?"
+  npc "Okay, here's what I need you to do. One of my contacts has devised a spell that he is sure will be able to counteract the effects of the mind-control spell. I need you to visit him."
+  player "Okay, who is it?"
+  npc "His name is Zaff. He runs a staff shop in Varrock. Go and speak to him and he will tell you what you should do. I will send word to him to let him know that you are coming."
+  player "Yes, sir! I'm on my way!"
+  end
+
+wlb_rat_80:
+  npc "Yes?"
+  menu "Select an Option"
+    "What am I doing now?" -> wlb_rat_80_now
+    "Do you think we can stop Surok?" -> wlb_rat_80_stop
+    "Do you have anything to trade yet?" -> wlb_rat_80_trade
+    "Okay, I better go!" -> wlb_rat_80_go
+
+wlb_rat_80_now:
+  player "What am I doing now?"
+  npc "You need to go and see Zaff. He can be found at 'Zaffs Staffs', the staff shop in Varrock. He will tell you what to do next."
+  end
+
+wlb_rat_80_stop:
+  player "Do you think we can stop Surok?"
+  npc "Surok is a powerful mage and ruthless too. Who knows what will happen. I am sure that we will prevail, though. Don't worry! You'll be fine!"
+  end
+
+wlb_rat_80_trade:
+  player "Do you have anything to trade yet?"
+  npc "No, I'm afraid I have nothing in stock, largely due to the fact that I'm not really a trader, as I just mentioned."
+  player "Ah yes, I remember!"
+  end
+
+wlb_rat_80_go:
+  player "Okay, I better go!"
+  npc "Okay, good luck!"
+  end
+
+wlb_rat_vpsg:
+  player "I have been to see Zaff and he has told me to go and arrest Surok."
+  npc "Excellent! In that case, we are all set and ready to foil Surok's plans!"
+  menu "Select an Option"
+    "What are my orders again?" -> wlb_rat_orders
+    "Can you tell me of the Dagon'hai?" -> wlb_rat_dagonhai
+    "I've lost that ring I had!" -> wlb_rat_lostring
+    "Okay, I need to go!" -> wlb_rat_80_go
+
+wlb_rat_orders:
+  player "What are my orders again?"
+  npc "You will need to go and speak to Surok now. Arrest him under the authority of the Varrock Palace Secret Guard."
+  player "Right then."
+  npc "It may be tough and Surok will most likely not be arrested without a fight, so be on your guard!"
+  end
+
+wlb_rat_dagonhai:
+  player "Can you tell me of the Dagon'hai?"
+  npc "How do you know of them?"
+  player "Surok gave me a diary that spoke of them. Do you know anything about them?"
+  npc "I see. The Dagon'hai were a powerful order of Zamorakian mages who resided here in this very city."
+  npc "However, the priests of Saradomin warred ferociously with them and tried to destroy them. The Dagon'hai, though, were very clever and extremely cunning."
+  npc "They hid themselves away within the city and, rumour has it, they even had a way of getting to the Wilderness and back without ever being seen, although I have no idea how that might have been."
+  end
+
+wlb_rat_lostring:
+  player "I've lost that ring I had!"
+  npc "Then you will have to go and speak to Zaff at Zaff's Staffs to get another one!"
+  end
+
+wlb_rat_140:
+  npc "Well, how did it go?"
+  player "You should have been there! There was this...and Surok was like...and I was...and then the King...and, and...uh...ahem! The mission was accomplished and the king has been saved."
+  npc "I take it that it went alright, then? That's great news!"
+  npc "Zaff has already briefed me on the events. We will arrange for Surok to be fed and watched. I think he will not be a problem any more."
+  player "You know, one thing bothers me. He's now stuck in the library, but wasn't that the reason we were in this mess in the first place?"
+  npc "Yes, you are right. But rest assured, we will be watching him much more closely from now on."
+  npc "You've done very well and have been a credit to the VPSG; perhaps one day there may be a place for you here!"
+  npc "In the meantime, let me reward you for what you've done, give you a little training. I will be sure to call on you if we ever need help in the future."
+  mesbox "Continuing and completing the quest will grant you defence experience. Are you sure you wish to continue?"
+  menu "Complete the quest and gain experience?"
+    "Yes, give me the experience." -> wlb_complete
+    "No." -> end
+
+wlb_complete:
+  complete
+  mesbox "Congratulations! You have completed What Lies Below!"
+  end
+
+wlb_rat_done:
+  player "Hi, Rat!"
+  npc "Ah! You did a fine service for us. You might make a good member of the VPSG one day, with a little training and a bit more muscle!"
+  player "So, do you have any more jobs for me to do?"
+  npc "At the moment, no. Things seem pretty quiet. However, I have heard a rumour about something strange going on in...hmm, no, I think we can handle this one for now."
+  npc "But, who knows? We may need your assistance again soon. Thank you."
+  player "Any time, Rat!"
+  end
+
+wlb_rat_use_empty:
+  npc "Yes, that's the folder I gave you. I need you to fill it with pages for me."
+  end
+
+wlb_rat_use_half:
+  npc "Ah! It looks like you have found some of the pages I need. You still need more, though."
+  end
+
+wlb_rat_use_paper:
+  npc "Yes! That's one of my papers! Gather all 5 of them and put them into that folder I gave to you."
+  end
+
+wlb_rat_use_wand:
+  npc "What on earth is that?"
+  player "I can't tell you. It's a secret!"
+  npc "I see! It looks pretty magical; I'd be careful with that if I were you!"
+  end
+
+wlb_rat_use_diary:
+  mes "Rat doesn't need that. You should keep it."
+  end
+
+wlb_rat_use_instructions:
+  mes "Rat doesn't need that. You should keep it."
+  end
+
+wlb_rat_use_ring:
+  npc "Ooh! Shiny! I would take it, but I'd probably have to sell it. I have a wife and 17 children to feed!"
+  npc "Besides, you probably need it more than me right now!"
+  end
+
+# ---- Outlaws and Papers ----
+
+wlb_outlaw_kill:
+  ifnot var progress == 10 -> end
+  if owns surok_rat_fullfolder -> end
+  if var surok_foldercheck >= 5 -> end
+  if has surok_paper 5 -> end
+  drop surok_paper 1
+  end
+
+wlb_add_paper_empty:
+  take surok_paper 1
+  swap surok_rat_emptyfolder surok_rat_halffolder
+  set surok_foldercheck 1
+  mes "You add the page to the folder that Rat gave you."
+  mes "You need to find 4 more pages."
+  end
+
+wlb_add_paper_half:
+  if var surok_foldercheck >= 5 -> wlb_folder_finish
+  take surok_paper 1
+  add surok_foldercheck 1
+  if var surok_foldercheck >= 5 -> wlb_folder_finish
+  mes "You add the page to the folder that Rat gave you."
+  if var surok_foldercheck == 2 -> wlb_pages_3
+  if var surok_foldercheck == 3 -> wlb_pages_2
+  mes "You need to find 1 more page."
+  end
+
+wlb_pages_3:
+  mes "You need to find 3 more pages."
+  end
+
+wlb_pages_2:
+  mes "You need to find 2 more pages."
+  end
+
+wlb_folder_finish:
+  swap surok_rat_halffolder surok_rat_fullfolder
+  mes "You add the last page to Rat's folder. You should take this back to Rat as soon as possible."
+  mesbox "You have added all the pages to the folder that Rat gave to you. You should take this folder back to Rat."
+  end
+
+wlb_read_empty_folder:
+  mes "The folder is empty at the moment so there is nothing inside to read!"
+  end
+
+wlb_read_papers:
+  mesbox "The piece of paper appears to contain lots of facts and figures. They look like accounts and lists of items. You're not sure what they all mean."
+  end
+
+wlb_read_letter1:
+  mesbox "The letter is written in a strange coded script that you cannot read."
+  end
+
+wlb_read_letter2:
+  set wlb_read_letter2 1
+  mesbox "Surok's letter boasts that the mind-control spell is nearly complete and will soon place King Roald and all of Misthalin under Dagon'hai control."
+  end
+
+wlb_read_diary:
+  mesbox "The Journal of Sin'keth Magis: The Dagon'hai carved a hidden Chaos Tunnel beneath a statue of Saradomin east of Varrock, leading straight to the Chaos Altar without entering the Wilderness."
+  end
+
+wlb_read_tome:
+  mesbox "The History of the Dagon'hai tells of their conflict with the priests of Saradomin and the hidden underground route east of Varrock."
+  end
+
+wlb_read_instructions:
+  mesbox "Zaff's instructions: Confront Surok Magis in the Varrock Palace Library. If he uses mind control on King Roald, weaken the king until he is all but defeated, then operate the beacon ring to summon Zaff."
+  end
+
+# ---- Surok Magis & Library ----
+
+wlb_bookcase:
+  if var progress < 50 -> wlb_bookcase2
+  if owns surok_tome -> wlb_bookcase2
+  ifnot slots >= 1 -> wlb_bookcase_full
+  give surok_tome 1
+  objbox surok_tome "You search the bookcase and find a book titled 'Dagon'hai history'."
+  end
+
+wlb_bookcase_full:
+  mes "You find a book, but you don't have enough room in your inventory to take it."
+  end
+
+wlb_bookcase2:
+  mes "You search the bookcase, but find nothing of interest."
+  end
+
+wlb_surok:
+  if var progress >= 140 -> wlb_surok_done
+  if var progress == 120 -> wlb_surok_fighting
+  if var progress >= 110 -> wlb_surok_arrest
+  if var progress == 80 -> wlb_surok_80
+  if var progress == 60 -> wlb_surok_60
+  if var progress == 55 -> wlb_surok_55
+  if var progress == 50 -> wlb_surok_50
+  if var progress == 30 -> wlb_surok_30
+  if var progress == 25 -> wlb_surok_25
+  goto wlb_surok_default
+
+wlb_surok_default:
+  npc "Excuse me?"
+  npc "What do you want? ...Oh, wait. I know! You're probably just like all the others, aren't you? After some fancy spell or potion from me, I bet!"
+  player "No! At least, I don't think so. What sort of spells do you have?"
+  npc "Hah! I knew it! I expect you want my Aphro-Dizzy-Yak spell! Want someone to fall madly in love with you, eh?"
+  player "That spell sounds very interesting, but I didn't mean to disturb you!"
+  npc "Well, I see that you do have some manners. I'm glad to see that you use them."
+  npc "Now, if it's all the same, I am very busy at the moment. Come back another time please and thank you."
+  player "Yes, of course!"
+  end
+
+wlb_surok_25:
+  player "Hello."
+  npc "Hah! Come for my Aphro-Dizzy-Yak spell! Want someone to fall madly in love with you, eh? Not surprised with a face like that, to be honest!"
+  player "I didn't come here to be insulted!"
+  npc "Really? Well, with ears like that, you do surprise me!"
+  player "No, look. I have a letter for you."
+  npc "Really? Well then, let me see it!"
+  ifnot has surok_letter1 -> wlb_surok_no_letter
+  player "Here it is!"
+  take surok_letter1 1
+  set progress 30
+  npc "Of all the luck!"
+  player "Why did you destroy the letter?"
+  npc "None of your business! It's a secret!"
+  player "Yes, there seems to be a lot of them going around at the moment."
+  goto wlb_surok_30
+
+wlb_surok_no_letter:
+  player "Oh. I had it here a moment ago. Where is it?"
+  npc "Hah! You've lost it already? You can't get good help these days!"
+  player "I'm very sorry! Let me go get another one!"
+  npc "As you must! Now be off with you! I'm busy studying here!"
+  end
+
+wlb_surok_30:
+  npc "Of course. Hmmm. However, I could let you in on another secret, if you like?"
+  menu "Select an Option"
+    "Go on, then!" -> wlb_surok_secret
+    "Is it a BIG secret?" -> wlb_surok_big_secret
+    "No thanks. I have other things to do for now!" -> wlb_surok_no_secret
+
+wlb_surok_big_secret:
+  player "Is it a BIG secret?"
+  npc "It's a very big secret!"
+  player "Bigger than a house?"
+  npc "Er, yes! It's..."
+  player "Bigger than a volcano??"
+  npc "Yes. Look, it's big, alright? Now listen and I'll tell you."
+  goto wlb_surok_secret_body
+
+wlb_surok_no_secret:
+  player "No thanks. I have other things to do for now!"
+  npc "Very well, then. I hope these other matters of 'great' importance outweigh the need to make a LOT of gold. A WHOLE lot of gold. Gold. Yes, gold."
+  player "Uh, why are you repeating yourself like that?"
+  npc "Dramatic effect."
+  player "Oh."
+  end
+
+wlb_surok_secret:
+  player "Go on, then!"
+  goto wlb_surok_secret_body
+
+wlb_surok_secret_body:
+  npc "My secret is this. I have been spending time here in the palace library trying to discover some ancient spells and magics."
+  npc "In my research, I have uncovered a most astounding spell that will allow me to transform simple clay into solid gold bars!"
+  npc "Now I am ready to use the spell to create all the gold I...uh...the city wants. I would gladly share this gold with you; I simply need a few more things!"
+  player "Okay, what do you need?"
+  npc "I will only need a couple of items. The first is very simple: an ordinary bowl to use as a casting vessel."
+  npc "You should be able to find one of these at any local store here in Varrock. I would go myself but I am...uh...busy with my research."
+  npc "The other item is much harder. I need a metal wand infused with chaos magic."
+  player "How would I get something like that?"
+  ifnot slots >= 2 -> wlb_surok_wand_nospace
+  give surok_metalwand 1
+  give surok_diary 1
+  set progress 50
+  npc "Take this metal wand. You will also need 15 chaos runes. When you get to the Chaos Altar, use the wand on the altar itself. This should infuse the runes into the wand."
+  player "How on earth do you know about Runecrafting? I thought only a few people knew of it."
+  npc "Hah! Don't presume to think that those wizards in their fancy tower are the only people to have heard of Runecrafting! Now pay attention!"
+  npc "You will need to have the 15 chaos runes in your inventory. Make sure you also have either a chaos talisman or chaos tiara to complete the infusion."
+  player "Where can I get a talisman or a tiara?"
+  npc "I'm afraid I don't know. You will need to search for one."
+  npc "Bring the infused wand and a bowl back to me and I will make us both rich!"
+  npc "One more thing. I have uncovered information here in the library which may be of use to you. It tells of a safe route to the Chaos Altar that avoids the Wilderness."
+  player "Great! What is it?"
+  npc "It is an old tome...a history book of sorts. It's somewhere here in the library. I forget where I left it, but it should be easy enough for you to find."
+  npc "I have also given you a copy of a diary I...uh...acquired. It may also help you to find that which you seek."
+  end
+
+wlb_surok_wand_nospace:
+  npc "You will need 2 free inventory spaces before I can hand you the metal wand and the diary. Clear some room and speak to me again."
+  end
+
+wlb_surok_50:
+  npc "Ah! You're back. Have you found the things I need yet?"
+  menu "Select an Option"
+    "Remind me what I am doing again?" -> wlb_surok_remind
+    "I lost the wand!" -> wlb_surok_lost_wand
+    "How much gold will I get?" -> wlb_surok_gold
+    "Can I ask about the diary?" -> wlb_surok_diary_menu
+    "Where is that tome you mentioned again?" -> wlb_surok_tome_where
+
+wlb_surok_remind:
+  player "Remind me what I am doing again?"
+  npc "Use the metal wand on the Chaos Altar with 15 chaos runes in your inventory, then bring the infused wand and an ordinary bowl back to me."
+  end
+
+wlb_surok_lost_wand:
+  player "I lost the wand!"
+  npc "Somehow, I knew that would happen so I have made a few spares for just such an occasion!"
+  if has surok_metalwand -> wlb_surok_wand_inv
+  if has surok_glowingwand -> wlb_surok_wand_inv
+  if owns surok_metalwand -> wlb_surok_wand_bank
+  if owns surok_glowingwand -> wlb_surok_wand_bank
+  ifnot slots >= 1 -> wlb_surok_wand_full
+  give surok_metalwand 1
+  npc "Here you are. Try not to lose this one!"
+  end
+
+wlb_surok_wand_inv:
+  npc "Here you g...hang on! There's one still in your inventory! I just saw it! You don't need two and they're not worth anything...yet! Now get going already; there's not much time!"
+  end
+
+wlb_surok_wand_bank:
+  npc "You would lie to an arch-wizard? There is one in your bank! I can sense it! Go and retrieve that one first!"
+  end
+
+wlb_surok_wand_full:
+  npc "You have no space for another one! Lose some of that useless junk in your inventory first!"
+  end
+
+wlb_surok_gold:
+  player "How much gold will I get?"
+  npc "Hmmmm. That all depends on how quickly you get me that infused wand! Work fast and well for me and I will make you rich, famous and powerful!"
+  end
+
+wlb_surok_diary_menu:
+  player "Can I ask about the diary?"
+  npc "Of course. What would you like to know?"
+  menu "Select an Option"
+    "Who is this Sin'keth?" -> wlb_surok_sinketh
+    "Where is the safe route?" -> wlb_surok_route
+    "Can I have another one?" -> wlb_surok_diary_again
+    "Never mind, I forgot the question." -> wlb_surok_nevermind
+
+wlb_surok_sinketh:
+  player "Who is this Sin'keth?"
+  npc "Sin'keth Magis? From what I have read, it would appear he was a great leader of the Dagon'hai Mages."
+  player "Hey, wait! Isn't your last name Magis too? Are you related to him?"
+  npc "No. Not at all. Purely coincidence! Now, haven't you got work to do already?"
+  end
+
+wlb_surok_route:
+  player "Where is the safe route?"
+  npc "No, I think you should see if you can find it for yourself. I have given you the diary and, along with the tome around here, you should be able to find that alternate route easily enough on your own!"
+  end
+
+wlb_surok_diary_again:
+  player "Can I have another one?"
+  npc "You want another copy of the diary?"
+  player "Yes, I seem to have misplaced the last one."
+  if owns surok_diary -> wlb_surok_diary_have
+  ifnot slots >= 1 -> wlb_surok_wand_full
+  give surok_diary 1
+  npc "Fine, but this diary is important you know! It has secrets that you should not share around with just anybody!"
+  end
+
+wlb_surok_diary_have:
+  npc "Hang on! I can see you still have the last copy I gave you! You don't need another one!"
+  end
+
+wlb_surok_nevermind:
+  player "Never mind, I forgot the question."
+  npc "Fair enough. Go then. I expect you have a lot of work to do!"
+  end
+
+wlb_surok_tome_where:
+  player "Where is that tome you mentioned, again?"
+  npc "Like I said, it's lying around here in the library somewhere. It should be easy enough to find."
+  end
+
+wlb_surok_55:
+  if has surok_glowingwand -> wlb_surok_55_menu
+  if owns surok_glowingwand -> wlb_surok_55_bank
+  if has surok_metalwand -> wlb_surok_55_uninfused
+  player "I made the wand that you asked me for, but I seem to have lost it!"
+  npc "You lost it? Those wands are extremely powerful and dangerous in the wrong hands! You better hope someone doesn't find it!"
+  ifnot slots >= 1 -> wlb_surok_wand_full
+  give surok_metalwand 1
+  set progress 50
+  npc "Hmph! In the meantime, here's another metal wand. Go and make another infused wand for me...and be more careful this time! My patience is growing thin!"
+  end
+
+wlb_surok_55_bank:
+  npc "I can sense the infused wand in your bank! Bring it to me along with an ordinary bowl."
+  end
+
+wlb_surok_55_uninfused:
+  npc "Well?"
+  npc "You say you made the infused wand for me? Then why do you still have that metal wand I gave you? Go and do what I ask before I lose my temper and turn you into a worm or something!"
+  end
+
+wlb_surok_55_menu:
+  npc "Well?"
+  menu "Select an Option"
+    "I have the things you wanted!" -> wlb_surok_deliver
+    "Can I ask about the diary?" -> wlb_surok_diary_menu
+    "Never mind, I forgot the question." -> wlb_surok_nevermind
+
+wlb_surok_deliver:
+  player "I have the things you wanted!"
+  ifnot has bowl_empty -> wlb_surok_need_bowl
+  ifnot has surok_glowingwand -> end
+  take surok_glowingwand 1
+  take bowl_empty 1
+  give surok_letter2 1
+  set progress 60
+  set surok_vis 1
+  npc "Excellent! Well done! I knew that you would not let me down."
+  player "So...about this gold that you're going to give me?"
+  npc "All in good time. I must prepare the spell first, and that will take a little time. While I am doing that, please take this letter to Rat, the trader outside the city who sent you here."
+  player "Okay, but I'll be back for my gold."
+  npc "Yes, yes, yes. Now off you go!"
+  end
+
+wlb_surok_need_bowl:
+  npc "No, it looks like you still need to find me a bowl first. An ordinary bowl. You can get one from one of the stores around here."
+  end
+
+wlb_surok_60:
+  if owns surok_letter2 -> wlb_surok_60_have
+  if var wlb_read_letter2 == 1 -> wlb_surok_60_destroyed
+  player "I seem to have lost that letter you gave me!"
+  ifnot slots >= 1 -> wlb_surok_letter_full
+  give surok_letter2 1
+  npc "Goodness me! You do lose a lot of things! It's a wonder you can make it out of bed in the mornings! Well, here's another one!"
+  player "Thanks!"
+  end
+
+wlb_surok_60_destroyed:
+  player "That letter was treasonous so I destroyed it!"
+  npc "Really? You destroyed it?"
+  player "Yes!"
+  npc "You want another one, don't you?"
+  player "Ah...uh...yes...yes, I do."
+  ifnot slots >= 1 -> wlb_surok_letter_full
+  give surok_letter2 1
+  npc "Fine. Here you are. And stop all this complaining; it's getting me down!"
+  end
+
+wlb_surok_letter_full:
+  npc "It's not surprising with all that junk in your inventory! Get some room, first, then speak to me again!"
+  end
+
+wlb_surok_60_have:
+  player "This letter is treasonous! I'm going to report you to the king!"
+  npc "Hah! Have fun with that!"
+  end
+
+wlb_surok_80:
+  player "I've been told of your foul plans, Surok! You lied to me about the gold, so I've come to stop you!"
+  npc "Oh really? And what makes you think you have even the slightest chance of doing that?"
+  player "I'll fight you if I have to!"
+  npc "Enough! You have been of use to me before but now you are wasting my time! Be gone!"
+  mes "Surok teleports you out of his presence."
+  tele 3212 3376 0
+  end
+
+wlb_surok_arrest:
+  if has surok_ring -> wlb_surok_arrest_go
+  if worn surok_ring -> wlb_surok_arrest_go
+  player "I should probably get my beacon ring first..."
+  end
+
+wlb_surok_arrest_go:
+  player "Surok!! Your plans have been uncovered! You are hereby under arrest on the authority of the Varrock Palace Secret Guard!"
+  npc "So! You're with the Secret Guard, eh? I should have known! I knew you had ugly ears from the start...and your nose is too short!"
+  player "Give yourself up, Surok!"
+  npc "Never! I am Surok Magis, descendant of the High Elder Sin'keth Magis, rightful heir of the Dagon'hai Order! I will have my revenge on those who destroyed my people!"
+  player "The place is surrounded. There is nowhere to run!"
+  npc "Do you really wish to die so readily? Are you prepared to face your death?"
+  menu "Select an Option"
+    "Bring it on!" -> wlb_surok_fight_start
+    "Fine! You win this time!" -> wlb_surok_flee
+
+wlb_surok_flee:
+  player "Fine! You win this time!"
+  npc "Get out of my sight then!"
+  end
+
+wlb_surok_fight_start:
+  player "Bring it on!"
+  npc "I am a Dagon'hai! I run from nothing. My spell has been completed and it is time for you to meet your end! The king is now under my control!"
+  mesbox "The room grows dark and you sense objects moving..."
+  npc "Annach Narh Hin Dei!"
+  npc surok_king "What's going on...?"
+  npc surok_king "I... must... kill... you!"
+  player "Uh oh! King Roald looks evil!"
+  set wlb_roald_weak 0
+  set progress 120
+  spawn surok_king 3208 3492 0
+  end
+
+wlb_surok_fighting:
+  mes "Surok's eyes are glazed over. He must be concentrating hard on the spell over King Roald."
+  if var wlb_roald_weak == 1 -> wlb_surok_fighting_weak
+  spawn surok_king 3208 3492 0
+  end
+
+wlb_surok_fighting_weak:
+  mes "Now would be a good time to summon Zaff!"
+  end
+
+wlb_surok_done:
+  npc "You have foiled my plans... I obviously underestimated you."
+  player "Yes. Let this be a lesson to you."
+  npc "..."
+  end
+
+wlb_surok_use_wand:
+  npc "Yes, I just gave that to you. Don't break it already!"
+  end
+
+wlb_surok_use_diary:
+  npc "No thanks, I don't need that."
+  end
+
+wlb_surok_use_instructions:
+  npc "No thanks, I don't need that."
+  end
+
+wlb_surok_use_ring:
+  npc "Is that supposed to amuse me?"
+  end
+
+# ---- Chaos Altar Infusion ----
+
+wlb_infuse_wand:
+  ifnot stat runecraft >= 35 -> wlb_infuse_lvl
+  ifnot has chaosrune 15 -> wlb_infuse_runes
+  take chaosrune 15
+  swap surok_metalwand surok_glowingwand
+  if var progress == 50 -> wlb_infuse_advance
+  goto wlb_infuse_done
+
+wlb_infuse_advance:
+  set progress 55
+  goto wlb_infuse_done
+
+wlb_infuse_done:
+  delay 2
+  objbox surok_glowingwand "The metal wand bursts into life and crackles with arcane power. This is a powerful instrument indeed!"
+  end
+
+wlb_infuse_lvl:
+  mesbox "You need a Runecraft level of 35 to infuse the wand."
+  end
+
+wlb_infuse_runes:
+  mesbox "The wand sparks and glows, but the infusion does not appear to take hold. It looks like you will need more chaos runes to complete the infusion."
+  end
+
+# ---- Anna Jones & Tunnel of Chaos ----
+
+wlb_anna:
+  if var surok_tunnelcheck == 1 -> wlb_anna_open
+  if var progress >= 50 -> wlb_anna_quest
+  npc "Yes? Can I help you?"
+  menu "Select an Option"
+    "Who are you?" -> wlb_anna_who
+    "What are you doing here?" -> wlb_anna_doing
+    "Who does this statue represent?" -> wlb_anna_statue
+    "Okay, I'd better go." -> wlb_anna_bye
+
+wlb_anna_who:
+  player "Who are you?"
+  npc "Well, now. Do you always go around asking about people like that? It's very rude, you know."
+  player "Sorry! I didn't mean to pry!"
+  npc "That's alright. My name is Louisiana Jones, although most people call me Anna. I'm an archaeologist."
+  player "Oh. Do you work for the Varrock Museum?"
+  npc "Hah! No. I used to, but now I prefer to work freelance for independent employers."
+  player "I see."
+  end
+
+wlb_anna_doing:
+  player "What are you doing here?"
+  npc "I'm investigating something for someone."
+  player "That doesn't really explain anything!"
+  npc "I never said it would."
+  end
+
+wlb_anna_statue:
+  player "Who does this statue represent?"
+  npc "That, my dear, is the statue of the great god Saradomin himself. Stand and admire in awe, for you are in the presence of greatness!"
+  end
+
+wlb_anna_bye:
+  player "Okay, I'd better go."
+  npc "Okay, then!"
+  end
+
+wlb_anna_quest:
+  set surok_spoken 1
+  npc "Ah. You must be the adventurer Surok mentioned, right? I have a bronze pickaxe here for you!"
+  if has bronze_pickaxe -> wlb_anna_has_pick
+  if worn bronze_pickaxe -> wlb_anna_has_pick
+  ifnot slots >= 1 -> wlb_anna_has_pick
+  give bronze_pickaxe 1
+  player "Thanks very much!"
+  npc "My employer, Surok Magis, sent word to me that you may come to use the tunnel. You will need something to help you get in there. The pickaxe I've given to you should help."
+  goto wlb_anna_quest_menu
+
+wlb_anna_has_pick:
+  player "Thanks, but I already have one."
+  npc "Oh. Alright then! My employer, Surok Magis, sent word to me that you may come to use the tunnel. You'll need your bronze pickaxe to get in there."
+  goto wlb_anna_quest_menu
+
+wlb_anna_quest_menu:
+  player "Uh, thanks."
+  npc "Okay, then. The tunnel awaits..."
+  menu "Select an Option"
+    "What tunnel?" -> wlb_anna_tunnel
+    "Sorry, who are you?" -> wlb_anna_who
+    "Who does this statue represent?" -> wlb_anna_statue
+    "Okay, I'd better go." -> wlb_anna_bye
+
+wlb_anna_tunnel:
+  player "What tunnel?"
+  npc "Why, the Chaos Tunnel of course! I imagine Surok will have told you of it."
+  npc "Well, story and rumour has it that the Dagon'hai built a tunnel here under the statue of Saradomin that would allow them to visit the Chaos Altar without having to go through the Wilderness."
+  npc "The tunnel entrance needs to be cleared before anyone can get in there. However, my Mining skill isn't high enough at all to do it myself. Perhaps you could have a go?"
+  end
+
+wlb_anna_open:
+  npc "You opened the tunnel; well done!"
+  player "Aren't you going to go inside?"
+  npc "I'd better not. My orders were to open up the entrance and wait for Surok to arrive. When he gets here, we'll go in together. He promised me a lot of gold for this job!"
+  player "Okay, then. I'm going in to have a look!"
+  end
+
+wlb_excavate:
+  if var progress < 50 -> wlb_excavate_early
+  if has bronze_pickaxe -> wlb_excavate_dig
+  if worn bronze_pickaxe -> wlb_excavate_dig
+  npc surok_annajones "You're going to need a bronze pickaxe to get through there!"
+  player "A bronze one? Why bronze? They're pretty cheap and tacky."
+  npc surok_annajones "Well, I don't claim to have a lot of knowledge about the ways of magic, but there's a strange protection spell on there."
+  npc surok_annajones "Yes. Apparently the makers of this tunnel protected it against all forms of pickaxes except bronze."
+  end
+
+wlb_excavate_early:
+  npc surok_annajones "Excuse me. I am working on that statue at the moment. Please don't touch it."
+  player "You are? But you're just sitting there."
+  npc surok_annajones "Yes. I'm on a break."
+  end
+
+wlb_excavate_dig:
+  delay 4
+  ifnot stat mining >= 42 -> wlb_excavate_lvl
+  set surok_tunnelcheck 1
+  mes "The tunnel shudders as you carefully dig away enough of the crumbling rock to make an entrance big enough to climb through."
+  npc surok_annajones "You did it! Oh, well done! How exciting!"
+  player "Right, well, I better see what's down there, then."
+  end
+
+wlb_excavate_lvl:
+  npc surok_annajones "Be careful! You're going to bring the statue down on both of our heads if you go swinging wildly away like that."
+  npc surok_annajones "I would suggest you improve your Mining skills a bit before you attempt this."
+  mes "The statue begins to shake. You're going to need a Mining level of at least 42 to excavate under here!"
+  end
+
+wlb_tunnel_enter:
+  tele 3179 5191 0
+  end
+
+wlb_tunnel_exit:
+  tele 3284 3467 0
+  end
+
+wlb_monk1:
+  npc "Hail, stranger. The Dagon'hai do not welcome uninvited guests down here."
+  end
+
+wlb_monk2:
+  npc "Keep moving, outsider. The portal to the Chaos Temple lies to the north-west."
+  end
+
+wlb_monk3:
+  npc "Only those bearing the power of chaos may pass through our portal."
+  end
+
+wlb_portal_in:
+  if has chaos_talisman -> wlb_portal_in_go
+  if has tiara_chaos -> wlb_portal_in_go
+  if worn tiara_chaos -> wlb_portal_in_go
+  if has skillcape_runecrafting -> wlb_portal_in_go
+  if worn skillcape_runecrafting -> wlb_portal_in_go
+  if has skillcape_runecrafting_trimmed -> wlb_portal_in_go
+  if worn skillcape_runecrafting_trimmed -> wlb_portal_in_go
+  mes "You need a chaos talisman or chaos tiara to use this portal."
+  end
+
+wlb_portal_in_go:
+  set surok_portal 1
+  tele 2270 4836 1
+  end
+
+wlb_portal_out:
+  tele 3152 5233 0
+  end
+
+wlb_portal_out_locked:
+  mes "Nothing interesting happens."
+  end
+
+# ---- King Roald Easter Egg (Surok's Letter) ----
+
+wlb_roald_letter:
+  player "Your majesty, I think that you should see this letter."
+  npc king_roald "Letter? Let me see. Where's Postie Pete? He usually deals with the mail around here."
+  player "This letter was delivered to me by hand, your majesty. I think you may be in some danger."
+  npc king_roald "Hmmm. I see. I appreciate your concern. However, I assure you, I am quite safe here. My guards are on full alert at all times."
+  player "I'm trying to save your life!"
+  npc king_roald "And you are shouting at your king! People who yell at their monarchs often find their heads become...loose!"
+  npc king_roald "It seems to me that if that letter were genuine, I would be forced to arrest its bearer for treason. You understand."
+  npc king_roald "So what do you say?"
+  player "I...er...I reckon it's a fake! ...I guess..."
+  npc king_roald "Just as I thought! Now off you go!"
+  end
+
+# ---- Zaff & Beacon Ring & Possessed King Roald ----
+
+wlb_zaff:
+  npc "Would you like to buy or sell some staffs? Or is there something else you need?"
+  if var progress == 80 -> wlb_zaff_80_menu
+  if var progress == 115 -> wlb_zaff_115_menu
+  if var progress >= 110 & var progress <= 120 -> wlb_zaff_110_menu
+  if var progress == 140 & var wlb_zaff_talked == 0 -> wlb_zaff_140_menu
+  if var progress >= 140 -> wlb_zaff_post_menu
+  menu "Select an Option"
+    "Yes, please!" -> wlb_zaff_shop
+    "No, thank you." -> wlb_zaff_no
+
+wlb_zaff_80_menu:
+  menu "Select an Option"
+    "Yes, please!" -> wlb_zaff_shop
+    "No, thank you." -> wlb_zaff_no
+    "Rat Burgiss sent me!" -> wlb_zaff_rat
+
+wlb_zaff_110_menu:
+  menu "Select an Option"
+    "Yes, please!" -> wlb_zaff_shop
+    "No, thank you." -> wlb_zaff_no
+    "I need to ask you something else." -> wlb_zaff_else
+
+wlb_zaff_115_menu:
+  menu "Select an Option"
+    "Yes, please!" -> wlb_zaff_shop
+    "Why did you teleport us?" -> wlb_zaff_early_tele
+    "Can I have another ring?" -> wlb_zaff_reclaim_ring
+    "Can I have the instructions again?" -> wlb_zaff_reclaim_inst
+
+wlb_zaff_140_menu:
+  menu "Select an Option"
+    "Yes, please!" -> wlb_zaff_shop
+    "No, thank you." -> wlb_zaff_no
+    "We did it! We beat Surok!" -> wlb_zaff_beat
+    "Can I have another ring?" -> wlb_zaff_reclaim_ring
+
+wlb_zaff_post_menu:
+  menu "Select an Option"
+    "Yes, please!" -> wlb_zaff_shop
+    "No, thank you." -> wlb_zaff_no
+    "Can I have another ring?" -> wlb_zaff_reclaim_ring
+
+wlb_zaff_shop:
+  openshop 3
+  end
+
+wlb_zaff_no:
+  player "No, thank you."
+  npc "Well, 'stick' your head in again if you change your mind."
+  player "Huh, terrible pun. You just can't get the 'staff' these days!"
+  end
+
+wlb_zaff_rat:
+  player "Rat Burgiss sent me!"
+  npc "Ah, yes; You must be the adventurer! Rat sent word that you would be coming. Everything is prepared. I have created a spell that will remove the mind control from the king."
+  player "Okay, so what's the plan?"
+  npc "Listen carefully. For the spell to succeed, the king must be made very weak. If his mind is controlled, you will need to fight him until he is all but dead."
+  npc "Then and ONLY then, use your ring to summon me. I will teleport to you and cast the spell that will cure the king."
+  player "Why must I summon you? Can't you come with me?"
+  npc "I cannot. I must look after my shop here and I have lots to do. Rest assured, I will come when you summon me."
+  player "Okay, so what do I do now?"
+  ifnot slots >= 2 -> wlb_zaff_nospace
+  give surok_ring 1
+  give surok_instructions 1
+  set progress 110
+  npc "Take this beacon ring and some instructions."
+  npc "Once you have read the instructions, it will be time for you to arrest Surok."
+  player "Won't he be disinclined to acquiesce to that request?"
+  npc "Won't he what?"
+  player "Won't he refuse?"
+  npc "I very much expect so. It may turn nasty, so be on your guard. I hope we can stop him before he can cast his spell! Make sure you have that ring I gave you."
+  player "Okay, thanks, Zaff!"
+  npc "Rat has told me that you are to be made an honorary member of the VPSG so that you can arrest Surok. If you have any questions about this, ask Rat."
+  npc "One last thing: you must remember that as part of the VPSG, we must remain secretive at all times. For this reason, I cannot discuss matters such as this unless absolutely necessary!"
+  player "Of course! Thanks again!"
+  end
+
+wlb_zaff_nospace:
+  npc "First, free up 2 inventory spaces so I can give you a couple of things."
+  end
+
+wlb_zaff_else:
+  player "I need to ask you something else."
+  npc "Go ahead!"
+  menu "Select an Option"
+    "What am I doing again?" -> wlb_zaff_remind
+    "Can I have another ring?" -> wlb_zaff_reclaim_ring
+    "Can I have the instructions again?" -> wlb_zaff_reclaim_inst
+
+wlb_zaff_remind:
+  player "What am I doing again?"
+  npc "Make sure you have read the instructions I gave you about the ring. Then, when you are ready, go to Surok and arrest him!"
+  player "Okay, thanks!"
+  end
+
+wlb_zaff_early_tele:
+  player "Why did you teleport us? We were winning!"
+  npc "The king was not weak enough and Surok's power over him was still too strong! You must weaken the king further before summoning me. Otherwise, we will fail."
+  player "So what do I do now?"
+  npc "I am afraid we must try again. We will defeat Surok this time. I am sure of it!"
+  end
+
+wlb_zaff_reclaim_ring:
+  player "Can I have another ring?"
+  if owns surok_ring -> wlb_zaff_already_have
+  ifnot slots >= 1 -> wlb_zaff_reclaim_full
+  give surok_ring 1
+  npc "Well, I do happen to have another one here that you can have. Please try and be a bit more careful with this one!"
+  end
+
+wlb_zaff_reclaim_inst:
+  player "Can I have the instructions again?"
+  if owns surok_instructions -> wlb_zaff_already_have
+  ifnot slots >= 1 -> wlb_zaff_reclaim_full
+  give surok_instructions 1
+  npc "Well, I do happen to have another one here that you can have. Please try and be a bit more careful with this one!"
+  end
+
+wlb_zaff_already_have:
+  npc "You have one already!"
+  end
+
+wlb_zaff_reclaim_full:
+  npc "Yes, I have another one, but you don't have any space for it. Speak to me when your inventory is less full!"
+  end
+
+wlb_zaff_beat:
+  player "We did it! We beat Surok!"
+  set wlb_zaff_talked 1
+  npc "Yes. You have done well. You are to be commended for your actions!"
+  player "It was all in the call of duty!"
+  player "What will happen with Surok now?"
+  npc "Well, when I disrupted Surok's spell, he will have been sealed in the library, but we still need to keep an eye on him, just in case."
+  npc "When you are ready, report back to Rat and he will reward you."
+  player "Okay, I will."
+  npc "Sadly, however, after this I will not be able to discuss these matters with you again. They are secret and we must be vigilant. The VPSG will prevail!"
+  player "Of course. I understand. Goodbye!"
+  end
+
+wlb_roald_weakened:
+  npcheal
+  set wlb_roald_weak 1
+  mes "Now would be a good time to summon Zaff!"
+  end
+
+wlb_ring_operate:
+  if var progress >= 140 -> wlb_ring_spent
+  if var progress == 120 & in wlb_library -> wlb_ring_fight
+  if var progress >= 110 -> wlb_ring_test
+  mes "You need to use this at the proper time."
+  end
+
+wlb_ring_spent:
+  mes "Zaff has removed the summon charges from the ring. It will not summon him again."
+  end
+
+wlb_ring_test:
+  if in wlb_zaff_near -> wlb_ring_near_zaff
+  if in wlb_varrock_range -> wlb_ring_in_varrock
+  mes "Nothing appears to happen. You may be too far away from Varrock for the ring to work."
+  end
+
+wlb_ring_near_zaff:
+  npc zaff "What are you doing? I'm right here! Why are you trying to summon me again?"
+  player "Sorry, I was just testing the ring."
+  npc zaff "Well, stop playing around; I'm a busy man!"
+  end
+
+wlb_ring_in_varrock:
+  npc zaff "Okay, Surok, your time is ov...hey! What gives? You don't need me yet! Why did you use the ring?"
+  player "Sorry, I was just testing the ring."
+  npc zaff "Look, stop messing around! My shop doesn't look after itself, you know! Hmm. Perhaps I could invent a spell that would do that..."
+  end
+
+wlb_ring_fight:
+  if var wlb_roald_weak == 1 -> wlb_ring_victory
+  despawn surok_king
+  set progress 115
+  npc zaff "The king's still too strong! We had better get out of here!"
+  player "Wait! Let me keep fighting!"
+  npc zaff "It's too late! I cast the spell as soon as you summoned me, but it was too early! We need to withdraw and plan our attack again!"
+  tele 3202 3433 0
+  end
+
+wlb_ring_victory:
+  despawn surok_king
+  set wlb_roald_weak 0
+  set progress 140
+  npc zaff "Sin danna nim borha!"
+  npc surok_king "Wh...!"
+  npc zaff "The king's mind has been restored to him and he has been teleported away to safety. Now, to deal with Surok!"
+  npc surok_surok_type2 "No! All is lost! I must escape!"
+  mes "Surok looks like he's trying to teleport away."
+  npc zaff "You will not escape justice this time, Surok!"
+  npc surok_surok_type2 "Mirra din namus!"
+  npc zaff "Stop!!"
+  npc zaff "Your teleport spell has been corrupted, Surok! I have placed a magic block on this room. You will remain here, under guard, in the library from now on."
+  npc surok_surok_type2 "No! My plans have been ruined! I was so close to success!"
+  npc zaff "Thank you for your help. I will put the room back in order and then I must leave. Surok is defeated and will be no more trouble for us. We will guard him more closely from now on!"
+  mesbox "The room grows dark again and you sense objects moving..."
+  end

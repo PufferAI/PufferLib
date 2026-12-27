@@ -1,0 +1,7 @@
+# Sawmill Buy-plank: logs, plank, coins per plank. Source: wiki Sawmill operator (plank table), menu order as listed there.
+# Camphor, ironwood and rosewood (Sailing logs) have no tree in the world and are left out.
+logs	plank	price
+logs	woodplank	100
+oak_logs	plank_oak	250
+teak_logs	plank_teak	500
+mahogany_logs	plank_mahogany	1500

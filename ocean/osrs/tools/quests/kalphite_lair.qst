@@ -1,0 +1,46 @@
+# The Kalphite Lair ropes (wiki Kalphite Lair, Tunnel entrance (Kalphite Lair), Tunnel entrance (Kalphite Queen Lair)): a rope used on the
+# tunnel entrance is spent and tied, the entrance (cache multiloc kalphite_burrow_entrance on varbit kalphite_rope_1, the Queen's
+# kalphite_chamber_entrance_update on kalphite_chamber_entrance) shows the rope and its Climb-down for that player, and the rope is gone after 2
+# minutes (no hard Desert Diary: diaries are absent). The rope inside the lair is permanent (the world's Climb-up transports). A death or a login
+# drops the queue that unties the view, so the climb itself checks the 2 minutes. Landings: shortest-path transports.tsv Kalphite Lair
+# (3483 9510 2 in the lair, 3508 9493 0 in the Queen's chamber), climbing as the generic ladder (p_delay(0), then the jump).
+var kl_tied 32
+var kq_tied 32
+on useloc rope kalphite_burrow_entrance_norope -> kl_tie
+on oploc kalphite_burrow_entrance_withrope "Climb-down" -> kl_climb
+on useloc rope kalphite_chamber_entrance_norope -> kq_tie
+on oploc kalphite_chamber_entrance_withrope_normal "Climb-down" -> kq_climb
+
+kl_tie:
+  take rope 1
+  set kalphite_rope_1 1
+  stamp kl_tied
+  queue 200 kl_untie
+  end
+
+kl_untie:
+  set kalphite_rope_1 0
+  end
+
+kl_climb:
+  ifnot since kl_tied < 200 -> kl_untie
+  delay 0
+  tele 3483 9510 2
+  end
+
+kq_tie:
+  take rope 1
+  set kalphite_chamber_entrance 1
+  stamp kq_tied
+  queue 200 kq_untie
+  end
+
+kq_untie:
+  set kalphite_chamber_entrance 0
+  end
+
+kq_climb:
+  ifnot since kq_tied < 200 -> kq_untie
+  delay 0
+  tele 3508 9493 0
+  end

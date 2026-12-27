@@ -1,0 +1,768 @@
+# Below Ice Mountain. Dialogue: wiki Transcript:Below Ice Mountain and Transcript:Cook (Blue Moon Inn) (truth). Mechanics: wiki Below Ice
+# Mountain, its quick guide and Steak sandwich. No server script exists, so the stages are chosen inside the cache views: varbit bim
+# (progress) 10 started, +5 per crew member recruited (Willow moves from the path, bim_willow_outside 0..14, to the ruins entrance,
+# bim_willow_outside_entrace 15..29, on the first), 30 the crew broke in and the Ancient Guardian woke (bim_entrance shows bim_door, Enter,
+# from 30), 120 done (cache endstate). Crew varbits bim_checkal, bim_marley, bim_burntof: 10 asked, 20 their errand done (Atlas trained the
+# agent, the cook gave the recipe, Burntof got his drink), 40 recruited (the bim_*_temple_outside views at the entrance), 45 inside the ruins.
+# The steak sandwich is the skill row (bread, cooked meat, a knife), unlocked once the cook gave the recipe. The Ancient Guardian is the
+# agent's own spawn in the ruins' entrance hall; before the quest is done Enter and Exit move the agent in and out (the transport edges
+# need the quest done). Not built: the Flex emote (no emotes: Checkal's prompt runs the flex), Charlie the Tramp's lead (his menu is full)
+# and the Blue Moon bartender's barring, Atlas's paid workouts, the structural pillars (the cache places none), the sandwich's eat warning.
+# The agent has no name or gender: names and titles are left out, gendered nouns take their male form. The 3 November 2026 1,200 Mining XP
+# is after the pinned cache.
+# Rewards: wiki Below Ice Mountain, Rewards: 1 QP (cache row), 2,000 coins (Willow's bag).
+quest quest_belowicemountain
+world beer cooked_meat bread knife
+reward coins 2000
+unlock steak_sandwich var bim_marley >= 20
+var bim_not_ready 1
+var bim_atlas_no 1
+
+on talk bim_willow -> bim_willow
+on talk bim_checkal -> bim_checkal
+on talk bim_atlas -> bim_atlas
+on talk bim_marley -> bim_marley
+on talk fai_varrock_bluemoon_chef -> bim_cook
+on talk bim_burntof -> bim_burntof
+on talk bim_burntof_nodrink -> bim_burntof_entrance
+on kill bim_golem_boss -> bim_guardian_dead
+on oploc bim_door "Enter" -> bim_enter
+on oploc bim_exit "Exit" -> bim_exit
+
+bim_willow:
+  if var progress == 25 -> bim_willow_ready
+  if var progress >= 10 -> bim_willow_again
+  player "Hello there. What are you doing all the way out here?"
+  npc "Just... looking around."
+  player "Oh, did you lose something?"
+  npc "No... I found something. A door."
+  player "A door? I see doors all the time. What makes this one so special?"
+  npc "It's buried beneath a tonne of rocks. Could be the entrance to some ancient ruins..."
+  player "Wow! Ancient ruins? Are you an archaeologist or something?"
+  npc "Archaeologist? Me? Hmm..."
+  npc "Of course I am! I'm the greatest archaeologist of our time. The name's Willow! Have you not heard of me?"
+  player "I'm afraid I haven't. Are you looking for a way into the ruins?"
+  npc "You bet I am, but I don't think there's any other way in."
+  player "Oh dear. Do you have another plan to get in?"
+  npc "Potentially, but I won't be able to do it on my own. Nor can I leave the area. If I'm not here to guard the entrance, some other archaeologist might come along and steal the glory from me!"
+  npc "Maybe you could give me a hand? There could be untold riches inside the ruins!"
+  menu
+    "Yes." -> bim_willow_yes
+    "No." -> bim_willow_no
+
+bim_willow_no:
+  player "Seems like you're in a bit of a pickle. Have fun with that."
+  end
+
+bim_willow_yes:
+  set progress 10
+  player "A chance to uncover ancient ruins doesn't happen every day! Of course I'll help! How do you plan to get in?"
+  npc "The entrance is covered in rocks and rubble - I don't think mining them will work."
+  npc "We'll need something stronger. Who knows what could be inside the ruins. There could be traps, or even monsters!"
+  npc "No, I think we'll need to get my old crew..."
+  npc "...I mean, excavation team together. But you'll need to convince them to help us. We didn't part on the best of terms."
+  player "What happened?"
+  npc "We had a falling out after a, uhm... dig, went wrong."
+  player "Where can I find your old team, and how will they help?"
+  npc "To get into the ruins we'll need to blow up all the rocks blocking the entrance."
+  player "That doesn't sound too safe. What if we damage the ruins? Surely it's better to go slower and preserve as much as we can?"
+  npc "No! We need to get in there as soon as possible! Burntof the dwarf will do it. He's a master with explosives."
+  npc "From what I can remember, he's a fan of his drink. His favourite pub being the Rising Sun Inn, in Falador - I'd look there first."
+  npc "After we've blown the rocks away, we'll need someone to move all the rubble. Someone strong."
+  player "I could do it! I'm quite strong myself."
+  npc "Ha ha ha! I don't think so. We need a real strongman - someone with muscles. An old friend of mine, Checkal, should be able to do all the heavy lifting."
+  player "Oh okay... Where can I find him?"
+  npc "Hmm... We had quite a rough falling out when we last spoke, but I heard he's hanging around Barbarian Village."
+  npc "Lastly, if my hunch is correct, this place will be covered in traps. We'll need my pal Marley to disarm them. He's the best thief I know. Been doing it for years."
+  npc "I have no idea where he is these days. But his cousin Charlie in Varrock may know. You should talk to him. He's normally somewhere near the Blue Moon Inn."
+  player "You have a rather interesting group of friends... but if they get us into the ruins, I'm all for it."
+  npc "Good luck. Once you've recruited one of the team, I'll meet them at the entrance. It's on the west side of the mountain."
+  end
+
+bim_willow_again:
+  npc "Back again? What can I help you with?"
+  goto bim_willow_menu
+
+bim_willow_menu:
+  menu
+    "Where can I find Marley?" -> bim_willow_marley
+    "Where can I find Checkal?" -> bim_willow_checkal
+    "Where can I find Burntof?" -> bim_willow_burntof
+    "Where can I find the entrance to the ruins?" -> bim_willow_entrance
+    "Nothing, thanks." -> bim_willow_nothing
+
+bim_willow_marley:
+  player "Where can I find Marley?"
+  npc "Marley is an elusive one, to be honest. I have no idea where to find him. You should try talk to his cousin Charlie near the Blue Moon Inn in Varrock. Maybe he will know."
+  npc "Need help finding anyone else?"
+  goto bim_willow_menu
+
+bim_willow_checkal:
+  player "Where can I find Checkal?"
+  npc "Last I heard Checkal was hanging around Barbarian Village. Maybe you should head there to find him?"
+  npc "Need help finding anyone else?"
+  goto bim_willow_menu
+
+bim_willow_burntof:
+  player "Where can I find Burntof?"
+  npc "Burntof likes to hang out at the Rising Sun Inn located in Falador."
+  npc "Need help finding anyone else?"
+  goto bim_willow_menu
+
+bim_willow_entrance:
+  player "Where can I find the entrance to the ruins?"
+  npc "On the western side of Ice Mountain. There's no way up on this side so you'll need to head east of here first and go around the dwarf colony to get there."
+  player "Okay."
+  goto bim_willow_menu
+
+bim_willow_nothing:
+  player "Nothing, thanks."
+  npc "Hurry up! It's not exactly exciting standing out here all day."
+  end
+
+bim_willow_ready:
+  if var bim_not_ready == 1 -> bim_willow_finally
+  player "That's everyone gathered. Interesting company for an archaeologist to keep..."
+  npc "*Shrugs* How many archaeologists do you actually know?"
+  player "Well I-"
+  npc "Exactly. So who are you to judge? Anyway, we're all here and ready to break in... Um, I mean excavate... the entrance."
+  npc "Are you ready? Who knows what's inside the ruins?"
+  goto bim_willow_ready_menu
+
+bim_willow_finally:
+  npc "Are you finally ready to crack these ruins open?"
+  goto bim_willow_ready_menu
+
+bim_willow_ready_menu:
+  menu
+    "Yes." -> bim_break_in
+    "No." -> bim_not_yet
+
+bim_not_yet:
+  set bim_not_ready 1
+  player "I need a little bit more time to prepare."
+  npc "Hurry up then! We've waited long enough."
+  end
+
+bim_break_in:
+  player "I'm ready as I'll ever be. Let's head in."
+  npc "Right, that's everyone gathered. Thank you, for all your help."
+  player "Oh it was no pro..."
+  npc "Okay everyone, we've wasted enough time. Let's crack this door open. Burntof, you're up!"
+  npc "Try not to blow the entire mountain up this time..."
+  npc bim_burntof "Yesh ma'am, let'sh get this rock out the way."
+  npc bim_burntof "Jusht got to plashe thish here..."
+  npc bim_burntof "... little bit of dyn-*hic*-amite here..."
+  npc bim_burntof "... and there we go!"
+  npc bim_burntof "Now we light the fushe!"
+  npc bim_burntof "What are you doin' standin' there?!"
+  player "What do you mean?"
+  npc bim_burntof "Everyone'sh ran for cover. You'd best do the shame."
+  player "Wait, what?!"
+  npc bim_burntof "Clock'sh ticking!"
+  npc bim_marley "Bloomin' 'eck, Burntof!"
+  npc bim_checkal "That was a tad too explosive I think."
+  player "My ears are still ringing!"
+  npc bim_burntof "Quit yer moanin', it did the job didnae it?"
+  npc "He's right, the rock's been broken up. Checkal, it's your turn."
+  npc bim_checkal "Of course ma'am, I will get to work."
+  npc bim_checkal "The work is done, Willow. My apologies if it took too long."
+  npc "Don't be sorry, Checkal. Gotta put those muscles to use somehow."
+  npc "Alright Marley, in you go. Let us know if you find anything."
+  npc bim_marley "Right, in I go. Wish me luck."
+  player "Try not to die..."
+  npc bim_marley "Right, let's see what hidden surprises you have in store for me."
+  npc bim_marley "Hmm..."
+  npc bim_marley "That would have been nasty."
+  npc bim_marley "Is that it? I thought this place would be better protected."
+  npc bim_marley "Now to disarm it..."
+  npc bim_marley "Maybe this will work?"
+  npc bim_marley "That got it!"
+  npc bim_marley "Alright guys! It's safe to come in! I think..."
+  set progress 30
+  set bim_checkal 45
+  set bim_marley 45
+  set bim_burntof 45
+  tele 2952 5762 0
+  player "Wow, this place is amazing. I can't believe this was hidden away."
+  player "I wonder how long it's been left untouched for."
+  npc "You're impressed? There's nothing here but dust and fallen rocks."
+  player "You don't find it exciting? As an archaeologist, I thought you would be thrilled at this discovery?"
+  npc "Thrilled? What's there to be excited about? I don't see any gold, diamonds, rare gems or piles of lost treasure!"
+  player "It's not about the money though, right? We've potentially discovered the long lost ruins of an ancient civilisation!"
+  npc "Of course it's about the money. It's always been about money, you fool."
+  player "I don't understand..."
+  npc "We're not a team of archaeologist, you idiot. We're grave robbers looking for their next score."
+  player "So this entire time, you've just been using me to help break into these ruins in hopes of finding someone else's treasures."
+  npc "Yep, and you were surprisingly easy to convince. I'll admit, you have been a tremendous help."
+  npc "But your usefulness has come to an end I'm afraid. I can't simply let you leave here."
+  player "Why not?"
+  npc "I can't risk you running to the authorities and telling them about our little gang. We're wanted in quite a few large cities across Gielinor."
+  npc "I'm afraid this is the end of the road for you. This ruin is about to become your tomb."
+  npc bim_burntof "*hic* Woops..."
+  npc "What was that noise?"
+  npc bim_burntof "Uh... it wasn't me!"
+  npc "Whats happening?!"
+  npc "It feels like the quaking has finally stopped..."
+  npc "Holy Zamorak! What is that thing?! Checkal, take it down!"
+  npc bim_checkal "I'm a muscle man, not a fighter."
+  npc bim_marley "I think we should get out of here, Willow!"
+  npc "You're right, Marley. Burntof, we're leaving!"
+  spawn bim_golem_boss 2952 5775 0
+  player "I can't believe they ran so quickly. I suppose I should take care of this thing."
+  end
+
+bim_enter:
+  if status quest_belowicemountain done -> bim_enter_traverse
+  tele 2952 5762 0
+  spawn bim_golem_boss 2952 5775 0
+  end
+
+bim_enter_traverse:
+  traverse
+  end
+
+bim_exit:
+  if status quest_belowicemountain done -> bim_enter_traverse
+  tele 2998 3494 0
+  end
+
+bim_guardian_dead:
+  ifnot var progress == 30 -> end
+  player "That monster showed up at the perfect time. I would have been toast if Willow and her gang had their chance to attack."
+  player "Speaking of which, maybe they left something behind I can salvage some kind of reward from."
+  player "Looks like Willow left a bag behind. Maybe there's something in it I could take."
+  mesbox "You rummage through Willow's bag..."
+  objbox coins "You find a pile of coins!"
+  player "Those will do nicely!"
+  player "What was that noise? Please don't be another rock monster..."
+  player "What the!"
+  npc bim_camzodaal_ramarno_cutscene "Bless my beard..."
+  complete
+  end
+
+bim_checkal:
+  if var bim_checkal >= 40 -> bim_checkal_entrance
+  if var bim_checkal == 20 -> bim_checkal_flex
+  if var bim_checkal == 10 -> bim_checkal_again
+  ifnot var progress >= 10 -> end
+  player "Hello there. I'm looking for a man named Checkal."
+  npc "That would be me. What can I do for you?"
+  player "I was told to come find you. Willow has found a new digsi..."
+  npc "Stop right there. You can tell Willow she can do the heavy lifting herself."
+  player "And why is that?"
+  npc "Willow does not appreciate the amount of work that goes into building my physique. I would not help her lift a shrimp."
+  npc "I take great pride in these muscles and it hurts me to the core to hear such insults!"
+  player "But we need your help! She's found a new archaeological digsite and needs you to help clear the entrance."
+  npc "Archaeological digsite? Why is Willow interested in starting a digsite?"
+  player "She said there could be some ancient ruins, even an untouched hoard of gold and treasure!"
+  npc "Ah that makes sense. *Sighs* You poor lad..."
+  player "What do you mean?"
+  npc "Nothing. Look, I will help you. But first you must prove your strength to me."
+  if stat strength >= 99 -> bim_checkal_99
+  player "Well that shouldn't be too hard. I'm pretty strong."
+  npc "That is true. But are you strong in both body and mind?"
+  player "Uhm... yes?"
+  npc "To be a true strongman, you do not just need big muscles. No, you must have self control and an unrelenting desire to push yourself to become stronger."
+  player "Oh, I'm not sure about that..."
+  goto bim_checkal_atlas
+
+bim_checkal_99:
+  player "Well Checkal, I don't mean to brag, but there are few people in Gielinor stronger than me."
+  npc "Hmm... I will see about that."
+  npc "Yes... you do have tremendous muscle mass."
+  npc "Your legs are strong as steel, too."
+  npc "Well, I have to say you are the definition of strength."
+  player "I do try."
+  npc "But a strongman doesn't stop when they reach the top. They always push themselves."
+  goto bim_checkal_atlas
+
+bim_checkal_atlas:
+  set bim_checkal 10
+  npc "I would ask you to train with my old friend and trainer, Atlas, one of the strongest barbarians I know. You can find him in the hall north of here."
+  npc "If you can survive his rigorous training program, I shall offer you my help."
+  player "How do you know he'll train me?"
+  npc "Tell him I sent you and he will train you."
+  player "Alright then, I'll go speak to Atlas. Farewell."
+  end
+
+bim_checkal_again:
+  player "I seem to have forgotten where Atlas is. Can you remind me?"
+  npc "Atlas can be found in the hall to the north of us."
+  player "Thanks."
+  npc "No problem at all."
+  end
+
+bim_checkal_flex:
+  npc "So have you completed your training session with Atlas?"
+  player "Just about, but it was a real struggle."
+  npc "It always is, but I can see you are standing taller and looking stronger already."
+  npc "Now, show me your muscles and I will judge if you're ready to receive my help."
+  mesbox "Show your strength by flexing your muscles."
+  npc "My goodness, those muscles are exquisite. I will definitely help a man who shows that much dedication to their physique."
+  player "Fantastic! Willow said she'd meet you by the entrance, on the west side of Ice Mountain."
+  npc "Thank you my friend, I will meet you there."
+  set bim_checkal 40
+  add progress 5
+  if var progress == 25 -> bim_everyone
+  player "What an exhausting workout. I hope the others aren't as much effort to recruit."
+  end
+
+bim_everyone:
+  player "Well, that's everyone. I guess I should head off the entrance on the west side of Ice Mountain."
+  end
+
+bim_checkal_entrance:
+  player "Do you think you'll be able to handle all these rocks?"
+  npc "Should not be a problem. This challenge is easy for a strongman."
+  player "I wish I could help..."
+  npc "Do not worry my friend. If you stay dedicated and keep working everyday, you'll be able to achieve anything you dream of."
+  player "Thanks Checkal, I will."
+  npc "One last thing - be careful when we go inside. You never know what will happen."
+  end
+
+bim_atlas:
+  if var bim_checkal >= 20 -> bim_atlas_done
+  ifnot var bim_checkal == 10 -> end
+  if var bim_atlas_no == 1 -> bim_atlas_back
+  npc "What do you want, little man?"
+  player "I've just come to talk to you. Checkal said you could train me. He said you're the strongest barbarian he knows."
+  npc "Oh did he now? What makes you think I will train you?"
+  player "I... Um..."
+  npc "Come on then! Out with it already!"
+  player "Well uh, he said he wouldn't..."
+  npc "I'm just pulling your leg! Any friend of Checkal is a friend of mine."
+  player "Please don't scare me like that."
+  npc "It's a force of habit. It comes with the barbarian lifestyle. But to apologise, I'll give you a free lesson!"
+  player "Oh really? How much would this usually cost?"
+  npc "Around 25,000 coins per session."
+  player "That's a lot of money!"
+  npc "No price is too much for a good workout. Are you ready to start your training session?"
+  goto bim_atlas_menu
+
+bim_atlas_back:
+  npc "You're back. Would you like to start that training session now?"
+  goto bim_atlas_menu
+
+bim_atlas_menu:
+  menu
+    "Yes." -> bim_atlas_train
+    "No." -> bim_atlas_decline
+
+bim_atlas_decline:
+  set bim_atlas_no 1
+  player "Not right now, I am a bit busy."
+  npc "No problem. Come back when you are ready."
+  end
+
+bim_atlas_train:
+  npc "If you want to become a strongman, you need to get into shape!"
+  npc "It's not all about strength! You need to get some cardio in, too."
+  npc "You need to be tough to be a strongman! Show me what you've got! Come on!"
+  npc "Every strongman was once a beginner who refused to give up."
+  npc "You need to push yourself!"
+  npc "Always strive to be the best that you can be! That is the strongman way."
+  npc "I'm very proud of you. You've shown grit, determination and an iron will. You are a true strongman at heart."
+  player "That was exhausting... I've never worked so hard in my life!"
+  npc "And for that, I am proud. Now, show us what you're made of and flex those muscles!"
+  set bim_checkal 20
+  mes "You have unlocked the flex emote!"
+  npc "My work is done. Return to Checkal and show him your new-found muscles."
+  end
+
+bim_atlas_done:
+  npc "Well done, little one. You've proven your worth."
+  end
+
+bim_marley:
+  if var bim_marley >= 40 -> bim_marley_entrance
+  if var bim_marley >= 10 -> bim_marley_again
+  ifnot var progress >= 10 -> end
+  player "Hey there. Would you happen to be Marley?"
+  npc "I could be. Depends on who's asking? If you're with the Varrock City Guard, I had nothing to do with the robbery at the museum. I don't even know what I'd do with some Wizard robes."
+  player "Uhm, no? What robbery? Wizard robes?"
+  npc "Robbery? Sorry, first I've heard of a robbery."
+  player "Look, I'm not here with the city guard, Willow sent me to find you. She needs your help."
+  npc "Willow? Hmm... I'm afraid I don't recall a Willow."
+  player "Are you sure? She said you were old pals."
+  npc "Nope, I'm sure. Only Willow I know of is a type of tree."
+  npc "But, then again, my memory is a bit hazy, due to how hungry I am."
+  player "You're too hungry... to remember your friend?"
+  npc "Yep... been a while since I had a nice hot meal."
+  player "*Sighs*... would you like me to get you something to eat, to help jog your memory?"
+  npc "Oh what a kind offer! I couldn't say no."
+  player "Fine, I'll be back in a..."
+  npc "Woah woah woah, hold your horses there friend! I can't just eat anything. I have very specific dietary requirements."
+  player "..."
+  npc "Don't be like that! I don't want nothing fancy, just a Steak sandwich from the Blue Moon Inn, in Varrock."
+  player "Why don't you go and get one then?"
+  npc "Slight problem there, friend. I've been barred and the chef won't make me another one. Something about stealing from punters. I can't remember..."
+  player "*Sighs*... Fine. If I go get you this sandwich, will you help Willow?"
+  npc "Of course! Oh, by the way, don't bother with the bartender. Just talk to the chef. Trust me."
+  player "Alright. I'll be back momentarily with your sandwich."
+  set bim_marley 10
+  end
+
+bim_marley_again:
+  if has bim_steak_sandwich -> bim_marley_sandwich
+  npc "Have you got the sandwich yet?"
+  player "I'm still working on it. Where did you say you got them from?"
+  npc "The Blue Moon Inn, in Varrock. They have the best cook around!"
+  player "I'll go speak to them, then."
+  end
+
+bim_marley_sandwich:
+  player "Hey Marley. I've managed to get your Steak sandwich."
+  npc "Ah, just in time for my afternoon snack. Pass it over."
+  take bim_steak_sandwich 1
+  mesbox "You give the steak sandwich to Marley."
+  npc "Aaah... not quite as good as the usual, but it hit the spot."
+  player "Are you finally done?"
+  npc "Yes I am. I'll honour my side of the deal and head off to find Willow."
+  player "Finally! You can find her on the west side of Ice Mountain."
+  npc "Excellent! I'll be on my way then."
+  set bim_marley 40
+  add progress 5
+  if var progress == 25 -> bim_everyone
+  player "Marley is certainly an interesting character. Hopefully the next team member is more respectable."
+  end
+
+bim_marley_entrance:
+  player "Hello again Marley."
+  npc "Ah, my new favourite chef. Have you got another sandwich for me?"
+  player "No!"
+  npc "Woah! Alright there, calm down. Was only a joke."
+  player "I don't find being your errand boy very funny."
+  npc "You need to lighten up a little, my friend."
+  end
+
+bim_cook:
+  if var bim_marley >= 40 -> bim_cook_plain
+  if var bim_marley >= 20 & has bim_steak_sandwich -> bim_cook_made
+  if var bim_marley >= 20 -> bim_cook_forgot
+  if var bim_marley >= 10 -> bim_cook_quest
+  goto bim_cook_plain
+
+bim_cook_plain:
+  npc "What do you want? I'm a little busy here, so make it quick!"
+  menu "What would you like to say?"
+    "Can you sell me any food?" -> bim_cook_food
+    "Can you give me any free food?" -> bim_cook_free
+    "I don't want anything from this horrible kitchen." -> bim_cook_horrible
+
+bim_cook_quest:
+  npc "What do you want? I'm busy!"
+  menu "What would you like to say?"
+    "I was wondering if you'd be able to make me a Steak sandwich?" -> bim_cook_recipe
+    "Can you sell me any food?" -> bim_cook_food
+    "Can you give me any free food?" -> bim_cook_free
+    "I don't want anything from this horrible kitchen." -> bim_cook_horrible
+
+bim_cook_forgot:
+  npc "What do you want? I'm busy!"
+  menu "What would you like to say?"
+    "I forgot the recipe to make a Steak sandwich." -> bim_cook_again
+    "Can you sell me any food?" -> bim_cook_food
+    "Can you give me any free food?" -> bim_cook_free
+    "I don't want anything from this horrible kitchen." -> bim_cook_horrible
+
+bim_cook_made:
+  npc "What do you want? I'm busy!"
+  menu "What would you like to say?"
+    "I've managed to make myself a Steak sandwich." -> bim_cook_show
+    "Can you sell me any food?" -> bim_cook_food
+    "Can you give me any free food?" -> bim_cook_free
+    "I don't want anything from this horrible kitchen." -> bim_cook_horrible
+
+bim_cook_recipe:
+  player "I was wondering if you'd be able to make me a Steak sandwich?"
+  npc "Hmm... we don't get many food orders in 'ere. Last person to order one of them was barred for thievin'."
+  player "Oh... uhm... no. It's for me?"
+  npc "Really?"
+  player "No... it's for Marley..."
+  npc "I knew it! I'm not making another meal for that thievin' git! Clear off."
+  player "At least tell me why you hate him so much?"
+  npc "I know what it's like, not knowin' where your next meals going to come from, so I let him eat 'ere for free."
+  npc "The minute I turn my back, he's caught red-handed trying to pickpocket one of our patrons. We gave him the boot there 'n' then."
+  player "Well, fair enough, but it's just one sandwich. He's not even in Varrock anymore. He's moved off to Edgeville."
+  npc "No chance mate, it's the principle. I won't make food for such a low class criminal..."
+  player "Please, I really need Marley's help and he'll only offer it if I get him a Steak sandwich."
+  npc "Well, I suppose if I give you the recipe, you can make it yourself."
+  set bim_marley 20
+  player "Great! I can't imagine it's that hard to make."
+  npc "Watch your mouth! Making a Steak sandwich is a delicate art!"
+  player "Sorry! Of course it is. What's the recipe then?"
+  npc "To start, you need to get some prime beef from a cow. The fields around Lumbridge are a great source. Cook it up - medium rare is perfect. Don't cook it for too long or you'll burn it..."
+  npc "Then, you take some bread. I recommend making it fresh, but to each their own. Slice it in half and slide the beautifully cooked beef between the two halves..."
+  npc "And hey presto, you've got yourself a delicious, perfectly made Steak sandwich."
+  player "Wow... is that it? Some beef between a loaf of bread?"
+  npc "It's harder to make than it sounds! Now get out before I whack you one for being so rude."
+  end
+
+bim_cook_again:
+  player "I forgot the recipe to make a Steak sandwich."
+  npc "For Saradomin's sake! Take some bread, cut it in half and stick some cooked Steak inside, done."
+  player "Oh yeah, thank you!"
+  end
+
+bim_cook_show:
+  player "I've managed to make myself a Steak sandwich."
+  npc "Let me take a look at it."
+  mesbox "You show your Steak sandwich to the cook."
+  npc "Ha ha ha, you call this a sandwich!?"
+  player "Well, I tried my best..."
+  npc "I'm sure you did. It'll be enough for Marley, anyway."
+  end
+
+bim_cook_food:
+  player "Can you sell me any food?"
+  npc "I suppose I could sell you some cabbage, if you're willing to pay for it. Cabbage is good for you."
+  ifnot has coins 1 -> bim_cook_no_money
+  ifnot slots >= 1 -> bim_cook_no_space
+  menu "What would you like to say?"
+    "Alright, I'll buy a cabbage." -> bim_cook_cabbage
+    "No thanks, I don't like cabbage." -> bim_cook_no_cabbage
+
+bim_cook_no_money:
+  player "Oh, I haven't got any money."
+  npc "Why are you asking me to sell you food if you haven't got any money? Go away!"
+  end
+
+bim_cook_no_space:
+  player "Oh, I haven't got enough space to carry it."
+  npc "Why are you asking me to sell you food if you can't carry it? Go away!"
+  end
+
+bim_cook_cabbage:
+  player "Alright, I'll buy a cabbage."
+  take coins 1
+  give cabbage 1
+  npc "It's a deal. Now, make sure you eat it all up. Cabbage is good for you."
+  end
+
+bim_cook_no_cabbage:
+  player "No thanks, I don't like cabbage."
+  npc "Bah! People these days only appreciate junk food."
+  end
+
+bim_cook_free:
+  player "Can you give me any free food?"
+  npc "Can you give me any free money?"
+  player "Why should I give you free money?"
+  npc "Why should I give you free food?"
+  player "Oh, forget it."
+  end
+
+bim_cook_horrible:
+  player "I don't want anything from this horrible kitchen."
+  npc "How dare you? I put a lot of effort into cleaning this kitchen. My daily sweat and elbow-grease keep this kitchen clean!"
+  player "Ewww!"
+  npc "Oh, just leave me alone."
+  end
+
+bim_burntof:
+  if var bim_burntof == 20 -> bim_rps
+  if var bim_burntof == 10 -> bim_burntof_beer
+  ifnot var progress >= 10 -> end
+  npc "Buy ush a drink."
+  player "Are you Burntof?"
+  npc "I might be, I might not. Buy ush a drink and find out *hic*."
+  if has beer -> bim_burntof_beer_given
+  if has asgarnian_ale -> bim_burntof_ale_given
+  if has dwarven_stout -> bim_burntof_stout_given
+  if has wizards_mind_bomb -> bim_burntof_bomb_given
+  player "Fine... I'll get you a beer."
+  npc "Thanksh a bunch."
+  set bim_burntof 10
+  end
+
+bim_burntof_beer_given:
+  player "It just so happens I've got a drink you can have."
+  npc "Giv' it 'ere then."
+  take beer 1
+  goto bim_burntof_first_drink
+
+bim_burntof_ale_given:
+  player "It just so happens I've got a drink you can have."
+  npc "Giv' it 'ere then."
+  take asgarnian_ale 1
+  goto bim_burntof_first_drink
+
+bim_burntof_stout_given:
+  player "It just so happens I've got a drink you can have."
+  npc "Giv' it 'ere then."
+  take dwarven_stout 1
+  goto bim_burntof_first_drink
+
+bim_burntof_bomb_given:
+  player "It just so happens I've got a drink you can have."
+  npc "Giv' it 'ere then."
+  take wizards_mind_bomb 1
+  goto bim_burntof_first_drink
+
+bim_burntof_first_drink:
+  mesbox "You give Burntof the drink."
+  npc "That'sh good shtuff."
+  goto bim_burntof_who
+
+bim_burntof_beer:
+  npc "Where'sh my beer?"
+  if has beer -> bim_burntof_beer_again
+  if has asgarnian_ale -> bim_burntof_ale_again
+  if has dwarven_stout -> bim_burntof_stout_again
+  if has wizards_mind_bomb -> bim_burntof_bomb_again
+  player "I'll get right on it."
+  end
+
+bim_burntof_beer_again:
+  player "Here you go."
+  take beer 1
+  mesbox "You give Burntof the drink."
+  npc "That'sh good shtuff."
+  goto bim_burntof_who
+
+bim_burntof_ale_again:
+  player "Here you go."
+  take asgarnian_ale 1
+  mesbox "You give Burntof the drink."
+  npc "That'sh good shtuff."
+  goto bim_burntof_who
+
+bim_burntof_stout_again:
+  player "Here you go."
+  take dwarven_stout 1
+  mesbox "You give Burntof the drink."
+  npc "Ah! A lad of fhine taste *hic*. I love Dwarven shtout!"
+  goto bim_burntof_who
+
+bim_burntof_bomb_again:
+  player "Here you go."
+  take wizards_mind_bomb 1
+  mesbox "You give Burntof the drink."
+  npc "No messhing around with you! Only the strong stuff, I like it!"
+  goto bim_burntof_who
+
+bim_burntof_who:
+  set bim_burntof 20
+  player "So, are you Burntof?"
+  npc "Yesh I am *hic*. What can thish dwarf do for you?"
+  player "Willow sent me. She needs your help with a job."
+  npc "Willow? Now that'sh a name I drink to forget!"
+  player "What do you mean?"
+  npc "Willow alwaysh insishted on changing me waysh. I knows explosivesh. Just because I lost a couple of me fingersh a few yearsh back doesn't mean I'll do it again *hic*."
+  npc "I knew the exhact amount of dyn*hic*amite needed to blow that rich fool's shafe. We woulda been shet for life!"
+  player "I thought you were a team of archaeologists?"
+  npc "Archaeologishts? Shure, if that's what you want to call ush?!"
+  player "Willow sent me to get you. She's found a new digsite and needs your expert knowledge on explosives."
+  npc "Hmmm... *hic*"
+  npc "Tell you what. If you beat me in a friendly game of rock paper s*hic*cissorsh, I'll join the team."
+  npc "*Whispers* We'll have the game upshtairs away from everyone."
+  goto bim_rps
+
+bim_rps:
+  npc "The rulesh are ash followsh. We both pick a shign to show and then shay 'rock, paper, shcissors.' After schissors, we show our shigns."
+  npc "Thish ish a besht of three game. Nowsh, pick what you are going to shhhow."
+  menu "Round 1: What sign will you show?"
+    "Rock." -> bim_rps1_rock
+    "Paper." -> bim_rps1_paper
+    "Scissors." -> bim_rps1_scissors
+
+bim_rps1_rock:
+  mesbox "Burntof chose paper."
+  npc "Looksh like you win the firsht round."
+  player "But...? I put out rock?"
+  npc "Yesh, and I put out *hic* scissors... I think."
+  goto bim_rps2
+
+bim_rps1_paper:
+  mesbox "Burntof chose scissors."
+  npc "Looksh like you win the firsht round."
+  player "But...? I put out paper?"
+  npc "Yesh, and I put out *hic* rock... I think."
+  goto bim_rps2
+
+bim_rps1_scissors:
+  mesbox "Burntof chose rock."
+  npc "Looksh like you win the firsht round."
+  player "But...? I put out scissors?"
+  npc "Yesh, and I put out *hic* paper... I think."
+  goto bim_rps2
+
+bim_rps2:
+  player "Okay then... I guess the first round goes to me."
+  menu "Round 2: What sign will you show?"
+    "Rock." -> bim_rps2_rock
+    "Paper." -> bim_rps2_paper
+    "Scissors." -> bim_rps2_scissors
+
+bim_rps2_rock:
+  mesbox "Burntof chose scissors."
+  player "I won! That's two rounds to me, so you have to help."
+  npc "Hooold it right there *hic* bud, I thinksh I won that round..."
+  player "But rock beats scissors?"
+  npc "Yesh, that is correct, but you chose paper. So I win."
+  goto bim_rps3
+
+bim_rps2_paper:
+  mesbox "Burntof chose rock."
+  player "I won! That's two rounds to me, so you have to help."
+  npc "Hooold it right there *hic* bud, I thinksh I won that round..."
+  player "But paper beats rock?"
+  npc "Yesh, that is correct, but you chose scissors. So I win."
+  goto bim_rps3
+
+bim_rps2_scissors:
+  mesbox "Burntof chose paper."
+  player "I won! That's two rounds to me, so you have to help."
+  npc "Hooold it right there *hic* bud, I thinksh I won that round..."
+  player "But scissors beats paper?"
+  npc "Yesh, that is correct, but you chose rock. So I win."
+  goto bim_rps3
+
+bim_rps3:
+  player "Whatever, let's just play the last round."
+  menu "Round 3: What sign will you show?"
+    "Rock." -> bim_rps3_rock
+    "Paper." -> bim_rps3_paper
+    "Scissors." -> bim_rps3_scissors
+
+bim_rps3_rock:
+  mesbox "Burntof chose paper."
+  npc "Well, it looksh like I win, sho I don't have to help you out."
+  mesbox "You quickly change your sign to scissors."
+  goto bim_rps_won
+
+bim_rps3_paper:
+  mesbox "Burntof chose scissors."
+  npc "Well, it looksh like I win, sho I don't have to help you out."
+  mesbox "You quickly change your sign to rock."
+  goto bim_rps_won
+
+bim_rps3_scissors:
+  mesbox "Burntof chose rock."
+  npc "Well, it looksh like I win, sho I don't have to help you out."
+  mesbox "You quickly change your sign to paper."
+  goto bim_rps_won
+
+bim_rps_won:
+  player "Are you okay Burntof? I clearly beat you. Check my hand again."
+  npc "Merlinsh beard! You did. A deal'sh a deal, I'll help you out."
+  npc "But I think I'll need one more drink before I hitsh the road."
+  npc "Tina! Bring me another beer pleash."
+  npc bim_cutscene_tina "Sure thing Burntof, I'll be right there!"
+  npc bim_cutscene_tina "Here you go."
+  npc "Thanksh Tina."
+  set bim_burntof 40
+  add progress 5
+  if var progress == 25 -> bim_everyone
+  player "That was interesting, but that's Burntof recruited. On to the next person."
+  end
+
+bim_burntof_entrance:
+  player "You managed to make your way over to the ruins then?"
+  npc "Yush, I did, why's that shuch a *hic* shurprise?"
+  player "I thought you would pass out on your way."
+  npc "Dwarshves have a very good shense of direction and we can *hic* hold our beer very well."
+  player "Are you sure you'll be able to handle the dynamite in your current state?"
+  npc "Hah! I could blow thish rubble away with one hand and me eyesh closed."
+  end

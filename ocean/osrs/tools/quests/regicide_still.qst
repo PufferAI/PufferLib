@@ -1,0 +1,223 @@
+# The Rimmington chemist's fractionalising still (Regicide's naphtha), lostcity regicide_fractionalizing_still.rs2 as a menu through the
+# dialogue heads: the interface's buttons (pressure valve and tar regulator one notch left or right, add coal) are options, and every
+# choice, Wait among them, runs one turn of lostcity's 2-tick still_progress timer after its effect. A turn: pressure moves by the
+# regulator (+1 intake, +2 afterburner) less the valve (2 controlled, 4 released), floored at 0, past 12 the still resets; heat (needle
+# 0..12) falls 1 at temp 0 or 80, rises 1 over 50 and 3 over 80 (lostcity's if/else-if chain), past 12 it resets; temp then falls by
+# 5 + 6 x heat; with the regulator on afterburner and heat 6..11 the green bar fills by 2. Coal adds 60 temp. A reset clears temp,
+# needles, valves and the bar (lostcity reset_regicide_still); the bar survives leaving the still. The tar is used up on filling.
+# Simplification: the naphtha comes when the bar reaches 26, not when the interface closes. Its own file, outside quest_regicide, so the
+# completability search does not walk the still's states.
+var still_p 4
+var still_h 4
+var still_v 2
+var still_r 2
+var still_temp 10
+export still_p still_p
+export still_h still_h
+export still_v still_v
+export still_r still_r
+export still_temp still_temp
+
+on oploc regicide_fractionalizing_still "Operate" -> still_empty
+on useloc regicide_barrel_tar regicide_fractionalizing_still -> still_fill
+
+still_empty:
+  mes "You need to fill the still before using it."
+  end
+
+still_fill:
+  mes "You add the coal tar to the still."
+  take regicide_barrel_tar 1
+  give regicide_barrel_empty 1
+  goto still_reset_valves
+
+still_reset_valves:
+  set still_temp 0
+  set still_p 0
+  set still_h 0
+  set still_v 0
+  set still_r 0
+  goto still_menu
+
+still_menu:
+  if var regicide_still_total >= 26 -> still_done
+  menu "Fractionalising still"
+    "Pressure valve" -> still_valve
+    "Tar regulator" -> still_tar
+    "Add coal" -> still_coal
+    "Wait" -> still_turn
+    "Leave the still" -> end
+
+still_valve:
+  menu "Pressure valve"
+    "Turn it left" -> still_valve_left
+    "Turn it right" -> still_valve_right
+
+still_valve_left:
+  if var still_v == 0 -> still_turn
+  add still_v -1
+  goto still_turn
+
+still_valve_right:
+  if var still_v == 2 -> still_turn
+  add still_v 1
+  goto still_turn
+
+still_tar:
+  menu "Tar regulator"
+    "Turn it left" -> still_tar_left
+    "Turn it right" -> still_tar_right
+
+still_tar_left:
+  if var still_r == 0 -> still_turn
+  add still_r -1
+  goto still_turn
+
+still_tar_right:
+  if var still_r == 2 -> still_turn
+  add still_r 1
+  goto still_turn
+
+still_coal:
+  ifnot has coal -> still_turn
+  take coal 1
+  add still_temp 60
+  goto still_turn
+
+still_turn:
+  if var still_v == 1 -> still_p_controlled
+  if var still_v == 2 -> still_p_released
+  if var still_r == 0 -> still_heat
+  if var still_r == 1 -> still_p_up1
+  if var still_p >= 11 -> still_burst
+  add still_p 2
+  goto still_heat
+
+still_p_up1:
+  if var still_p >= 12 -> still_burst
+  add still_p 1
+  goto still_heat
+
+still_p_controlled:
+  if var still_r == 2 -> still_heat
+  if var still_r == 1 -> still_p_down1
+  goto still_p_down2
+
+still_p_released:
+  if var still_r == 2 -> still_p_down2
+  if var still_r == 1 -> still_p_down3
+  if var still_p < 4 -> still_p_zero
+  add still_p -4
+  goto still_heat
+
+still_p_down1:
+  if var still_p < 1 -> still_heat
+  add still_p -1
+  goto still_heat
+
+still_p_down2:
+  if var still_p < 2 -> still_p_zero
+  add still_p -2
+  goto still_heat
+
+still_p_down3:
+  if var still_p < 3 -> still_p_zero
+  add still_p -3
+  goto still_heat
+
+still_p_zero:
+  set still_p 0
+  goto still_heat
+
+still_heat:
+  if var still_temp == 0 -> still_h_down
+  if var still_temp > 80 -> still_h_up3
+  if var still_temp == 80 -> still_h_down
+  if var still_temp > 50 -> still_h_up1
+  goto still_decay
+
+still_h_down:
+  if var still_h == 0 -> still_decay
+  add still_h -1
+  goto still_decay
+
+still_h_up1:
+  if var still_h >= 12 -> still_burst
+  add still_h 1
+  goto still_decay
+
+still_h_up3:
+  if var still_h >= 10 -> still_burst
+  add still_h 3
+  goto still_decay
+
+still_decay:
+  if var still_temp == 0 -> still_green
+  if var still_temp <= 5 -> still_cool
+  add still_temp -5
+  if var still_h < 1 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 2 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 3 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 4 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 5 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 6 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 7 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 8 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 9 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 10 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 11 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  if var still_h < 12 -> still_green
+  if var still_temp <= 6 -> still_cool
+  add still_temp -6
+  goto still_green
+
+still_cool:
+  set still_temp 0
+  goto still_green
+
+still_green:
+  ifnot var still_r == 2 -> still_wait
+  if var still_h < 6 -> still_wait
+  if var still_h > 11 -> still_wait
+  add regicide_still_total 2
+  goto still_wait
+
+still_burst:
+  set regicide_still_total 0
+  goto still_burst_wait
+
+still_burst_wait:
+  delay 2
+  goto still_reset_valves
+
+still_wait:
+  delay 2
+  goto still_menu
+
+still_done:
+  give regicide_barrel_naphtha 1
+  take regicide_barrel_empty 1
+  set regicide_still_total 0
+  end

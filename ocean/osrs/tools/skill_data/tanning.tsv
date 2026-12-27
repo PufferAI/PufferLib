@@ -1,0 +1,29 @@
+# tanner	hide	leather	coins	source
+# wiki Tanner (read 2026-11-09): tanners tan unnoted hides into leather for a price; Leathers table, Tanning price columns Standard
+# (Ellis, Tanner (Crafting Guild)) and Sbott (Canifis). Out of scope: Leatherworker (Ranging Guild, "does not have a right-click option
+# to open the shop interface"), Eodan (price by Kourend & Kebos Diary tier), Mary (Getting Ahead) and Chouani (Children of the Sun),
+# whose quests the world does not hold. The in-game Tan interface is its own window: here the Trade op opens the make-X modal.
+Ellis	Cowhide	Leather	1	wiki Tanner, Leathers: Standard 1
+Ellis	Cowhide	Hard leather	3	wiki Tanner, Leathers: Standard 3
+Ellis	Snake hide	Snakeskin	15	wiki Tanner, Leathers: Standard 15
+Ellis	Snake hide (swamp)	Snakeskin	20	wiki Tanner, Leathers: Standard 20
+Ellis	Green dragonhide	Green dragon leather	20	wiki Tanner, Leathers: Standard 20
+Ellis	Blue dragonhide	Blue dragon leather	20	wiki Tanner, Leathers: Standard 20
+Ellis	Red dragonhide	Red dragon leather	20	wiki Tanner, Leathers: Standard 20
+Ellis	Black dragonhide	Black dragon leather	20	wiki Tanner, Leathers: Standard 20
+Tanner (Crafting Guild)	Cowhide	Leather	1	wiki Tanner, Leathers: Standard 1
+Tanner (Crafting Guild)	Cowhide	Hard leather	3	wiki Tanner, Leathers: Standard 3
+Tanner (Crafting Guild)	Snake hide	Snakeskin	15	wiki Tanner, Leathers: Standard 15
+Tanner (Crafting Guild)	Snake hide (swamp)	Snakeskin	20	wiki Tanner, Leathers: Standard 20
+Tanner (Crafting Guild)	Green dragonhide	Green dragon leather	20	wiki Tanner, Leathers: Standard 20
+Tanner (Crafting Guild)	Blue dragonhide	Blue dragon leather	20	wiki Tanner, Leathers: Standard 20
+Tanner (Crafting Guild)	Red dragonhide	Red dragon leather	20	wiki Tanner, Leathers: Standard 20
+Tanner (Crafting Guild)	Black dragonhide	Black dragon leather	20	wiki Tanner, Leathers: Standard 20
+Sbott	Cowhide	Leather	2	wiki Tanner, Leathers: Sbott (Canifis)/Chouani 2
+Sbott	Cowhide	Hard leather	5	wiki Tanner, Leathers: Sbott (Canifis)/Chouani 5
+Sbott	Snake hide	Snakeskin	25	wiki Tanner, Leathers: Sbott (Canifis)/Chouani 25
+Sbott	Snake hide (swamp)	Snakeskin	45	wiki Tanner, Leathers: Sbott (Canifis)/Chouani 45
+Sbott	Green dragonhide	Green dragon leather	45	wiki Tanner, Leathers: Sbott (Canifis)/Chouani 45
+Sbott	Blue dragonhide	Blue dragon leather	45	wiki Tanner, Leathers: Sbott (Canifis)/Chouani 45
+Sbott	Red dragonhide	Red dragon leather	45	wiki Tanner, Leathers: Sbott (Canifis)/Chouani 45
+Sbott	Black dragonhide	Black dragon leather	45	wiki Tanner, Leathers: Sbott (Canifis)/Chouani 45

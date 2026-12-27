@@ -1,0 +1,55 @@
+# Chronozon, Family Crest's blood demon (lostcity quest_crest crest_chronozon.rs2, skill_combat player_magic.rs2 ~chronozon_spell in
+# pvm_spell_success): each Wind, Water, Earth or Fire Blast that hits him sets its var and weakens him ("Chronozon weakens...", every hit; a
+# splash counts for nothing, wiki Chronozon); at 0 hitpoints he
+# dies only with all four set, else he heals to full ("Chronozon regenerates..."). lostcity's crest_spells_levers_gauntlets bits 0..3 are
+# the server vars fc_wind, fc_water, fc_earth and fc_fire. Killed while Family Crest's Johnathon is cured (crestquest 10) he drops
+# Johnathon's piece of the crest.
+# Not built: his heal when no attacker of his is found, the regenerate's npc_setmode(opplayer2).
+var fc_wind 1
+var fc_water 1
+var fc_earth 1
+var fc_fire 1
+
+on hitnpc chronozon -> cz_hit
+on dienpc chronozon -> cz_death
+
+cz_hit:
+  if hitspell wind_blast -> cz_wind
+  if hitspell water_blast -> cz_water
+  if hitspell earth_blast -> cz_earth
+  if hitspell fire_blast -> cz_fire
+  end
+
+cz_wind:
+  set fc_wind 1
+  goto cz_weakens
+
+cz_water:
+  set fc_water 1
+  goto cz_weakens
+
+cz_earth:
+  set fc_earth 1
+  goto cz_weakens
+
+cz_fire:
+  set fc_fire 1
+  goto cz_weakens
+
+cz_weakens:
+  mes "Chronozon weakens..."
+  end
+
+cz_death:
+  ifnot var fc_wind == 1 -> cz_regenerates
+  ifnot var fc_water == 1 -> cz_regenerates
+  ifnot var fc_earth == 1 -> cz_regenerates
+  ifnot var fc_fire == 1 -> cz_regenerates
+  ifnot var crestquest == 10 -> end
+  drop johnathon_crest 1
+  end
+
+cz_regenerates:
+  npcheal
+  mes "Chronozon regenerates..."
+  end

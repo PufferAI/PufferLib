@@ -1,0 +1,6 @@
+# page	loot name	source
+# DropsLineSkill lines that roll on their own, outside the page's one exclusive table (SKILL_LOOT_TERTIARY).
+Elf (Thieving)	Crystal shard	wiki Elf (Thieving): the main table 105+8+5+6+1+2+1 = 128/128 is complete, so the 1/35 shard rolls separately
+Elf (Thieving)	Enhanced crystal teleport seed	wiki Elf (Thieving): the main table is complete at 128/128, so the 1/1024 seed rolls separately
+Crystal impling	Elven signet	wiki Crystal impling: the main table 18 x 1/18 = 1 is complete, so the 1/128 signet rolls separately
+Rusty chest	Medallion fragment#1	wiki Rusty chest: the other lines sum to 0.98, so the approx 1/4 medallion fragment rolls separately

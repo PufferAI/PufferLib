@@ -1,0 +1,226 @@
+# Recipe for Disaster - Freeing Sir Amik Varze.
+# Cache dbrow subquest_rfd_amikvarze (varbit chickenquest 19..25, endstate 20, 1 QP, 4,000 Cooking XP, 4,000 Hitpoints XP).
+# Prereqs: subquest_rfd_intro, quest_legends, quest_lostcity.
+# Sources: OSRS Wiki Recipe for Disaster/Freeing Sir Amik Varze, osrs-dumps rev 241.
+
+quest subquest_rfd_amikvarze
+
+world bucket_milk pot_of_cream sweetcorn pestle_and_mortar spicespot raw_chicken
+
+on oploc hundred_varze_base "Inspect" -> rfda_inspect
+on useloc chickenquest_brulee_mixture_supreme hundred_varze_base -> rfda_feed
+on talk wise_old_man -> rfda_wom
+on opheld wom_chicken_book "Read" -> rfda_read_book
+on oploc chickenquest_vanilla_plant "Search" -> rfda_pick_vanilla
+on oploc 100_portal_chicken "Use" -> rfda_portal
+on oploc chickenquest_evil_chicken_nest "Search" -> rfda_search_nest
+on kill chickenquest_evil_chicken -> rfda_chicken_killed
+on kill chickenquest_baby_black_dragon -> rfda_dragon_killed
+on useheld bucket_milk pot_of_cream -> rfda_mix_milk
+on useheld pestle_and_mortar sweetcorn -> rfda_grind_corn
+on useheld chickenquest_pot_cornflour chickenquest_milky_mixture -> rfda_add_cornflour
+on useheld chickenquest_evil_chicken_egg chickenquest_cornflour_milky_mixture -> rfda_add_egg
+on useheld chickenquest_vanilla_pod chickenquest_brulee_mixture_egg -> rfda_add_vanilla
+on useheld spicespot chickenquest_brulee_mixture -> rfda_add_spice
+on opheld chickenquest_dragon_coin "Rub" -> rfda_flambe
+
+rfda_inspect:
+  if status subquest_rfd_amikvarze done -> rfda_done
+  if has chickenquest_brulee_mixture_supreme -> rfda_feed
+  ifnot status subquest_rfd_intro done -> rfda_need_intro
+  ifnot status quest_legends done -> rfda_need_reqs
+  ifnot status quest_lostcity done -> rfda_need_reqs
+  if var progress >= 5 -> rfda_remind
+  npc hundred_aris_base "Sir Amik Varze is frozen! Only an extraordinary Crème brûlée supreme will awaken him."
+  npc hundred_aris_base "Speak to the Wise Old Man in Draynor Village to learn the secret of Evil Chicken's egg and dragonfire flambé!"
+  set progress 5
+  end
+
+rfda_need_intro:
+  mes "Speak to the Lumbridge Cook first."
+  end
+
+rfda_need_reqs:
+  npc hundred_aris_base "You must complete Legends' Quest and Lost City before freeing Sir Amik Varze."
+  end
+
+rfda_remind:
+  npc hundred_aris_base "Consult the Wise Old Man in Draynor Village, gather an Evil chicken's egg and Dragon token, prepare a Brulee supreme, and bring it here."
+  end
+
+rfda_wom:
+  if var progress >= 10 -> rfda_wom_menu
+  if var progress == 5 -> rfda_wom_start
+  npc "Ah, hello adventurer! Always good to see a fellow scholar in Draynor Village."
+  end
+
+rfda_wom_start:
+  ifnot slots >= 2 -> rfda_inv_full
+  player "Sir Amik Varze is frozen at Lumbridge Castle! How do I make Crème brûlée supreme?"
+  npc "Aha! You need milk and cream, ground sweetcorn, a vanilla pod, cinnamon spice, an Evil chicken's egg from the Evil Chicken's Lair, and a Dragon token from a Black dragon to flambé it!"
+  give wom_chicken_book 1
+  give chickenquest_vanilla_pod 1
+  set progress 10
+  objbox wom_chicken_book "The Wise Old Man hands you a Book on chickens and a rare Vanilla pod."
+  goto rfda_wom_menu
+
+rfda_wom_menu:
+  npc "Would you like me to open a portal straight to the Evil Chicken's Lair?"
+  menu "Evil Chicken's Lair"
+    "Yes, teleport me to the Evil Chicken's Lair!" -> rfda_enter_lair
+    "Can I have another Vanilla pod?" -> rfda_reclaim_vanilla
+    "No thanks." -> end
+
+rfda_reclaim_vanilla:
+  if owns chickenquest_vanilla_pod -> rfda_already_vanilla
+  ifnot slots >= 1 -> rfda_inv_full
+  give chickenquest_vanilla_pod 1
+  objbox chickenquest_vanilla_pod "The Wise Old Man gives you a Vanilla pod."
+  end
+
+rfda_already_vanilla:
+  npc "You already have a Vanilla pod."
+  end
+
+rfda_enter_lair:
+  mes "You step through the shrine portal into the Evil Chicken's Lair!"
+  tele 2459 4395 0
+  if var chickenquest_chicken_dead == 0 -> rfda_spawn_chicken
+  end
+
+rfda_spawn_chicken:
+  if npc_near chickenquest_evil_chicken 20 -> end
+  spawn chickenquest_evil_chicken 2456 4399 0
+  mes "The Evil Chicken shrieks furiously!"
+  end
+
+rfda_portal:
+  tele 3088 3255 0
+  mes "You step through the portal back to Draynor Village."
+  end
+
+rfda_read_book:
+  mesbox "Mix milk with cream, add ground sweetcorn, beat in an Evil chicken's egg, fold in a vanilla pod and spice, then rub a Dragon token to flambé!"
+  end
+
+rfda_pick_vanilla:
+  ifnot slots >= 1 -> rfda_inv_full
+  give chickenquest_vanilla_pod 1
+  mes "You pick a fragrant Vanilla pod from the plant."
+  end
+
+rfda_chicken_killed:
+  if var progress < 10 -> end
+  set chickenquest_chicken_dead 1
+  ifnot owns chickenquest_evil_chicken_egg -> rfda_give_egg
+  end
+
+rfda_give_egg:
+  give chickenquest_evil_chicken_egg 1
+  mes "You claim the Evil chicken's egg!"
+  end
+
+rfda_search_nest:
+  if var chickenquest_chicken_dead == 0 -> rfda_nest_guarded
+  if owns chickenquest_evil_chicken_egg -> rfda_nest_empty
+  ifnot slots >= 1 -> rfda_inv_full
+  give chickenquest_evil_chicken_egg 1
+  objbox chickenquest_evil_chicken_egg "You take an Evil chicken's egg from the nest."
+  end
+
+rfda_nest_guarded:
+  if npc_near chickenquest_evil_chicken 20 -> rfda_nest_warn
+  spawn chickenquest_evil_chicken here
+  goto rfda_nest_warn
+
+rfda_nest_warn:
+  mes "Defeat the Evil Chicken before raiding its nest!"
+  end
+
+rfda_nest_empty:
+  mes "You already have an Evil chicken's egg."
+  end
+
+rfda_dragon_killed:
+  if var progress < 10 -> end
+  set chickenquest_dragon_drop 1
+  ifnot owns chickenquest_dragon_coin -> rfda_give_token
+  end
+
+rfda_give_token:
+  give chickenquest_dragon_coin 1
+  mes "You recover a glowing Dragon token from the slain black dragon!"
+  end
+
+rfda_mix_milk:
+  take bucket_milk 1
+  take pot_of_cream 1
+  give chickenquest_milky_mixture 1
+  mes "You whisk the milk and cream into a Milky mixture."
+  end
+
+rfda_grind_corn:
+  take sweetcorn 1
+  give chickenquest_pot_cornflour 1
+  mes "You grind the sweetcorn into a Pot of cornflour."
+  end
+
+rfda_add_cornflour:
+  take chickenquest_pot_cornflour 1
+  take chickenquest_milky_mixture 1
+  give chickenquest_cornflour_milky_mixture 1
+  mes "You stir the cornflour into the milky mixture."
+  end
+
+rfda_add_egg:
+  take chickenquest_evil_chicken_egg 1
+  take chickenquest_cornflour_milky_mixture 1
+  give chickenquest_brulee_mixture_egg 1
+  mes "You fold the Evil chicken's egg into the custard base."
+  end
+
+rfda_add_vanilla:
+  take chickenquest_vanilla_pod 1
+  take chickenquest_brulee_mixture_egg 1
+  give chickenquest_brulee_mixture 1
+  mes "You infuse the custard with the Vanilla pod."
+  end
+
+rfda_add_spice:
+  take spicespot 1
+  take chickenquest_brulee_mixture 1
+  give chickenquest_brulee_mixture_cinamon 1
+  mes "You dust the crème brûlée with fragrant spice. Rub a Dragon token to flambé it!"
+  end
+
+rfda_flambe:
+  ifnot has chickenquest_brulee_mixture_cinamon -> rfda_need_brulee
+  take chickenquest_dragon_coin 1
+  take chickenquest_brulee_mixture_cinamon 1
+  give chickenquest_brulee_mixture_supreme 1
+  set progress 15
+  objbox chickenquest_brulee_mixture_supreme "A summoned dragon breathes golden fire across the custard, caramelising it into Brulee supreme!"
+  end
+
+rfda_need_brulee:
+  mes "Prepare the spiced Brulee custard first before rubbing the Dragon token."
+  end
+
+rfda_feed:
+  if status subquest_rfd_amikvarze done -> rfda_done
+  if var progress < 15 -> rfda_remind
+  ifnot has chickenquest_brulee_mixture_supreme -> rfda_remind
+  take chickenquest_brulee_mixture_supreme 1
+  set 100amikvisible 0
+  add hundred_subquest_tally 1
+  complete
+  npc hundred_aris_base "Sir Amik Varze savours the Brulee supreme and rises free from the Culinaromancer's curse!"
+  end
+
+rfda_done:
+  mes "You have already freed Sir Amik Varze."
+  end
+
+rfda_inv_full:
+  mes "You don't have enough inventory space."
+  end

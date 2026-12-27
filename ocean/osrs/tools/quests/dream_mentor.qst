@@ -1,0 +1,809 @@
+# Dream Mentor. Cache dbrow quest_dreammentor (varbit dream_prog = 3618, endstate 28, 2 QP, 15,000 Hitpoints XP, 10,000 Magic XP,
+# combat level 85, prereqs Lunar Diplomacy + Eadgar's Ruse).
+# Sources: OSRS Wiki Dream Mentor / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+# Stages (dream_prog):
+#   0 unstarted, 2 started with Fallen Man in Lunar Isle mine cave (feed 4 foods -> health 20, encourage -> spirit 25),
+#   4 phase 2 (feed 4 foods -> health 40, encourage -> spirit 50), 6 phase 3 (feed 6 foods -> health 70, encourage -> spirit 72),
+#   16 Cyrisus stands up and sends player to 'Bird's-Eye' Jack in Lunar Isle bank (dream_birds_eye_jack_multi appears at 16..28),
+#   18 got Cyrisus's chest from Jack -> return to Cyrisus (armament 100),
+#   20 phase 4 (feed 6 foods -> health 100, encourage -> spirit 100 -> Cyrisus appears beside Oneiromancer via dream_cyris_multi 1..3),
+#   22 spoke to Oneiromancer -> got Dream vial (empty), Cyrisus moves to Ceremonial Brazier (dream_cyris_multi 4..6),
+#   24 brew Dream potion (water + goutweed + ground astral rune), light brazier, enter Dreamland via Cyrisus and defeat
+#      The Inadequacy -> The Everlasting -> The Untouchable -> The Illusive,
+#   26 all four nightmares defeated -> return to Oneiromancer,
+#   28 complete (2 QP, 15k HP XP, 10k Magic XP, Dreamy lamp for 15k Strength/Defence/Hitpoints/Ranged/Magic XP, additional Lunar spells).
+
+quest quest_dreammentor
+unlock dream_mentor_spells quest_dreammentor
+reward dream_lantern 1
+
+world lunar_seal_of_passage eadgar_goutweed_herb astralrune hammer pestle_and_mortar tinderbox
+world shark swordfish tuna monkfish bass lobster trout salmon tbwt_cooked_karambwan pike
+world cake chocolate_cake bread cabbage potato onion shrimp sardine herring
+
+var dm_last_food 2
+var dm_boss_stage 2
+var dm_potion_drunk 1
+engine dream_banker_intro dream_cutscene_seen dream_lampused
+
+area dm_brazier_hall 2065 3905 2080 3920 0
+
+on oploc dream_cave_wall_entrance "Crawl-through" at 2335 10346 2 -> dm_cave_in
+on oploc dream_cave_wall_entrance "Crawl-through" at 2341 10355 2 -> dm_cave_out
+
+on talk dream_cyrisus_unconscious -> dm_cyrisus_cave
+on opnpc dream_cyrisus_unconscious "Inspect" -> dm_cyrisus_inspect
+
+on usenpc shark dream_cyrisus_unconscious -> dm_feed_g1
+on usenpc swordfish dream_cyrisus_unconscious -> dm_feed_g1
+on usenpc tuna dream_cyrisus_unconscious -> dm_feed_g1
+on usenpc monkfish dream_cyrisus_unconscious -> dm_feed_g1
+on usenpc bass dream_cyrisus_unconscious -> dm_feed_g1
+on usenpc lobster dream_cyrisus_unconscious -> dm_feed_g2
+on usenpc trout dream_cyrisus_unconscious -> dm_feed_g2
+on usenpc salmon dream_cyrisus_unconscious -> dm_feed_g2
+on usenpc tbwt_cooked_karambwan dream_cyrisus_unconscious -> dm_feed_g2
+on usenpc pike dream_cyrisus_unconscious -> dm_feed_g2
+on usenpc cake dream_cyrisus_unconscious -> dm_feed_g3
+on usenpc chocolate_cake dream_cyrisus_unconscious -> dm_feed_g3
+on usenpc bread dream_cyrisus_unconscious -> dm_feed_g3
+on usenpc cabbage dream_cyrisus_unconscious -> dm_feed_g3
+on usenpc potato dream_cyrisus_unconscious -> dm_feed_g3
+on usenpc onion dream_cyrisus_unconscious -> dm_feed_g3
+on usenpc shrimp dream_cyrisus_unconscious -> dm_feed_g3
+on usenpc sardine dream_cyrisus_unconscious -> dm_feed_g3
+on usenpc herring dream_cyrisus_unconscious -> dm_feed_g3
+
+on talk dream_birds_eye_jack ap -> dm_jack
+on opheld dream_chest "Look-in" -> dm_chest_look
+
+on talk dream_cyrisus_melee -> dm_cyrisus_outside
+on talk dream_cyrisus_caster -> dm_cyrisus_outside
+on talk dream_cyrisus_ranger -> dm_cyrisus_outside
+on opnpc dream_cyrisus_melee "Inspect" -> dm_cyrisus_inspect
+on opnpc dream_cyrisus_caster "Inspect" -> dm_cyrisus_inspect
+on opnpc dream_cyrisus_ranger "Inspect" -> dm_cyrisus_inspect
+
+on useloc dream_vial_empty lunar_moonclan_well -> dm_fill_vial
+on useloc dream_vial_empty lunar_moonclan_sink_small -> dm_fill_vial
+on useloc dream_vial_empty well -> dm_fill_vial
+on useloc dream_vial_empty sink -> dm_fill_vial
+on useloc dream_vial_empty sink2 -> dm_fill_vial
+on useloc dream_vial_empty fountain -> dm_fill_vial
+on useloc dream_vial_empty goldfountain -> dm_fill_vial
+on useheld eadgar_goutweed_herb dream_vial_water -> dm_add_goutweed
+on useheld hammer astralrune -> dm_smash_astral
+on useheld pestle_and_mortar dream_astral_shards -> dm_grind_astral
+on useheld dream_groundastral dream_vial_weed -> dm_finish_potion
+
+on oploc dream_plinth "Read" -> dm_plinth_read
+on oploc dream_plinth "Leave" -> dm_plinth_leave
+
+on kill dream_inadequacy -> dm_kill_inadequacy
+on kill dream_everlasting -> dm_kill_everlasting
+on kill dream_untouchable -> dm_kill_untouchable
+on kill dream_illusive -> dm_kill_illusive
+
+on opheld dream_lantern "Rub" -> dm_lamp_rub
+
+# ---------- Cave Entrance ----------
+
+dm_cave_in:
+  tele 2341 10356 2
+  mes "You crawl through the narrow passage into a hidden cavern."
+  end
+
+dm_cave_out:
+  tele 2335 10345 2
+  mes "You crawl back out into the Lunar Isle mine."
+  end
+
+# ---------- Part 1: Cyrisus in the Mine Cave ----------
+
+dm_cyrisus_inspect:
+  if var progress >= 22 -> dm_inspect_full
+  if var progress >= 20 -> dm_inspect_20
+  if var progress >= 18 -> dm_inspect_18
+  if var progress >= 16 -> dm_inspect_16
+  if var progress >= 6 -> dm_inspect_6
+  if var progress >= 4 -> dm_inspect_4
+  if var progress >= 2 -> dm_inspect_2
+  mesbox "A fallen adventurer lies unconscious on the cave floor. He looks malnourished and terrified."
+  end
+
+dm_inspect_2:
+  mesbox "Cyrisus is still unconscious. Feed him varied foods to raise his health to 20%, then encourage him."
+  end
+
+dm_inspect_4:
+  mesbox "Cyrisus is barely conscious. Feed him varied foods to raise his health to 40%, then encourage him."
+  end
+
+dm_inspect_6:
+  mesbox "Cyrisus is sitting up. Feed him varied foods to raise his health to 70%, then encourage him."
+  end
+
+dm_inspect_16:
+  mesbox "Cyrisus is standing, but has no combat gear. Speak to 'Bird's-Eye' Jack at the Lunar Isle bank."
+  end
+
+dm_inspect_18:
+  mesbox "Bring Cyrisus's chest back to him in the cave."
+  end
+
+dm_inspect_20:
+  mesbox "Cyrisus is geared up! Feed him varied foods until his health reaches 100%, then speak with him."
+  end
+
+dm_inspect_full:
+  mesbox "Cyrisus's health, spirit, and armament are all at 100%."
+  end
+
+dm_cyrisus_cave:
+  if var progress >= 22 -> dm_cave_done
+  if var progress == 20 -> dm_cave_p4
+  if var progress == 18 -> dm_cave_armour
+  if var progress == 16 -> dm_cave_go_bank
+  if var progress == 6 -> dm_cave_p3
+  if var progress == 4 -> dm_cave_p2
+  if var progress == 2 -> dm_cave_p1
+  ifnot status quest_lunardiplomacy done -> dm_reqs
+  ifnot status quest_eadgarsruse done -> dm_reqs
+  ifnot combat >= 85 -> dm_reqs_combat
+  player "Hello? Are you alright?"
+  npc "Uhhh... stay back... the monsters... I can't fight them..."
+  player "Easy there! You're safe in this cave. What happened to you?"
+  npc "I got trapped in this mine and lost all my courage... I'm so hungry and weak..."
+  menu "Start Dream Mentor?"
+    "Yes." -> dm_start_yes
+    "No." -> end
+
+dm_reqs:
+  npc "Uhhh... leave me alone..."
+  mes "You need to have completed Lunar Diplomacy and Eadgar's Ruse and have Combat level 85 to start Dream Mentor."
+  end
+
+dm_reqs_combat:
+  npc "Uhhh... you don't look strong enough to help me..."
+  mes "You need a Combat level of at least 85 to start Dream Mentor."
+  end
+
+dm_start_yes:
+  player "I'll help you get back on your feet."
+  set progress 2
+  set dream_health 0
+  set dream_spirit 0
+  set dream_armament 0
+  set dm_last_food 0
+  npc "Thank you... please, could you give me some food? Just not the same thing twice in a row, my stomach can't take it."
+  end
+
+dm_cave_p1:
+  if var dream_health < 20 -> dm_cave_need_food
+  npc "Thank you for the food... I'm still terrified of leaving this cave. What if something attacks me?"
+  menu "Select an Option"
+    "Just don't worry." -> dm_p1_q2
+    "You're right, it's dangerous out there." -> dm_wrong_encourage
+
+dm_p1_q2:
+  player "Just don't worry. You're going to be fine."
+  npc "Do you really think I can get through this?"
+  menu "Select an Option"
+    "Of course." -> dm_p1_done
+    "I'm not so sure." -> dm_wrong_encourage
+
+dm_p1_done:
+  player "Of course you can!"
+  set dream_spirit 25
+  set dm_last_food 0
+  set progress 4
+  npc "I'm starting to feel a little better... My name is Cyrisus. Could you spare a bit more food?"
+  end
+
+dm_cave_p2:
+  if var dream_health < 40 -> dm_cave_need_food
+  npc "That helped a lot, but I still feel like a coward hiding down here."
+  menu "Select an Option"
+    "You're doing great, Cyrisus." -> dm_p2_q2
+    "You are a bit of a coward." -> dm_wrong_encourage
+
+dm_p2_q2:
+  player "You're doing great, Cyrisus. Just take it one step at a time."
+  npc "Have you ever been afraid of fighting?"
+  menu "Select an Option"
+    "Everyone gets scared sometimes." -> dm_p2_done
+    "Never." -> dm_wrong_encourage
+
+dm_p2_done:
+  player "Everyone gets scared sometimes. What matters is getting back up."
+  set dream_spirit 50
+  set dm_last_food 0
+  set progress 6
+  mesbox "Cyrisus pulls himself up into a sitting position."
+  npc "You're right... I think I can sit up now! If I have some more food, I might be able to stand."
+  end
+
+dm_cave_p3:
+  if var dream_health < 70 -> dm_cave_need_food
+  npc "I feel much stronger now! Do you really think I can stand and face the world again?"
+  menu "Select an Option"
+    "You can do this!" -> dm_p3_q2
+    "Maybe stay sitting." -> dm_wrong_encourage
+
+dm_p3_q2:
+  player "You can do this, Cyrisus!"
+  npc "I'm standing! Wait... I lost all my armour and weapons when I fled in here. My spare gear is in my bank account on Lunar Isle."
+  menu "Select an Option"
+    "I'll help you get your gear back." -> dm_p3_done
+    "Go get it yourself." -> dm_wrong_encourage
+
+dm_p3_done:
+  player "I'll help you get your gear back."
+  set dream_spirit 72
+  set dm_last_food 0
+  set progress 16
+  mesbox "Cyrisus stands up, looking much healthier."
+  npc "Speak to 'Bird's-Eye' Jack at the Lunar Isle bank and ask him about Cyrisus in the mine. Pick out a balanced combat outfit for me and bring it back!"
+  end
+
+dm_cave_go_bank:
+  npc "Please go to the Lunar Isle bank and speak to 'Bird's-Eye' Jack about my gear."
+  end
+
+dm_cave_armour:
+  menu "Select an Option"
+    "Talk about the Armament" -> dm_give_armour
+    "Just checking in." -> end
+
+dm_give_armour:
+  ifnot has dream_chest -> dm_need_chest
+  player "I spoke to 'Bird's-Eye' Jack and brought your combat gear!"
+  take dream_chest 1
+  set dream_armament 100
+  set dm_last_food 0
+  set progress 20
+  mesbox "Cyrisus equips the armour and weapon from the chest. His armament is now at 100%!"
+  npc "This feels just right! Give me a little more food so I'm back to full strength."
+  end
+
+dm_need_chest:
+  npc "You don't have my chest of gear on you! Go ask 'Bird's-Eye' Jack at the Lunar Isle bank for it."
+  end
+
+dm_cave_p4:
+  if var dream_health < 100 -> dm_cave_need_food
+  npc "I'm at full health and wearing my best gear... yet whenever I think of fighting, my knees turn to jelly. I have a deep fear of combat."
+  menu "Select an Option"
+    "You're ready to face your fears." -> dm_p4_done
+    "Maybe combat isn't for you." -> dm_wrong_encourage
+
+dm_p4_done:
+  player "You're ready to face your fears. Let's ask the Oneiromancer by the Astral Altar if Lunar magic can help."
+  set dream_spirit 100
+  set dm_last_food 0
+  set progress 22
+  if var dream_combattype == 2 -> dm_p4_caster
+  if var dream_combattype == 3 -> dm_p4_ranger
+  set dream_cyris_multi 1
+  goto dm_p4_finish
+
+dm_p4_caster:
+  set dream_cyris_multi 2
+  goto dm_p4_finish
+
+dm_p4_ranger:
+  set dream_cyris_multi 3
+  goto dm_p4_finish
+
+dm_p4_finish:
+  npc "You're right! I'll meet you outside by the Oneiromancer near the Astral Altar!"
+  end
+
+dm_cave_done:
+  npc "I'll meet you outside on Lunar Isle!"
+  end
+
+dm_cave_need_food:
+  npc "I'm still too hungry... Please use some varied food on me first."
+  end
+
+dm_wrong_encourage:
+  npc "Oh... that didn't help my nerves at all."
+  end
+
+# ---------- Feeding Cyrisus (3 food groups, alternating types) ----------
+
+dm_feed_g1:
+  if var dm_last_food == 1 -> dm_feed_same
+  if var progress == 2 -> dm_feed_g1_p1
+  if var progress == 4 -> dm_feed_g1_p2
+  if var progress == 6 -> dm_feed_g1_p3
+  if var progress == 20 -> dm_feed_g1_p4
+  goto dm_feed_not_now
+
+dm_feed_g1_p1:
+  if var dream_health >= 20 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 1
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g1_p2:
+  if var dream_health >= 40 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 1
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g1_p3:
+  if var dream_health >= 70 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 1
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g1_p4:
+  if var dream_health >= 100 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 1
+  mes "You feed Cyrisus. He looks stronger!"
+  end
+
+dm_feed_g2:
+  if var dm_last_food == 2 -> dm_feed_same
+  if var progress == 2 -> dm_feed_g2_p1
+  if var progress == 4 -> dm_feed_g2_p2
+  if var progress == 6 -> dm_feed_g2_p3
+  if var progress == 20 -> dm_feed_g2_p4
+  goto dm_feed_not_now
+
+dm_feed_g2_p1:
+  if var dream_health >= 20 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 2
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g2_p2:
+  if var dream_health >= 40 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 2
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g2_p3:
+  if var dream_health >= 70 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 2
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g2_p4:
+  if var dream_health >= 100 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 2
+  mes "You feed Cyrisus. He looks stronger!"
+  end
+
+dm_feed_g3:
+  if var dm_last_food == 3 -> dm_feed_same
+  if var progress == 2 -> dm_feed_g3_p1
+  if var progress == 4 -> dm_feed_g3_p2
+  if var progress == 6 -> dm_feed_g3_p3
+  if var progress == 20 -> dm_feed_g3_p4
+  goto dm_feed_not_now
+
+dm_feed_g3_p1:
+  if var dream_health >= 20 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 3
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g3_p2:
+  if var dream_health >= 40 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 3
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g3_p3:
+  if var dream_health >= 70 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 3
+  mes "You feed Cyrisus. He looks a little stronger."
+  end
+
+dm_feed_g3_p4:
+  if var dream_health >= 100 -> dm_feed_enough
+  take used 1
+  add dream_health 5
+  set dm_last_food 3
+  mes "You feed Cyrisus. He looks stronger!"
+  end
+
+dm_feed_same:
+  mes "Cyrisus doesn't want the same kind of food twice in a row. Try a different food."
+  end
+
+dm_feed_enough:
+  mes "Cyrisus doesn't need any more food right now. Talk to him instead."
+  end
+
+dm_feed_not_now:
+  mes "Cyrisus doesn't need any food right now."
+  end
+
+# ---------- Part 2: 'Bird's-Eye' Jack at Lunar Isle Bank ----------
+
+dm_jack:
+  if status quest_dreammentor done -> dm_jack_done
+  if has lunar_seal_of_passage -> dm_jack_ok
+  if worn lunar_seal_of_passage -> dm_jack_ok
+  goto ld_kick_off
+
+dm_jack_ok:
+  if var progress == 16 -> dm_jack_menu
+  if var progress == 18 -> dm_jack_reclaim
+  npc "Ahoy! Good to see a familiar face on Lunar Isle."
+  end
+
+dm_jack_menu:
+  set dream_banker_intro 1
+  npc "Ahoy there! What can I do for you?"
+  menu "Select an Option"
+    "Cyrisus in the mine" -> dm_jack_cyrisus
+    "Nothing thanks." -> end
+
+dm_jack_cyrisus:
+  player "I'm helping Cyrisus in the mine. He asked me to pick out a combat outfit from his bank."
+  npc "Cyrisus's bank account! Aye, I can pack a chest with a balanced combat set for him. Which style suits him best?"
+  menu "Choose Cyrisus's equipment"
+    "Melee set (Dragon med helm, Ahrim's robes, Ranger boots, Abyssal whip)" -> dm_jack_melee
+    "Magic set (Robin hood hat, Dragon chainbody, Black d'hide chaps, Infinity boots, Ancient staff)" -> dm_jack_magic
+    "Ranged set (Splitbark helm, Karil's leathertop, Torag's platelegs, Adamant boots, Magic shortbow)" -> dm_jack_ranged
+
+dm_jack_melee:
+  ifnot slots >= 1 -> dm_inv_full
+  set dream_combattype 1
+  give dream_chest 1
+  set progress 18
+  objbox dream_chest "'Bird's-Eye' Jack packs Cyrisus's melee gear into a chest."
+  npc "Take that chest straight back to Cyrisus in the mine."
+  end
+
+dm_jack_magic:
+  ifnot slots >= 1 -> dm_inv_full
+  set dream_combattype 2
+  give dream_chest 1
+  set progress 18
+  objbox dream_chest "'Bird's-Eye' Jack packs Cyrisus's magic gear into a chest."
+  npc "Take that chest straight back to Cyrisus in the mine."
+  end
+
+dm_jack_ranged:
+  ifnot slots >= 1 -> dm_inv_full
+  set dream_combattype 3
+  give dream_chest 1
+  set progress 18
+  objbox dream_chest "'Bird's-Eye' Jack packs Cyrisus's ranged gear into a chest."
+  npc "Take that chest straight back to Cyrisus in the mine."
+  end
+
+dm_jack_reclaim:
+  if owns dream_chest -> dm_jack_has_chest
+  ifnot slots >= 1 -> dm_inv_full
+  give dream_chest 1
+  objbox dream_chest "'Bird's-Eye' Jack hands you another copy of Cyrisus's chest."
+  end
+
+dm_jack_has_chest:
+  npc "You already have Cyrisus's chest! Bring it back to him in the mine."
+  end
+
+dm_jack_done:
+  npc "Ahoy, Dream Mentor! You're always welcome to use the bank here without a Seal of Passage."
+  end
+
+dm_chest_look:
+  mesbox "A sturdy chest packed with Cyrisus's combat armour and weapon."
+  end
+
+# ---------- Part 3: Oneiromancer & Dream Potion ----------
+
+dm_oneiro_menu:
+  npc "Hello there. What do you want to talk about?"
+  menu "Select an Option"
+    "The state of the island." -> ld_oneiro_state
+    "Cyrisus." -> dm_oneiro_cyrisus
+    "Could I buy back a Lunar staff?" -> ld_oneiro_buy_staff
+    "Nothing." -> end
+
+dm_oneiro_cyrisus:
+  if status quest_dreammentor done -> dm_oneiro_post
+  if var progress == 26 -> dm_oneiro_complete
+  if var progress == 24 -> dm_oneiro_vial_check
+  if var progress == 22 -> dm_oneiro_start_dream
+  npc "Cyrisus is a brave soul once he learns to trust himself."
+  end
+
+dm_oneiro_start_dream:
+  player "Cyrisus is physically recovered, but he is paralysed by a fear of combat. Can Lunar magic help him?"
+  npc "Yes! You can enter Cyrisus's mind in Dreamland and help him defeat the physical manifestations of his fears."
+  ifnot slots >= 1 -> dm_inv_full
+  give dream_vial_empty 1
+  set progress 24
+  if var dream_combattype == 2 -> dm_move_brazier_caster
+  if var dream_combattype == 3 -> dm_move_brazier_ranger
+  set dream_cyris_multi 4
+  goto dm_oneiro_potion_info
+
+dm_move_brazier_caster:
+  set dream_cyris_multi 5
+  goto dm_oneiro_potion_info
+
+dm_move_brazier_ranger:
+  set dream_cyris_multi 6
+  goto dm_oneiro_potion_info
+
+dm_oneiro_potion_info:
+  objbox dream_vial_empty "The Oneiromancer hands you an empty Dream vial."
+  npc "Fill this vial with water, add a goutweed, smash an astral rune with a hammer and grind the shards with a pestle and mortar, then mix the ground astral rune into the vial."
+  npc "Meet Cyrisus at the Ceremonial Brazier in the western longhouse, light the brazier with a tinderbox, and speak to him when you are ready for battle. Remember, prayers will not work in Dreamland!"
+  end
+
+dm_oneiro_vial_check:
+  if var dm_potion_drunk == 1 -> dm_oneiro_go_brazier
+  if owns dream_vial_empty -> dm_oneiro_go_brazier
+  if owns dream_vial_water -> dm_oneiro_go_brazier
+  if owns dream_vial_weed -> dm_oneiro_go_brazier
+  if owns dream_vial_full -> dm_oneiro_go_brazier
+  ifnot slots >= 1 -> dm_inv_full
+  give dream_vial_empty 1
+  objbox dream_vial_empty "The Oneiromancer hands you another empty Dream vial."
+  end
+
+dm_oneiro_go_brazier:
+  npc "Brew the Dream potion with water, goutweed, and ground astral rune, light the Ceremonial Brazier in the western longhouse, and speak to Cyrisus there."
+  end
+
+dm_fill_vial:
+  swap dream_vial_empty dream_vial_water
+  mes "You fill the Dream vial with water."
+  end
+
+dm_add_goutweed:
+  take eadgar_goutweed_herb 1
+  swap dream_vial_water dream_vial_weed
+  mes "You add the goutweed to the Dream vial."
+  end
+
+dm_smash_astral:
+  ifnot slots >= 1 -> dm_inv_full_mes
+  take astralrune 1
+  give dream_astral_shards 1
+  mes "You smash the astral rune into shards with your hammer."
+  end
+
+dm_grind_astral:
+  swap dream_astral_shards dream_groundastral
+  mes "You grind the astral rune shards into a fine powder."
+  end
+
+dm_finish_potion:
+  take dream_groundastral 1
+  swap dream_vial_weed dream_vial_full
+  mes "You stir the ground astral rune into the vial, creating a Dream potion!"
+  end
+
+# ---------- Part 4: Dreamland Arena & Four Nightmares ----------
+
+dm_cyrisus_outside:
+  if status quest_dreammentor done -> dm_cyrisus_done
+  if var progress == 26 -> dm_cyrisus_victory
+  if var progress == 24 & in dm_brazier_hall -> dm_cyrisus_brazier
+  if var progress == 24 -> dm_cyrisus_go_brazier
+  if var progress == 22 -> dm_cyrisus_talk_oneiro
+  npc "Thank you for everything, friend."
+  end
+
+dm_cyrisus_talk_oneiro:
+  npc "Speak to the Oneiromancer beside me; she knows how Lunar magic can cure my fear."
+  end
+
+dm_cyrisus_go_brazier:
+  npc "Meet me at the Ceremonial Brazier in the western longhouse once you've brewed the Dream potion!"
+  end
+
+dm_cyrisus_brazier:
+  ifnot var lunar_brazier_lit == 1 -> dm_brazier_unlit
+  if has dream_vial_full -> dm_brazier_ready
+  if var dm_potion_drunk == 1 -> dm_brazier_ready
+  npc "Have you brewed the Dream potion yet? Fill the Dream vial with water, add goutweed, and mix in a ground astral rune."
+  end
+
+dm_brazier_unlit:
+  npc "We need to light the Ceremonial Brazier with a tinderbox first."
+  end
+
+dm_brazier_ready:
+  npc "Are you ready to enter Dreamland and help me defeat my fears? Remember, prayers will not work inside!"
+  menu "Enter Dreamland?"
+    "Yes, let's go!" -> dm_enter_dreamland
+    "Not yet." -> end
+
+dm_enter_dreamland:
+  player "Yes, let's go!"
+  if has dream_vial_full -> dm_drink_potion
+  goto dm_enter_arena
+
+dm_drink_potion:
+  take dream_vial_full 1
+  set dm_potion_drunk 1
+  goto dm_enter_arena
+
+dm_enter_arena:
+  drain prayer
+  set dm_boss_stage 0
+  set dream_cutscene_seen 1
+  mes "You drink the Dream potion and drift into Cyrisus's nightmare..."
+  tele 1824 5162 2
+  end
+
+dm_plinth_read:
+  menu "Leave Dreamland?"
+    "Leave Dreamland." -> dm_plinth_leave
+    "Stay and fight." -> end
+
+dm_plinth_leave:
+  despawn dream_everlasting
+  despawn dream_untouchable
+  despawn dream_illusive
+  set dm_boss_stage 0
+  tele 2074 3911 0
+  mes "You awaken beside the Ceremonial Brazier on Lunar Isle."
+  end
+
+dm_kill_inadequacy:
+  ifnot var progress == 24 -> end
+  ifnot var dm_boss_stage == 0 -> end
+  set dm_boss_stage 1
+  drain prayer
+  spawn dream_everlasting 1823 5154 2
+  mes "The Inadequacy fades away... The Everlasting rises to face you!"
+  end
+
+dm_kill_everlasting:
+  ifnot var progress == 24 -> end
+  ifnot var dm_boss_stage == 1 -> end
+  set dm_boss_stage 2
+  drain prayer
+  spawn dream_untouchable 1823 5154 2
+  mes "The Everlasting crumbles... The Untouchable steps forward!"
+  end
+
+dm_kill_untouchable:
+  ifnot var progress == 24 -> end
+  ifnot var dm_boss_stage == 2 -> end
+  set dm_boss_stage 3
+  drain prayer
+  spawn dream_illusive 1823 5154 2
+  mes "The Untouchable shatters... The Illusive darts across the arena!"
+  end
+
+dm_kill_illusive:
+  ifnot var progress == 24 -> end
+  ifnot var dm_boss_stage == 3 -> end
+  set dm_boss_stage 0
+  set progress 26
+  if var dream_combattype == 2 -> dm_win_caster
+  if var dream_combattype == 3 -> dm_win_ranger
+  set dream_cyris_multi 1
+  goto dm_win_exit
+
+dm_win_caster:
+  set dream_cyris_multi 2
+  goto dm_win_exit
+
+dm_win_ranger:
+  set dream_cyris_multi 3
+  goto dm_win_exit
+
+dm_win_exit:
+  tele 2074 3911 0
+  mesbox "Cyrisus delivers the final blow to The Illusive! Together you have conquered all four of his nightmares!"
+  end
+
+dm_cyrisus_victory:
+  npc "We did it! Speak to the Oneiromancer so I can thank you properly!"
+  end
+
+dm_cyrisus_done:
+  npc "Thanks to you, I fear no monster in Gielinor!"
+  end
+
+# ---------- Part 5: Completion & Dreamy Lamp ----------
+
+dm_oneiro_complete:
+  ifnot slots >= 1 -> dm_inv_full
+  player "We entered Cyrisus's dream and defeated The Inadequacy, The Everlasting, The Untouchable, and The Illusive!"
+  npc "Magnificent! Cyrisus has conquered his fear at last, and in gratitude he shares his combat knowledge with you."
+  npc "I also grant you access to seven additional spells in the Lunar spellbook, and 'Bird's-Eye' Jack will gladly serve you at the bank without a Seal of Passage."
+  complete
+  objbox dream_lantern "The Oneiromancer hands you a Dreamy lamp!"
+  end
+
+dm_oneiro_post:
+  if var dream_lampused == 1 -> dm_oneiro_post_chat
+  if owns dream_lantern -> dm_oneiro_post_chat
+  ifnot slots >= 1 -> dm_inv_full
+  give dream_lantern 1
+  objbox dream_lantern "The Oneiromancer hands you a replacement Dreamy lamp."
+  end
+
+dm_oneiro_post_chat:
+  npc "Cyrisus has been adventuring boldly across Gielinor ever since you helped him."
+  end
+
+dm_lamp_rub:
+  ifnot has dream_lantern -> end
+  menu "Choose a combat skill for 15,000 XP"
+    "Strength" -> dm_lamp_str
+    "Defence" -> dm_lamp_def
+    "Hitpoints" -> dm_lamp_hp
+    "Ranged" -> dm_lamp_rng
+    "Magic" -> dm_lamp_mag
+
+dm_lamp_str:
+  take dream_lantern 1
+  set dream_lampused 1
+  xp strength 15000
+  mes "You rub the Dreamy lamp and gain 15,000 Strength experience!"
+  end
+
+dm_lamp_def:
+  take dream_lantern 1
+  set dream_lampused 1
+  xp defence 15000
+  mes "You rub the Dreamy lamp and gain 15,000 Defence experience!"
+  end
+
+dm_lamp_hp:
+  take dream_lantern 1
+  set dream_lampused 1
+  xp hitpoints 15000
+  mes "You rub the Dreamy lamp and gain 15,000 Hitpoints experience!"
+  end
+
+dm_lamp_rng:
+  take dream_lantern 1
+  set dream_lampused 1
+  xp ranged 15000
+  mes "You rub the Dreamy lamp and gain 15,000 Ranged experience!"
+  end
+
+dm_lamp_mag:
+  take dream_lantern 1
+  set dream_lampused 1
+  xp magic 15000
+  mes "You rub the Dreamy lamp and gain 15,000 Magic experience!"
+  end
+
+dm_inv_full:
+  npc "You don't have enough inventory space. Clear a slot and speak to me again."
+  end
+
+dm_inv_full_mes:
+  mes "You need a free inventory space to do that."
+  end

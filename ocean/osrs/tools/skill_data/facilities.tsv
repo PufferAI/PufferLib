@@ -1,0 +1,16 @@
+# facility	wiki recipe facility strings (| separated)	locs (name:<cache loc name> or gameval:<loc gameval>, ; separated)	op (- any)	source
+# A loc is a facility when its cache name (case-insensitive) or gameval matches and, if op is given, it has that op. Order is the bit.
+fire	Fire|[[Fire]] or [[Forester's Campfire]]	name:Fire;name:Forester's Campfire	-	wiki Fire; wiki Firemaking (Forester's Campfire, 29 May 2025)
+range	Cooking range|Range	name:Range;name:Cooking range;name:Stove;name:Clay oven	Cook	wiki Cooking range
+range_lumbridge		gameval:cooksquestrange	Cook	wiki Cooking range (Lumbridge Castle range, Cook's Assistant)
+range_hosidius		gameval:hos_cooking_range;gameval:hos_cooking_range_02	Cook	wiki Hosidius Kitchen
+furnace	Furnace	name:Furnace;name:Clay forge	Smelt	wiki Furnace; Neitiznot Clay forge (21303)
+anvil	Anvil|[[Anvil]]	name:Anvil	Smith	wiki Anvil
+spinning_wheel	Spinning wheel	name:Spinning wheel	Spin	wiki Spinning wheel
+potters_wheel	Potter's Wheel	name:Potter's Wheel	Use	wiki Potter's wheel
+pottery_oven	Pottery Oven	name:Pottery Oven	Fire	wiki Pottery oven
+loom	Loom	name:Loom	Weave	wiki Loom
+dairy_churn	Dairy churn	name:Dairy churn	Churn	wiki Dairy churn
+ectofuntus		gameval:ahoy_ectofuntus	Worship	wiki Ectofuntus: Worship with a bonemeal and a bucket of slime held
+bone_grinder		gameval:ahoy_grinder_loader	-	wiki Bone grinder: bones used on the Loader (16654) grind into bonemeal
+slime_pool		gameval:ahoy_gloopbubbles;gameval:ahoy_gloopbubbles_large;gameval:ahoy_gloopbubbles_larger;gameval:ahoy_new_green_floor	-	wiki Pool of Slime (17116-17119): a bucket used on it fills with slime

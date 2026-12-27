@@ -964,6 +964,52 @@ static inline int encounter_npc_step_toward_policy(
     return 0;
 }
 
+static inline void encounter_damage_hp(int16_t* hp, int damage) {
+    if (damage > 0) {
+        *hp -= (int16_t)damage;
+        if (*hp < 0) *hp = 0;
+    }
+}
+
+static inline int encounter_drain_prayer_points_raw(int16_t* prayer_cur, int* drain_counter, int total, int prayer_bonus) {
+    if (*prayer_cur <= 0) {
+        *prayer_cur = 0;
+        *drain_counter = 0;
+        return 1;
+    }
+    if (total <= 0) return 0;
+
+    int drain_resistance = 60 + prayer_bonus * 2;
+    *drain_counter += total;
+    while (*drain_counter > drain_resistance) {
+        (*prayer_cur)--;
+        *drain_counter -= drain_resistance;
+        if (*prayer_cur <= 0) {
+            *prayer_cur = 0;
+            *drain_counter = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static inline void encounter_tick_stat_clocks_raw(const int16_t* base, int16_t* current, EncounterStatClocks* c, int boost_period, int restore_period, int heal_period) {
+    if (++c->boost >= boost_period) {
+        c->boost = 0;
+        for (int k = 0; k < OSRS_SKILL_COUNT; k++)
+            if (k != OSRS_SKILL_PRAYER && current[k] > base[k]) current[k]--;
+    }
+    if (++c->restore >= restore_period) {
+        c->restore = 0;
+        for (int k = 0; k < OSRS_SKILL_COUNT; k++)
+            if (k != OSRS_SKILL_PRAYER && k != OSRS_SKILL_HITPOINTS && current[k] < base[k]) current[k]++;
+    }
+    if (++c->heal >= heal_period) {
+        c->heal = 0;
+        if (current[OSRS_SKILL_HITPOINTS] > 0 && current[OSRS_SKILL_HITPOINTS] < base[OSRS_SKILL_HITPOINTS]) current[OSRS_SKILL_HITPOINTS]++;
+    }
+}
+
 static inline void encounter_damage_player(
     Player* p, int damage, float* damage_tracker
 ) {

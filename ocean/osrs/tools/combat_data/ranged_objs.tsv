@@ -1,0 +1,384 @@
+obj	name	kind	category	needs	level	bone	range	proj	launch	travel	recovery	source
+78	ice_arrow	AMMO	62	0	40	0	0	-	25	16	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 40
+767	phoenix_crossbow	CROSSBOW	37	63	1	0	5	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 5; osrs-dumps category crossbow levelrequire 1
+800	bronze_thrownaxe	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	43	36	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+801	iron_thrownaxe	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	42	35	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+802	steel_thrownaxe	THROWN	24	0	5	0	4	163,146,32,15,0,11,5	44	37	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 5
+803	mithril_thrownaxe	THROWN	24	0	20	0	4	163,146,32,15,0,11,5	45	38	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 20
+804	adamnt_thrownaxe	THROWN	24	0	30	0	4	163,146,32,15,0,11,5	46	39	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 30
+805	rune_thrownaxe	THROWN	24	0	40	0	4	163,146,32,15,0,11,5	48	41	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 40
+806	bronze_dart	THROWN	24	0	1	0	3	163,146,32,15,0,11,5	232	226	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 1
+807	iron_dart	THROWN	24	0	1	0	3	163,146,32,15,0,11,5	233	227	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 1
+808	steel_dart	THROWN	24	0	5	0	3	163,146,32,15,0,11,5	234	228	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 5
+809	mithril_dart	THROWN	24	0	20	0	3	163,146,32,15,0,11,5	235	229	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 20
+810	adamant_dart	THROWN	24	0	30	0	3	163,146,32,15,0,11,5	236	230	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 30
+811	rune_dart	THROWN	24	0	40	0	3	163,146,32,15,0,11,5	237	231	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 40
+812	bronze_dart_p	THROWN	24	0	1	0	3	163,146,32,15,0,11,5	232	226	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 1
+813	iron_dart_p	THROWN	24	0	1	0	3	163,146,32,15,0,11,5	233	227	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 1
+814	steel_dart_p	THROWN	24	0	5	0	3	163,146,32,15,0,11,5	234	228	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 5
+815	mithril_dart_p	THROWN	24	0	20	0	3	163,146,32,15,0,11,5	235	229	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 20
+816	adamant_dart_p	THROWN	24	0	30	0	3	163,146,32,15,0,11,5	236	230	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 30
+817	rune_dart_p	THROWN	24	0	40	0	3	163,146,32,15,0,11,5	237	231	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 40
+825	bronze_javelin	AMMO	601	0	1	0	0	-	-1	200	0	OpenRune items.toml proj_travel; osrs-dumps category javelin levelrequire 1
+826	iron_javelin	AMMO	601	0	1	0	0	-	-1	201	0	OpenRune items.toml proj_travel; osrs-dumps category javelin levelrequire 1
+827	steel_javelin	AMMO	601	0	5	0	0	-	-1	202	0	OpenRune items.toml proj_travel; osrs-dumps category javelin levelrequire 5
+828	mithril_javelin	AMMO	601	0	20	0	0	-	-1	203	0	OpenRune items.toml proj_travel; osrs-dumps category javelin levelrequire 20
+829	adamant_javelin	AMMO	601	0	30	0	0	-	-1	204	0	OpenRune items.toml proj_travel; osrs-dumps category javelin levelrequire 30
+830	rune_javelin	AMMO	601	0	40	0	0	-	-1	205	0	OpenRune items.toml proj_travel; osrs-dumps category javelin levelrequire 40
+837	crossbow	CROSSBOW	37	63	1	0	10	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 10; osrs-dumps category crossbow levelrequire 1
+839	longbow	BOW	64	62	1	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 1
+841	shortbow	BOW	64	62	1	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 1
+843	oak_shortbow	BOW	64	62	5	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 5
+845	oak_longbow	BOW	64	62	5	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 5
+847	willow_longbow	BOW	64	62	20	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 20
+849	willow_shortbow	BOW	64	62	20	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 20
+851	maple_longbow	BOW	64	62	30	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 30
+853	maple_shortbow	BOW	64	62	30	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 30
+855	yew_longbow	BOW	64	62	40	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 40
+857	yew_shortbow	BOW	64	62	40	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 40
+859	magic_longbow	BOW	64	62	50	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 50
+861	magic_shortbow	BOW	64	62	50	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 50
+863	iron_knife	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	220	213	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+864	bronze_knife	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	219	212	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+865	steel_knife	THROWN	24	0	5	0	4	163,146,32,15,0,11,5	221	214	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 5
+866	mithril_knife	THROWN	24	0	20	0	4	163,146,32,15,0,11,5	223	216	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 20
+867	adamant_knife	THROWN	24	0	30	0	4	163,146,32,15,0,11,5	224	217	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 30
+868	rune_knife	THROWN	24	0	40	0	4	163,146,32,15,0,11,5	225	218	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 40
+869	black_knife	THROWN	24	0	10	0	4	163,146,32,15,0,11,5	222	215	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 10
+870	bronze_knife_p	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	219	212	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+871	iron_knife_p	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	220	213	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+872	steel_knife_p	THROWN	24	0	5	0	4	163,146,32,15,0,11,5	221	214	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 5
+873	mithril_knife_p	THROWN	24	0	20	0	4	163,146,32,15,0,11,5	223	216	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 20
+874	black_knife_p	THROWN	24	0	10	0	4	163,146,32,15,0,11,5	222	215	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 10
+875	adamant_knife_p	THROWN	24	0	30	0	4	163,146,32,15,0,11,5	224	217	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 30
+876	rune_knife_p	THROWN	24	0	40	0	4	163,146,32,15,0,11,5	225	218	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 40
+877	bolt	AMMO	63	0	1	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 1
+878	poison_bolt	AMMO	63	0	1	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 1
+879	opal_bolt	AMMO	63	0	1	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 1
+880	pearl_bolt	AMMO	63	0	26	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 26
+882	bronze_arrow	AMMO	62	0	1	0	0	-	19	10	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 1
+883	bronze_arrow_p	AMMO	62	0	1	0	0	-	19	10	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 1
+884	iron_arrow	AMMO	62	0	1	0	0	-	18	9	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 1
+885	iron_arrow_p	AMMO	62	0	1	0	0	-	18	9	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 1
+886	steel_arrow	AMMO	62	0	5	0	0	-	20	11	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 5
+887	steel_arrow_p	AMMO	62	0	5	0	0	-	20	11	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 5
+888	mithril_arrow	AMMO	62	0	20	0	0	-	21	12	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 20
+889	mithril_arrow_p	AMMO	62	0	20	0	0	-	21	12	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 20
+890	adamant_arrow	AMMO	62	0	30	0	0	-	22	13	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 30
+891	adamant_arrow_p	AMMO	62	0	30	0	0	-	22	13	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 30
+892	rune_arrow	AMMO	62	0	40	0	0	-	24	15	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 40
+893	rune_arrow_p	AMMO	62	0	40	0	0	-	24	15	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 40
+1101	iron_chainbody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1107	black_chainbody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1109	mithril_chainbody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1111	adamant_chainbody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1113	rune_chainbody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1115	iron_platebody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1119	steel_platebody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1121	mithril_platebody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1123	adamant_platebody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1125	black_platebody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+1127	rune_platebody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2583	black_platebody_trim	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2591	black_platebody_gold	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2599	adamant_platebody_trim	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2607	adamant_platebody_gold	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2615	rune_platebody_gold	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2623	rune_platebody_trim	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2653	rune_platebody_zamorak	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2661	rune_platebody_saradomin	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+2866	ogre_arrow	AMMO	71	0	30	0	0	-	243	242	0	OpenRune items.toml proj_travel; osrs-dumps category ogre_arrows levelrequire 30
+2883	ogre_bow	BOW	64	71	30	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 30
+3093	black_dart	THROWN	24	0	10	0	3	163,146,32,15,0,11,5	273	34	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 10
+3094	black_dart_p	THROWN	24	0	10	0	3	163,146,32,15,0,11,5	273	34	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 10
+3481	rune_platebody_goldplate	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4069	castlewars_armour_body	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4160	slayer_broad_arrows	AMMO	62	0	50	0	0	-	325	326	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 50
+4236	oak_longbow_signed	BOW	64	62	5	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 5
+4504	castlewars_armour_body_2	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4728	barrows_guthan_body	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4734	barrows_karil_weapon	CROSSBOW	37	38	70	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 70
+4740	barrows_karil_ammo	AMMO	38	0	70	0	0	-	993	27	0	OpenRune items.toml proj_travel; osrs-dumps category rack_bolts levelrequire 70; OpenRune BarrowsBrothers Karil's shot and 2009scape ammo_configs.json bolt rack: travel crossbowbolt_travel (27); spotanim 993 plays seq 5477, as long as Karil's crossbow attack seq 2075 (22 frames, 69 client cycles): the launch, not the travel OpenRune's items.toml names
+4749	barrows_torag_body	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4757	barrows_verac_body	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4773	zogre_brutal_bronze	AMMO	71	0	5	0	0	-	19	10	0	osrs-dumps category ogre_arrows levelrequire 5; no bronze brutal in 2009scape ammo_configs.json: the bronze arrow pair, as the other tiers
+4778	zogre_brutal_iron	AMMO	71	0	10	0	0	-	18	9	0	osrs-dumps category ogre_arrows levelrequire 10; 2009scape ammo_configs.json Iron brutal start_graphic 18, projectile 9
+4783	zogre_brutal_steel	AMMO	71	0	15	0	0	-	20	11	0	osrs-dumps category ogre_arrows levelrequire 15; 2009scape ammo_configs.json Steel brutal start_graphic 20, projectile 11
+4788	zogre_brutal_black	AMMO	71	0	20	0	0	-	18	9	0	osrs-dumps category ogre_arrows levelrequire 20; 2009scape ammo_configs.json Black brutal start_graphic 18, projectile 9
+4793	zogre_brutal_mithril	AMMO	71	0	23	0	0	-	21	12	0	osrs-dumps category ogre_arrows levelrequire 23; 2009scape ammo_configs.json Mithril brutal start_graphic 21, projectile 12
+4798	zogre_brutal_adamant	AMMO	71	0	33	0	0	-	22	13	0	osrs-dumps category ogre_arrows levelrequire 33; 2009scape ammo_configs.json Adamant brutal start_graphic 22, projectile 13
+4803	zogre_brutal_rune	AMMO	71	0	43	0	0	-	24	15	0	osrs-dumps category ogre_arrows levelrequire 43; 2009scape ammo_configs.json Rune brutal start_graphic 24, projectile 15
+4827	zogre_bow	BOW	64	71	43	0	5	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 5; osrs-dumps category bow levelrequire 43
+4916	barrows_guthan_body_100	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4917	barrows_guthan_body_75	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4918	barrows_guthan_body_50	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4919	barrows_guthan_body_25	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4920	barrows_guthan_body_broken	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4934	barrows_karil_weapon_100	CROSSBOW	37	38	70	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 70
+4935	barrows_karil_weapon_75	CROSSBOW	37	38	70	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 70
+4936	barrows_karil_weapon_50	CROSSBOW	37	38	70	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 70
+4937	barrows_karil_weapon_25	CROSSBOW	37	38	70	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 70
+4938	barrows_karil_weapon_broken	CROSSBOW	37	38	70	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 70
+4964	barrows_torag_body_100	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4965	barrows_torag_body_75	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4966	barrows_torag_body_50	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4967	barrows_torag_body_25	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4968	barrows_torag_body_broken	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4988	barrows_verac_body_100	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4989	barrows_verac_body_75	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4990	barrows_verac_body_50	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4991	barrows_verac_body_25	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+4992	barrows_verac_body_broken	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+5616	bronze_arrow_p+	AMMO	62	0	1	0	0	-	19	10	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 1
+5617	iron_arrow_p+	AMMO	62	0	1	0	0	-	18	9	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 1
+5618	steel_arrow_p+	AMMO	62	0	5	0	0	-	20	11	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 5
+5619	mithril_arrow_p+	AMMO	62	0	20	0	0	-	21	12	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 20
+5620	adamant_arrow_p+	AMMO	62	0	30	0	0	-	22	13	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 30
+5621	rune_arrow_p+	AMMO	62	0	40	0	0	-	24	15	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 40
+5622	bronze_arrow_p++	AMMO	62	0	1	0	0	-	19	10	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 1
+5623	iron_arrow_p++	AMMO	62	0	1	0	0	-	18	9	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 1
+5624	steel_arrow_p++	AMMO	62	0	5	0	0	-	20	11	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 5
+5625	mithril_arrow_p++	AMMO	62	0	20	0	0	-	21	12	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 20
+5626	adamant_arrow_p++	AMMO	62	0	30	0	0	-	22	13	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 30
+5627	rune_arrow_p++	AMMO	62	0	40	0	0	-	24	15	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 40
+5628	bronze_dart_p+	THROWN	24	0	1	0	3	163,146,32,15,0,11,5	232	226	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 1
+5629	iron_dart_p+	THROWN	24	0	1	0	3	163,146,32,15,0,11,5	233	227	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 1
+5630	steel_dart_p+	THROWN	24	0	5	0	3	163,146,32,15,0,11,5	234	228	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 5
+5631	black_dart_p+	THROWN	24	0	10	0	3	163,146,32,15,0,11,5	273	34	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 10
+5632	mithril_dart_p+	THROWN	24	0	20	0	3	163,146,32,15,0,11,5	235	229	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 20
+5633	adamant_dart_p+	THROWN	24	0	30	0	3	163,146,32,15,0,11,5	236	230	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 30
+5634	rune_dart_p+	THROWN	24	0	40	0	3	163,146,32,15,0,11,5	237	231	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 40
+5635	bronze_dart_p++	THROWN	24	0	1	0	3	163,146,32,15,0,11,5	232	226	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 1
+5636	iron_dart_p++	THROWN	24	0	1	0	3	163,146,32,15,0,11,5	233	227	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 1
+5637	steel_dart_p++	THROWN	24	0	5	0	3	163,146,32,15,0,11,5	234	228	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 5
+5638	black_dart_p++	THROWN	24	0	10	0	3	163,146,32,15,0,11,5	273	34	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 10
+5639	mithril_dart_p++	THROWN	24	0	20	0	3	163,146,32,15,0,11,5	235	229	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 20
+5640	adamant_dart_p++	THROWN	24	0	30	0	3	163,146,32,15,0,11,5	236	230	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 30
+5641	rune_dart_p++	THROWN	24	0	40	0	3	163,146,32,15,0,11,5	237	231	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 40
+5654	bronze_knife_p+	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	219	212	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+5655	iron_knife_p+	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	220	213	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+5656	steel_knife_p+	THROWN	24	0	5	0	4	163,146,32,15,0,11,5	221	214	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 5
+5657	mithril_knife_p+	THROWN	24	0	20	0	4	163,146,32,15,0,11,5	223	216	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 20
+5658	black_knife_p+	THROWN	24	0	10	0	4	163,146,32,15,0,11,5	222	215	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 10
+5659	adamant_knife_p+	THROWN	24	0	30	0	4	163,146,32,15,0,11,5	224	217	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 30
+5660	rune_knife_p+	THROWN	24	0	40	0	4	163,146,32,15,0,11,5	225	218	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 40
+5661	bronze_knife_p++	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	219	212	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+5662	iron_knife_p++	THROWN	24	0	1	0	4	163,146,32,15,0,11,5	220	213	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 1
+5663	steel_knife_p++	THROWN	24	0	5	0	4	163,146,32,15,0,11,5	221	214	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 5
+5664	mithril_knife_p++	THROWN	24	0	20	0	4	163,146,32,15,0,11,5	223	216	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 20
+5665	black_knife_p++	THROWN	24	0	10	0	4	163,146,32,15,0,11,5	222	215	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 10
+5666	adamant_knife_p++	THROWN	24	0	30	0	4	163,146,32,15,0,11,5	224	217	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 30
+5667	rune_knife_p++	THROWN	24	0	40	0	4	163,146,32,15,0,11,5	225	218	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 40
+6522	tzhaar_throwingring	THROWN	24	0	50	0	7	163,146,32,15,0,11,5	-1	442	0	OpenRune items.toml projanim.thrown attack_range 7; osrs-dumps category throwing_weapon levelrequire 50
+6724	daganoth_cave_magic_shortbow	BOW	64	62	50	0	8	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 8; osrs-dumps category bow levelrequire 50
+8880	dttd_bone_crossbow	CROSSBOW	37	63	28	1	6	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 6; osrs-dumps category crossbow levelrequire 28
+8882	dttd_bone_crossbow_bolt	AMMO	63	0	28	1	0	-	-1	696	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 28
+9140	xbows_crossbow_bolts_iron	AMMO	63	0	26	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 26
+9141	xbows_crossbow_bolts_steel	AMMO	63	0	31	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 31
+9142	xbows_crossbow_bolts_mithril	AMMO	63	0	36	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 36
+9143	xbows_crossbow_bolts_adamantite	AMMO	63	0	46	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 46
+9144	xbows_crossbow_bolts_runite	AMMO	63	0	61	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 61
+9174	xbows_crossbow_bronze	CROSSBOW	37	63	1	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 1
+9176	xbows_crossbow_blurite	CROSSBOW	37	63	16	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 16
+9177	xbows_crossbow_iron	CROSSBOW	37	63	26	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 26
+9179	xbows_crossbow_steel	CROSSBOW	37	63	31	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 31
+9181	xbows_crossbow_mithril	CROSSBOW	37	63	36	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 36
+9183	xbows_crossbow_adamantite	CROSSBOW	37	63	46	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 46
+9185	xbows_crossbow_runite	CROSSBOW	37	63	61	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 61
+9236	xbows_crossbow_bolts_bronze_tipped_opal_enchanted	AMMO	63	0	1	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 1
+9237	xbows_crossbow_bolts_blurite_tipped_jade_enchanted	AMMO	63	0	15	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 15
+9238	xbows_crossbow_bolts_iron_tipped_pearl_enchanted	AMMO	63	0	26	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 26
+9240	xbows_crossbow_bolts_mithril_tipped_sapphire_enchanted	AMMO	63	0	36	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 36
+9241	xbows_crossbow_bolts_mithril_tipped_emerald_enchanted	AMMO	63	0	36	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 36
+9242	xbows_crossbow_bolts_adamantite_tipped_ruby_enchanted	AMMO	63	0	46	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 46
+9243	xbows_crossbow_bolts_adamantite_tipped_diamond_enchanted	AMMO	63	0	46	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 46
+9244	xbows_crossbow_bolts_runite_tipped_dragonstone_enchanted	AMMO	63	0	61	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 61
+9245	xbows_crossbow_bolts_runite_tipped_onyx_enchanted	AMMO	63	0	61	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 61
+9287	xbows_crossbow_bolts_iron_poisoned	AMMO	63	0	26	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 26
+9288	xbows_crossbow_bolts_steel_poisoned	AMMO	63	0	31	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 31
+9289	xbows_crossbow_bolts_mithril_poisoned	AMMO	63	0	36	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 36
+9290	xbows_crossbow_bolts_adamantite_poisoned	AMMO	63	0	46	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 46
+9291	xbows_crossbow_bolts_runite_poisoned	AMMO	63	0	61	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 61
+9294	xbows_crossbow_bolts_iron_poisoned+	AMMO	63	0	26	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 26
+9295	xbows_crossbow_bolts_steel_poisoned+	AMMO	63	0	31	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 31
+9296	xbows_crossbow_bolts_mithril_poisoned+	AMMO	63	0	36	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 36
+9297	xbows_crossbow_bolts_adamantite_poisoned+	AMMO	63	0	46	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 46
+9298	xbows_crossbow_bolts_runite_poisoned+	AMMO	63	0	61	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 61
+9301	xbows_crossbow_bolts_iron_poisoned++	AMMO	63	0	26	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 26
+9302	xbows_crossbow_bolts_steel_poisoned++	AMMO	63	0	31	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 31
+9303	xbows_crossbow_bolts_mithril_poisoned++	AMMO	63	0	36	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 36
+9304	xbows_crossbow_bolts_adamantite_poisoned++	AMMO	63	0	46	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 46
+9305	xbows_crossbow_bolts_runite_poisoned++	AMMO	63	0	61	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 61
+9335	xbows_crossbow_bolts_blurite_tipped_jade	AMMO	63	0	16	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 16
+9337	xbows_crossbow_bolts_mithril_tipped_sapphire	AMMO	63	0	36	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 36
+9338	xbows_crossbow_bolts_mithril_tipped_emerald	AMMO	63	0	36	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 36
+9339	xbows_crossbow_bolts_adamantite_tipped_ruby	AMMO	63	0	46	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 46
+9340	xbows_crossbow_bolts_adamantite_tipped_diamond	AMMO	63	0	46	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 46
+9341	xbows_crossbow_bolts_runite_tipped_dragonstone	AMMO	63	0	61	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 61
+9342	xbows_crossbow_bolts_runite_tipped_onyx	AMMO	63	0	61	0	0	-	-1	27	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 61
+9705	aide_shortbow	BOW	64	555	1	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 1
+10033	chinchompa_captured	CHINCHOMPA	572	0	50	0	9	163,146,21,15,11,11,5	-1	908	0	OpenRune items.toml projanim.chinchompa attack_range 9; osrs-dumps category chinchompa levelrequire 50
+10034	chinchompa_big_captured	CHINCHOMPA	572	0	50	0	9	163,146,21,15,11,11,5	-1	909	0	OpenRune items.toml projanim.chinchompa attack_range 9; osrs-dumps category chinchompa levelrequire 50
+10156	hunting_crossbow	CROSSBOW	37	587	50	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 50
+10280	trail_composite_bow_willow	BOW	64	62	20	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 20
+10282	trail_composite_bow_yew	BOW	64	62	40	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 40
+10284	trail_composite_bow_magic	BOW	64	62	50	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 50
+10498	anma_30_reward	CAPE	0	0	0	0	0	-	-1	-1	60	OpenRune items.toml ammo_recovery_rate
+10499	anma_50_reward	CAPE	0	0	0	0	0	-	-1	-1	72	OpenRune items.toml ammo_recovery_rate
+11212	dragon_arrow	AMMO	701	62	60	0	0	-	1116	1120	0	OpenRune items.toml proj_travel; osrs-dumps category dragon_arrow levelrequire 60
+11227	dragon_arrow_p	AMMO	701	62	60	0	0	-	1116	1120	0	OpenRune items.toml proj_travel; osrs-dumps category dragon_arrow levelrequire 60
+11228	dragon_arrow_p+	AMMO	701	62	60	0	0	-	1116	1120	0	OpenRune items.toml proj_travel; osrs-dumps category dragon_arrow levelrequire 60
+11229	dragon_arrow_p++	AMMO	701	62	60	0	0	-	1116	1120	0	OpenRune items.toml proj_travel; osrs-dumps category dragon_arrow levelrequire 60
+11230	dragon_dart	THROWN	24	0	60	0	3	163,146,32,15,0,11,5	1123	1122	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 60
+11231	dragon_dart_p	THROWN	24	0	60	0	3	163,146,32,15,0,11,5	1123	1122	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 60
+11233	dragon_dart_p+	THROWN	24	0	60	0	3	163,146,32,15,0,11,5	1123	1122	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 60
+11234	dragon_dart_p++	THROWN	24	0	60	0	3	163,146,32,15,0,11,5	1123	1122	0	OpenRune items.toml projanim.thrown attack_range 3; osrs-dumps category throwing_weapon levelrequire 60
+11235	darkbow	BOW	64	62	60	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 60
+11708	goblinraid_bow	BOW	64	62	1	0	6	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 6; osrs-dumps category bow levelrequire 1
+11785	acb	CROSSBOW	37	63	70	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 70
+11959	chinchompa_black	CHINCHOMPA	572	0	65	0	9	163,146,21,15,11,11,5	-1	1272	0	OpenRune items.toml projanim.chinchompa attack_range 9; osrs-dumps category chinchompa levelrequire 65
+12424	trail_ranger_bow	BOW	64	62	65	0	9	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 9; osrs-dumps category bow levelrequire 65
+12765	darkbow_green	BOW	64	62	60	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 60
+12766	darkbow_blue	BOW	64	62	60	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 60
+12767	darkbow_yellow	BOW	64	62	60	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 60
+12768	darkbow_white	BOW	64	62	60	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 60
+12788	magic_shortbow_i	BOW	64	62	50	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 50
+13337	skillcape_max_anma	CAPE	0	0	0	0	0	-	-1	-1	72	OpenRune items.toml ammo_recovery_rate
+19478	light_ballista	BALLISTA	567	601	65	0	9	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 9; osrs-dumps category ballista levelrequire 65
+19481	heavy_ballista	BALLISTA	567	601	75	0	9	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 9; osrs-dumps category ballista levelrequire 75
+19484	dragon_javelin	AMMO	601	0	60	0	0	-	-1	1301	0	OpenRune items.toml proj_travel; osrs-dumps category javelin levelrequire 60
+20408	br_darkbow	BOW	64	62	1	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 1
+20849	dragon_thrownaxe	THROWN	24	0	61	0	4	163,146,32,15,0,11,5	1320	1319	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 61
+20997	twisted_bow	BOW	64	62	85	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 85
+21012	dragonhunter_xbow	CROSSBOW	37	63	70	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 70
+21326	amethyst_arrow	AMMO	62	0	50	0	0	-	1385	1384	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 50
+21332	amethyst_arrow_p	AMMO	62	0	50	0	0	-	1385	1384	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 50
+21334	amethyst_arrow_p+	AMMO	62	0	50	0	0	-	1385	1384	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 50
+21336	amethyst_arrow_p++	AMMO	62	0	50	0	0	-	1385	1384	0	OpenRune items.toml proj_travel; osrs-dumps category arrows levelrequire 50
+21892	dragon_platebody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+21898	skillcape_max_assembler	CAPE	0	0	0	0	0	-	-1	-1	80	OpenRune items.toml ammo_recovery_rate
+21902	xbows_crossbow_dragon	CROSSBOW	37	63	64	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 64
+21905	dragon_bolts	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21924	dragon_bolts_p	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21926	dragon_bolts_p+	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21928	dragon_bolts_p++	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21932	dragon_bolts_enchanted_opal	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21934	dragon_bolts_enchanted_jade	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21936	dragon_bolts_enchanted_pearl	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21938	dragon_bolts_enchanted_topaz	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21940	dragon_bolts_enchanted_sapphire	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21942	dragon_bolts_enchanted_emerald	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21944	dragon_bolts_enchanted_ruby	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21946	dragon_bolts_enchanted_diamond	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21948	dragon_bolts_enchanted_dragonstone	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+21950	dragon_bolts_enchanted_onyx	AMMO	63	0	64	0	0	-	-1	1468	0	OpenRune items.toml proj_travel; osrs-dumps category crossbow_bolt levelrequire 64
+22109	avas_assembler	CAPE	0	0	0	0	0	-	-1	-1	80	OpenRune items.toml ammo_recovery_rate
+22327	justiciar_chestguard	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+22634	morrigans_thrownaxe	THROWN	24	0	78	0	4	163,146,32,15,0,11,5	1624	1623	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 78
+22636	morrigans_javelin	THROWN	24	0	78	0	5	163,146,32,15,0,11,5	1619	1620	0	OpenRune items.toml projanim.thrown attack_range 5; osrs-dumps category throwing_weapon levelrequire 78
+22804	dragon_knife	THROWN	24	0	60	0	4	163,146,32,15,0,11,5	-1	28	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 60
+22806	dragon_knife_p	THROWN	24	0	60	0	4	163,146,32,15,0,11,5	-1	697	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 60
+22808	dragon_knife_p+	THROWN	24	0	60	0	4	163,146,32,15,0,11,5	-1	697	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 60
+22810	dragon_knife_p++	THROWN	24	0	60	0	4	163,146,32,15,0,11,5	-1	697	0	OpenRune items.toml projanim.thrown attack_range 4; osrs-dumps category throwing_weapon levelrequire 60
+23357	rain_bow	BOW	64	62	1	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 1
+23601	br_xbows_crossbow_runite	CROSSBOW	37	63	61	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 61
+23611	br_acb	CROSSBOW	37	63	70	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 70
+23630	br_heavy_ballista	BALLISTA	567	601	75	0	9	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 9; osrs-dumps category ballista levelrequire 75
+23983	crystal_bow	BOW	106	0	70	0	10	163,146,41,15,5,11,5	250	249	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 70; 2009scape ammo_configs.json crystal bow (4212-4223) start_graphic 250, projectile 249
+24123	crystal_bow_2500	BOW	106	0	70	0	10	163,146,41,15,5,11,5	250	249	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 70; 2009scape ammo_configs.json crystal bow (4212-4223) start_graphic 250, projectile 249
+24135	skillcape_max_assembler_trouver	CAPE	0	0	0	0	0	-	-1	-1	80	OpenRune items.toml ammo_recovery_rate
+25865	bow_of_faerdhinen	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1888	1887	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot: the bow's own pair (1888, 1887)
+25867	bow_of_faerdhinen_infinite	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1923	1922	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot: the (c) bow's own pair (1923, 1922)
+25884	bow_of_faerdhinen_infinite_ithell	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1925	1924	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot: the Ithell (c) bow's own pair
+25886	bow_of_faerdhinen_infinite_iorwerth	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1927	1926	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot: the Iorwerth (c) bow's own pair
+25888	bow_of_faerdhinen_infinite_trahaearn	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1929	1928	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot: the Trahaearn (c) bow's own pair
+25890	bow_of_faerdhinen_infinite_cadarn	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1931	1930	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot: the Cadarn (c) bow's own pair
+25892	bow_of_faerdhinen_infinite_crwys	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1933	1932	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot: the Crwys (c) bow's own pair
+25894	bow_of_faerdhinen_infinite_meilyr	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1923	1922	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot has no Meilyr pair: the (c) bow's (1923, 1922)
+25896	bow_of_faerdhinen_infinite_amlodd	BOW	106	0	80	0	10	163,146,41,15,5,11,5	1935	1934	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category chargebow levelrequire 80; osrs-dumps dump.spot: the Amlodd (c) bow's own pair
+25916	dragonhunter_xbow_vorkath	CROSSBOW	37	63	70	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 70
+25918	dragonhunter_xbow_kbd	CROSSBOW	37	63	70	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 70
+26374	zaryte_xbow	CROSSBOW	37	63	80	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 80
+26486	league_3_rune_xbow	CROSSBOW	37	63	61	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 61
+26712	heavy_ballista_ornament	BALLISTA	567	601	75	0	9	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 9; osrs-dumps category ballista levelrequire 75
+27186	br_zaryte_xbow	CROSSBOW	37	63	80	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 80
+27188	br_light_ballista	BALLISTA	567	601	65	0	9	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 9; osrs-dumps category ballista levelrequire 65
+27363	skillcape_max_assembler_masori	CAPE	0	0	0	0	0	-	-1	-1	80	OpenRune items.toml ammo_recovery_rate
+27365	skillcape_max_assembler_masori_trouver	CAPE	0	0	0	0	0	-	-1	-1	80	OpenRune items.toml ammo_recovery_rate
+27374	avas_assembler_masori	CAPE	0	0	0	0	0	-	-1	-1	80	OpenRune items.toml ammo_recovery_rate
+27376	avas_assembler_masori_trouver	CAPE	0	0	0	0	0	-	-1	-1	80	OpenRune items.toml ammo_recovery_rate
+27612	venator_bow_uncharged	BOW	64	62	80	0	6	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 6; osrs-dumps category bow levelrequire 80
+27834	bh_statius_platebody	METAL	0	0	0	0	0	-	-1	-1	0	OpenRune items.toml metallic_interference
+28053	bh_xbows_crossbow_dragon_corrupted	CROSSBOW	37	63	64	0	7	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 7; osrs-dumps category crossbow levelrequire 64
+28540	deadman_blighted_twisted_bow	BOW	64	62	70	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 70
+28794	rat_bone_bow	BOW	64	62	50	0	7	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 7; osrs-dumps category bow levelrequire 50
+28869	hunting_crossbow_sunlight	CROSSBOW	37	584	66	0	8	155,146,41,5,5,11,5	-1	-1	0	OpenRune items.toml projanim.bolt attack_range 8; osrs-dumps category crossbow levelrequire 66
+29000	eclipse_atlatl	BOW	64	1915	0	0	5	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 5; osrs-dumps category bow levelrequire 0
+29591	scorching_bow	BOW	64	62	77	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 77
+29599	deadman_blighted_dark_bow	BOW	64	62	60	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 60
+29611	deadman_darkbow	BOW	64	62	60	0	10	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 10; osrs-dumps category bow levelrequire 60
+29851	br_eclipse_atlatl	BOW	64	1915	0	0	5	163,146,41,15,5,11,5	-1	-1	0	OpenRune items.toml projanim.arrow attack_range 5; osrs-dumps category bow levelrequire 0
+# skipped amethyst_dart: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped amethyst_dart_p++: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped amethyst_dart_p+: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped amethyst_dart_p: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped bh_darkbow_imbue: Dark bow (bh): its own special, usable only in Daimon's Crater (wiki Dark bow (bh))
+# skipped bow_of_faerdhinen_inactive: category chargebow
+# skipped br_atlatl_dart: category atlatl_dart
+# skipped br_dragon_knife: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped br_morrigans_javelin: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped crystal_bow_inactive: category chargebow
+# skipped dart_poisoned_p: category 0
+# skipped deadman_starter_bow: category chargebow
+# skipped drygore_blowpipe: fires loaded darts, no handler
+# skipped drygore_blowpipe_loaded: fires loaded darts, no handler
+# skipped gauntlet_ranged_t1: category chargebow
+# skipped gauntlet_ranged_t1_hm: category chargebow
+# skipped gauntlet_ranged_t2: category chargebow
+# skipped gauntlet_ranged_t2_hm: category chargebow
+# skipped gauntlet_ranged_t3: category chargebow
+# skipped gauntlet_ranged_t3_hm: category chargebow
+# skipped hg_hunter_spear: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped holy_water: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped league_executioner_weapon: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped morrigans_javelin_bh: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped morrigans_javelin_bh_inactive: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped morrigans_thrownaxe_bh: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped morrigans_thrownaxe_bh_inactive: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped mud_pie: category 55
+# skipped nzone_crystal_bow_1000: category 15
+# skipped nzone_crystal_bow_100: category 15
+# skipped nzone_crystal_bow_200: category 15
+# skipped nzone_crystal_bow_300: category 15
+# skipped nzone_crystal_bow_400: category 15
+# skipped nzone_crystal_bow_500: category 15
+# skipped nzone_crystal_bow_600: category 15
+# skipped nzone_crystal_bow_700: category 15
+# skipped nzone_crystal_bow_800: category 15
+# skipped nzone_crystal_bow_900: category 15
+# skipped nzone_crystal_bow_new: category 15
+# skipped roving_crystal_bow_1000: category 15
+# skipped roving_crystal_bow_100: category 15
+# skipped roving_crystal_bow_200: category 15
+# skipped roving_crystal_bow_300: category 15
+# skipped roving_crystal_bow_400: category 15
+# skipped roving_crystal_bow_500: category 15
+# skipped roving_crystal_bow_600: category 15
+# skipped roving_crystal_bow_700: category 15
+# skipped roving_crystal_bow_800: category 15
+# skipped roving_crystal_bow_900: category 15
+# skipped roving_crystal_bow_new: category 15
+# skipped tonalztics_of_ralos_charged: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped tonalztics_of_ralos_uncharged: no proj_travel (OpenRune attackRanged: You are unable to fire your ammunition.)
+# skipped toxic_blowpipe: fires loaded darts on scale charges, no handler
+# skipped toxic_blowpipe_loaded: fires loaded darts, no handler
+# skipped toxic_blowpipe_loaded_ornament: fires loaded darts, no handler
+# skipped toxic_blowpipe_ornament: fires loaded darts, no handler
+# skipped venator_bow: OpenRune VenatorBowWeapons handler (charges, bounce)
+# skipped venator_bow_ornament: Echo venator bow: the venator bow's charges and bounce (OpenRune VenatorBowWeapons handler)
+# skipped wild_cave_bow_charged: category chargebow
+# skipped wild_cave_bow_uncharged: category chargebow
+# skipped wild_cave_webweaver_charged: category chargebow
+# skipped wild_cave_webweaver_uncharged: category chargebow
+# skipped zaryte_bow: category 0
+# skipped zaryte_bow_charged: category 0

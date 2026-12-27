@@ -1,0 +1,82 @@
+# Boss lair entrances and exits: Forthos Dungeon web & Sarachnis crypt (sarachnis_web_peek 34898, hosdun_sarachnis_entrance 34858),
+# Callisto's Den (47140/47122), Artio's Hunter's End (47141/47122), Venenatis's Silk Chasm (47077/47000), Spindel's Webweaver's Den (47078/47000).
+objset sarachnis_blades knife bronze_dagger iron_dagger steel_dagger mithril_dagger adamant_dagger rune_dagger dragon_dagger rune_longsword dragon_longsword bronze_scimitar iron_scimitar steel_scimitar black_scimitar mithril_scimitar adamant_scimitar rune_scimitar dragon_scimitar bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe abyssal_whip dragon_claws arclight scythe_of_vitur blade_of_saeldor osmumtens_fang voidwaker
+
+on oploc sarachnis_web_peek "Slash" -> sarachnis_web_slash
+on oploc sarachnis_web_peek "Peek" -> sarachnis_web_peek_op
+on oploc hosdun_sarachnis_entrance "Enter-crypt" -> sarachnis_crypt_pass
+on oploc hosdun_sarachnis_entrance "Quick-enter" -> sarachnis_crypt_pass
+
+on oploc wild_callisto_entrance01 "Enter" -> callisto_enter
+on oploc wild_callisto_exit01 "Exit" at 3358 10315 0 -> callisto_exit
+
+on oploc wild_callisto_singles_entrance01 "Enter" -> artio_enter
+on oploc wild_callisto_exit01 "Exit" at 1758 11531 0 -> artio_exit
+
+on oploc wild_venanatis_entrance01 "Enter" -> venenatis_enter
+on oploc wild_venanatis_exit "Exit" at 3422 10183 2 -> venenatis_exit
+
+on oploc wild_venenatis_singles_entrance01 "Enter" -> spindel_enter
+on oploc wild_venanatis_exit "Exit" at 1630 11527 2 -> spindel_exit
+
+sarachnis_web_slash:
+  if worn aranea_boots -> sarachnis_web_pass
+  if carries_none sarachnis_blades -> sarachnis_web_blunt
+  goto sarachnis_web_pass
+
+sarachnis_web_pass:
+  mes "You slash the web apart."
+  pass
+  end
+
+sarachnis_web_blunt:
+  mes "Only a sharp blade can cut through this sticky web."
+  end
+
+sarachnis_web_peek_op:
+  mes "You peek through the web into the spider den."
+  end
+
+sarachnis_crypt_pass:
+  pass
+  end
+
+callisto_enter:
+  delay 0
+  tele 3359 10334 0
+  end
+
+callisto_exit:
+  delay 0
+  tele 3293 3848 0
+  end
+
+artio_enter:
+  delay 0
+  tele 1759 11550 0
+  end
+
+artio_exit:
+  delay 0
+  tele 3116 3675 0
+  end
+
+venenatis_enter:
+  delay 0
+  tele 3423 10212 2
+  end
+
+venenatis_exit:
+  delay 0
+  tele 3322 3793 0
+  end
+
+spindel_enter:
+  delay 0
+  tele 1631 11556 2
+  end
+
+spindel_exit:
+  delay 0
+  tele 3184 3743 0
+  end

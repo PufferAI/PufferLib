@@ -1,0 +1,42 @@
+# plant page	disease /128	source
+# Per-crop chance per growth cycle without compost. Wiki values first, Void farming_produce.tables.toml where the wiki is silent.
+Maple tree (Farming)	13	wiki Disease (Farming) rev 15215319 Reducing disease risk: maple trees 13/128
+Magic tree (Farming)	9	wiki Disease (Farming) rev 15215319 Reducing disease risk: magic tree 9/128
+Oak tree (Farming)	17	Void farming_produce.tables.toml oak_tree
+Willow tree (Farming)	15	Void farming_produce.tables.toml willow_tree
+Yew tree (Farming)	11	Void farming_produce.tables.toml yew_tree
+Potato plant	30	Void farming_produce.tables.toml potato
+Onion plant	30	Void farming_produce.tables.toml onion
+Cabbages (plant)	30	Void farming_produce.tables.toml cabbage
+Tomato plant	30	Void farming_produce.tables.toml tomato
+Sweetcorn plant	30	Void farming_produce.tables.toml sweetcorn
+Strawberry plant	30	Void farming_produce.tables.toml strawberry
+Watermelons	30	Void farming_produce.tables.toml watermelon
+Snape grass plant	30	Void farming_produce.tables.toml snape_grass
+Barley (plant)	30	Void farming_produce.tables.toml barley
+Hammerstone Hops (plant)	30	Void farming_produce.tables.toml hammerstone
+Asgarnian Hops (plant)	30	Void farming_produce.tables.toml asgarnian
+Jute (plant)	30	Void farming_produce.tables.toml jute
+Yanillian Hops (plant)	30	Void farming_produce.tables.toml yanillian
+Krandorian Hops (plant)	30	Void farming_produce.tables.toml krandorian
+Wildblood Hops (plant)	30	Void farming_produce.tables.toml wildblood
+Marigold	30	Void farming_produce.tables.toml marigold
+Rosemary (plant)	30	Void farming_produce.tables.toml rosemary
+Nasturtium	30	Void farming_produce.tables.toml nasturtium
+White lily (plant)	30	Void farming_produce.tables.toml white_lily
+Woad plant	30	Void farming_produce.tables.toml woad
+Limpwurt plant	30	Void farming_produce.tables.toml limpwurt
+Redberry bush	20	Void farming_produce.tables.toml redberry
+Cadavaberry bush	20	Void farming_produce.tables.toml cadavaberry
+Dwellberry bush	20	Void farming_produce.tables.toml dwellberry
+Jangerberry bush	20	Void farming_produce.tables.toml jangerberry
+Whiteberry bush	20	Void farming_produce.tables.toml whiteberry
+Poison Ivy bush	0	wiki Poison Ivy bush Farming info payment: immune to disease
+Cactus (Farming)	10	Void farming_produce.tables.toml cactus
+Potato cactus (plant)	10	Void farming_produce.tables.toml potato_cactus
+Belladonna	25	Void farming_produce.tables.toml belladonna
+Calquat tree	14	Void farming_produce.tables.toml calquat
+Celastrus tree	0	no wiki or server rate (2019 crop): never diseased
+Flax (Farming)	30	no source for the 2025 hops-patch crop: Void hops patch rate (every hops-patch crop in farming_produce.tables.toml is 30)
+Hemp (Farming)	30	no source for the 2025 hops-patch crop: Void hops patch rate (every hops-patch crop in farming_produce.tables.toml is 30)
+Cotton (Farming)	30	no source for the 2025 hops-patch crop: Void hops patch rate (every hops-patch crop in farming_produce.tables.toml is 30)

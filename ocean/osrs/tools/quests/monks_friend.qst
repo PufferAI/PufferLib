@@ -1,0 +1,254 @@
+# Monk's Friend. Dialogue and flow: lostcity-content quest_drunkmonk (quest_drunkmonk.rs2) and
+# areas/area_ardougne_east/scripts/{brother_omad,brother_cedric}.rs2, checked against wiki Monk's Friend. Stages (lostcity
+# quest_drunkmonk.constant): 10 Omad asked, 20 blanket returned, 30 looking for Cedric, 40 Cedric wants water, 50 water given, 60 fixing
+# the cart, 70 cart fixed, then the cache endstate after the party. The party is its dance pages as a 12-tick delay (lostcity p_delay
+# chain 2+2+2+2+2+2); balloons are visual only. The blanket ladder: lostcity quest_drunkmonk.rs2 [timer,blanket_ladder] loc_adds
+# wildymirrorladdertop1 (centrepiece, angle 1, 200 ticks) at 0_40_50_1_22 = 2561,3222 when an agent who has spoken to Omad comes within 2
+# of it (here: walks into that square), and ladders.rs2 climbs it to 0_40_150_1_21 (p_delay(0), telejump). The cache places no ladder
+# there; the den's ladder_from_cellar climbs back up.
+# Rewards: wiki Monk's Friend, Rewards: 1 QP, 8 law runes, 2,000 Woodcutting XP (cache row).
+quest quest_monksfriend
+world childs_blanket jug_water logs
+reward lawrune 8
+
+area mf_stone_circle 2559 3220 2563 3224 0
+
+on talk brother_omad -> mf_omad
+on talk brother_cedric -> mf_cedric
+on enter mf_stone_circle -> mf_circle
+on oploc wildymirrorladdertop1 "Climb-down" at 2561 3222 0 -> mf_ladder
+
+mf_circle:
+  ifnot var progress >= 10 -> end
+  mes "A ladder mysteriously appears."
+  locadd wildymirrorladdertop1 2561 3222 0 1
+  end
+
+mf_ladder:
+  delay 1
+  tele 2561 9621 0
+  end
+
+mf_omad:
+  if status quest_monksfriend done -> mf_omad_after
+  if var progress == 10 -> mf_omad_blanket
+  if var progress == 20 -> mf_omad_party_plan
+  if var progress == 30 -> mf_omad_wine
+  if var progress == 40 -> mf_omad_wine
+  if var progress == 50 -> mf_omad_again
+  if var progress == 60 -> mf_omad_again
+  if var progress == 70 -> mf_omad_party
+  player "Hello there, What's wrong?"
+  npc "*yawn*...oh, hello...*yawn* I'm sorry! I'm just so tired! I haven't slept in a week!"
+  menu
+    "Why can't you sleep, what's wrong?" -> mf_omad_why
+    "Sorry! I'm too busy to hear your problems!" -> mf_omad_busy
+
+mf_omad_busy:
+  player "Sorry! I'm too busy to hear your problems!"
+  end
+
+mf_omad_why:
+  player "Why can't you sleep, what's wrong?"
+  npc "It's brother Androe's son! With his constant: Waaaaaah! Waaaaaaaaah! Androe said it's natural, but it's so annoying!"
+  player "I suppose that's what kids do."
+  npc "He was fine, up until last week! Thieves broke in! They stole his favourite sleeping blanket!"
+  npc "Now he won't rest until it's returned... ...and that means neither can I!"
+  menu
+    "Can I help at all?" -> mf_omad_help
+    "I'm sorry to hear that! I hope you find his blanket." -> mf_omad_sorry
+
+mf_omad_sorry:
+  player "I'm sorry to hear that! I hope you find his blanket."
+  end
+
+mf_omad_help:
+  player "Can I help at all?"
+  npc "Please do. We won't be able to help you as we are peaceful men but we would be grateful for your help!"
+  player "Where are they?"
+  set progress 10
+  npc "They hide in a secret cave in the forest. It's hidden under a ring of stones. Please, bring back the blanket!"
+  end
+
+mf_omad_blanket:
+  player "Hello."
+  npc "*yawn*...oh, hello again...*yawn*"
+  npc "Please tell me you have the blanket."
+  ifnot has childs_blanket -> mf_omad_noblanket
+  player "Yes! I've recovered it from the clutches of the evil thieves!"
+  objbox childs_blanket "You hand the monk the childs blanket."
+  npc "Really, that's excellent, well done! Maybe now I will be able to get some rest."
+  npc "*yawn*..I'm off to bed! Farewell brave traveller!"
+  take childs_blanket 1
+  set progress 20
+  end
+
+mf_omad_noblanket:
+  player "I'm afraid not."
+  npc "I need some sleep!"
+  end
+
+mf_omad_party_plan:
+  player "Hello, how are you?"
+  npc "Much better now I'm sleeping well! Now I can organise the party."
+  player "Ooh! What party?"
+  npc "The son of Brother Androe's birthday party. He's going to be one year old!"
+  player "That's sweet!"
+  npc "It's also a great excuse for a drink!"
+  npc "We just need Brother Cedric to return with the wine."
+  menu
+    "Who's Brother Cedric?" -> mf_omad_cedric
+    "Enjoy it! I'll see you soon!" -> mf_omad_enjoy
+
+mf_omad_enjoy:
+  player "Enjoy it! I'll see you soon!"
+  npc "Take care traveller."
+  end
+
+mf_omad_cedric:
+  player "Who's Brother Cedric?"
+  npc "Cedric is a member of the order too. We sent him out three days ago to collect wine. But he didn't return!"
+  npc "He most probably got drunk and lost in the forest!"
+  npc "I don't suppose you could look for him?"
+  menu
+    "I've no time for that, sorry." -> mf_omad_notime
+    "Where should I look?" -> mf_omad_where
+    "Can I come to the party?" -> mf_omad_come
+
+mf_omad_notime:
+  player "I've no time for that, sorry."
+  npc "Okay traveller, take care."
+  end
+
+mf_omad_where:
+  player "Where should I look?"
+  npc "Oh, he won't be far. Probably out in the forest."
+  player "Ok, I'll go and find him."
+  set progress 30
+  end
+
+mf_omad_come:
+  player "Can I come to the party?"
+  npc "Of course, but we need the wine first."
+  end
+
+mf_omad_wine:
+  player "Hello brother Omad."
+  if var progress == 40 -> mf_omad_seen
+  npc "Hello adventurer, have you found Brother Cedric?"
+  player "Not yet."
+  npc "Well, keep looking, we need that wine!"
+  end
+
+mf_omad_seen:
+  npc "Hello adventurer, have you found Brother Cedric?"
+  player "Yes I've seen him, he's a bit drunk!"
+  npc "Well, try your best to get him back here!"
+  end
+
+mf_omad_again:
+  player "Hello again brother Omad."
+  npc "Hello adventurer, where's Brother Cedric?"
+  player "He's having a bit of trouble with his cart."
+  npc "Hmmm! Maybe you could help?"
+  end
+
+mf_omad_party:
+  player "Hi Omad, Brother Cedric is on his way!"
+  npc "Good! Good! Now we can party!"
+  npc "I have little to repay you with but please! Take these Rune Stones."
+  objbox lawrune "Brother Omad gives you 8 Law Runes."
+  player "Thanks Brother Omad!"
+  npc "OK, let's party!"
+  delay 12
+  complete
+  end
+
+mf_omad_after:
+  npc "Dum dee do la la! *hiccup* That was some party!"
+  end
+
+mf_cedric:
+  if status quest_monksfriend done -> mf_cedric_done
+  if var progress == 30 -> mf_cedric_okay
+  if var progress == 40 -> mf_cedric_water
+  if var progress == 50 -> mf_cedric_cart
+  if var progress == 60 -> mf_cedric_wood
+  if var progress == 70 -> mf_cedric_almost
+  player "Hello."
+  npc "Honey, money, woman and wine!"
+  player "Are you ok?"
+  npc "Yesshh...hic up...beautiful!"
+  player "Take care old monk."
+  npc "La..di..da..hic..up!"
+  mes "The old monk has had too much to drink."
+  end
+
+mf_cedric_done:
+  npc "Brother Omad sends you his thanks! He won't be in a fit state to thank you in person."
+  end
+
+mf_cedric_okay:
+  player "Brother Cedric are you okay?"
+  npc "Yeesshhh, I'm very, very drunk..hic..up.."
+  player "Brother Omad needs the wine for the party."
+  npc "Oh dear, oh dear, I knew I had to do something!"
+  npc "Pleashhh, find me a jug of water. Once I'm sober I'll 'elp you take the wine back."
+  set progress 40
+  end
+
+mf_cedric_water:
+  player "Are you okay?"
+  npc "Hic up! Oh my head! I need a jug of water."
+  ifnot has jug_water -> mf_cedric_nowater
+  player "Cedric! Here, drink! I have some water."
+  npc "Good stuff, my head's spinning!"
+  objbox jug_water "You hand the monk a jug of water."
+  npc "Aah! That's better!"
+  take jug_water 1
+  set progress 50
+  goto mf_cedric_cart
+
+mf_cedric_nowater:
+  player "I'll see if I can get some."
+  npc "Thanks! *hic*"
+  end
+
+mf_cedric_cart:
+  npc "Now I just need to fix this cart and we can go party."
+  npc "Could you help?"
+  menu
+    "No, I've helped enough monks today!" -> mf_cedric_no
+    "Yes, I'd be happy to!" -> mf_cedric_yes
+
+mf_cedric_no:
+  player "No, I've helped enough monks today!"
+  npc "In that case I'd better drink more wine! It helps me think."
+  end
+
+mf_cedric_yes:
+  player "Yes, I'd be happy to!"
+  set progress 60
+  npc "Excellent, I just need some wood."
+  player "OK, I'll see what I can find."
+  end
+
+mf_cedric_wood:
+  npc "Did you manage to get some wood?"
+  ifnot has logs -> mf_cedric_nowood
+  objbox logs "You hand Cedric some logs."
+  player "Here you go!"
+  npc "Well done! Now I'll fix this cart. You head back to Brother Omad and tell him I'll be there soon."
+  player "Ok! I'll see you later!"
+  take logs 1
+  set progress 70
+  end
+
+mf_cedric_nowood:
+  player "Not yet, I'm afraid."
+  end
+
+mf_cedric_almost:
+  player "Hello Cedric."
+  npc "Hi, I'm almost done here. Could you tell Omad that I'll be back soon?"
+  end

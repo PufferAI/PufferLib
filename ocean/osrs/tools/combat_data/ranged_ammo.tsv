@@ -1,0 +1,98 @@
+# The ammo category each bow, crossbow and ballista fires (a category name in category.rscm or a number, 0: the bow fires its own arrow), from
+# the wiki; gen_world_combat_data.py fails on a ranged weapon missing here. OpenRune's items.toml gives no required_ammo.
+weapon	ammo	source
+longbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+shortbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+oak_shortbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+oak_longbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+oak_longbow_signed	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+willow_longbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+willow_shortbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+maple_longbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+maple_shortbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+yew_longbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+yew_shortbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+magic_longbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+magic_shortbow	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+magic_shortbow_i	arrows	wiki Bow: standard bows fire arrows (up to their tier by level)
+daganoth_cave_magic_shortbow	arrows	wiki Seercull: fires arrows
+trail_composite_bow_willow	arrows	wiki Composite bow, 3rd age bow, Rain bow: fire arrows
+trail_composite_bow_yew	arrows	wiki Composite bow, 3rd age bow, Rain bow: fire arrows
+trail_composite_bow_magic	arrows	wiki Composite bow, 3rd age bow, Rain bow: fire arrows
+trail_ranger_bow	arrows	wiki Composite bow, 3rd age bow, Rain bow: fire arrows
+rain_bow	arrows	wiki Composite bow, 3rd age bow, Rain bow: fire arrows
+darkbow	arrows	wiki Dark bow: fires two arrows
+darkbow_green	arrows	wiki Dark bow: fires two arrows
+darkbow_blue	arrows	wiki Dark bow: fires two arrows
+darkbow_yellow	arrows	wiki Dark bow: fires two arrows
+darkbow_white	arrows	wiki Dark bow: fires two arrows
+br_darkbow	arrows	wiki Dark bow: fires two arrows
+deadman_darkbow	arrows	wiki Dark bow: fires two arrows
+deadman_blighted_dark_bow	arrows	wiki Dark bow: fires two arrows
+twisted_bow	arrows	wiki Twisted bow: fires arrows
+venator_bow_uncharged	arrows	wiki Venator bow: fires arrows (the charged bow fires through this row, world_combat.h world_ranged_weapon)
+crystal_bow	0	wiki Crystal bow: it does not require any arrows, it generates its own when fired
+crystal_bow_2500	0	wiki Crystal bow: it does not require any arrows, it generates its own when fired
+bow_of_faerdhinen	0	wiki Bow of Faerdhinen: like the crystal bow, it does not require any arrows
+bow_of_faerdhinen_infinite	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_ithell	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_iorwerth	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_trahaearn	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_cadarn	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_crwys	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_meilyr	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_amlodd	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+deadman_blighted_twisted_bow	arrows	wiki Twisted bow: fires arrows
+crystal_bow	0	wiki Crystal bow: it does not require any arrows, it generates its own when fired
+crystal_bow_2500	0	wiki Crystal bow: it does not require any arrows, it generates its own when fired
+bow_of_faerdhinen	0	wiki Bow of Faerdhinen: like the crystal bow, it does not require any arrows
+bow_of_faerdhinen_infinite	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_ithell	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_iorwerth	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_trahaearn	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_cadarn	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_crwys	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_meilyr	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+bow_of_faerdhinen_infinite_amlodd	0	wiki Bow of Faerdhinen (c): unlimited ammunition
+goblinraid_bow	arrows	wiki Cursed goblin bow: a shortbow (Standard ranged weapons)
+rat_bone_bow	arrows	wiki Bone shortbow: a yew shortbow with Scurrius' spine, fires arrows
+scorching_bow	arrows	wiki Scorching bow: fires arrows
+ogre_bow	ogre_arrows	wiki Ogre bow: can only fire ogre arrows
+zogre_bow	ogre_arrows	wiki Comp ogre bow: ogre arrows and brutal arrows (brutal arrows are cache category ogre_arrows)
+aide_shortbow	arrows_training	wiki Training shortbow: can only fire training arrows
+eclipse_atlatl	atlatl_dart	wiki Eclipse atlatl: fires atlatl darts
+br_eclipse_atlatl	atlatl_dart	wiki Eclipse atlatl: fires atlatl darts
+phoenix_crossbow	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+crossbow	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+xbows_crossbow_bronze	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+xbows_crossbow_blurite	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+xbows_crossbow_iron	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+xbows_crossbow_steel	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+xbows_crossbow_mithril	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+xbows_crossbow_adamantite	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+xbows_crossbow_runite	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+xbows_crossbow_dragon	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+br_xbows_crossbow_runite	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+bh_xbows_crossbow_dragon_corrupted	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+league_3_rune_xbow	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+acb	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+br_acb	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+dragonhunter_xbow	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+dragonhunter_xbow_vorkath	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+dragonhunter_xbow_kbd	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+zaryte_xbow	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+br_zaryte_xbow	crossbow_bolt	wiki Crossbow (weapon): crossbows fire bolts (up to their tier by level)
+dttd_bone_crossbow	crossbow_bolt	wiki Dorgeshuun crossbow: bone bolts and bolts (bone bolts are cache category crossbow_bolt)
+barrows_karil_weapon	rack_bolts	wiki Karil's crossbow: can only fire bolt racks
+barrows_karil_weapon_100	rack_bolts	wiki Karil's crossbow: can only fire bolt racks
+barrows_karil_weapon_75	rack_bolts	wiki Karil's crossbow: can only fire bolt racks
+barrows_karil_weapon_50	rack_bolts	wiki Karil's crossbow: can only fire bolt racks
+barrows_karil_weapon_25	rack_bolts	wiki Karil's crossbow: can only fire bolt racks
+barrows_karil_weapon_broken	rack_bolts	wiki Karil's crossbow: can only fire bolt racks
+hunting_crossbow	kebbit_bolts	wiki Hunters' crossbow: fires kebbit bolts
+hunting_crossbow_sunlight	584	wiki Hunters' sunlight crossbow: fires antler bolts (cache category 584, unnamed in category.rscm)
+light_ballista	javelin	wiki Ballista: fires javelins
+heavy_ballista	javelin	wiki Ballista: fires javelins
+heavy_ballista_ornament	javelin	wiki Ballista: fires javelins
+br_light_ballista	javelin	wiki Ballista: fires javelins
+br_heavy_ballista	javelin	wiki Ballista: fires javelins

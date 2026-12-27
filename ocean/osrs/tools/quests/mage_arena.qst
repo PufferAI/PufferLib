@@ -1,0 +1,76 @@
+# Lost City 65b754f, areas/area_mage_arena/scripts/kolodion.rs2: arenamage1_lets_fight and arenamage1_return.
+# The duel checks gear before the initial magearena write. An unfinished duel can be restarted by talking again.
+# shortest-path 4fd7d4a transports.tsv: levers 9706 and 9707 require varp 267 > 0. The battle owns completion.
+
+on talk arenamage1 -> ma_kolodion
+
+ma_kolodion:
+  if var magearena >= 1 -> ma_started
+  player "Hello there. What is this place?"
+  ifnot stat magic >= 60 -> ma_low
+  npc "I am the great Kolodion, master of battle magic, and this is my battle arena. Top wizards travel from all over RuneScape to fight here."
+  menu
+    "Can I fight here?" -> ma_fight
+    "What's the point of that?" -> ma_point
+    "That's barbaric!" -> ma_barbaric
+
+ma_low:
+  npc "Do not waste my time with trivial questions. I am the Great Kolodion, master of battle magic. I have an arena to run."
+  player "Can I enter?"
+  npc "Hah! A wizard of your level? Don't be absurd."
+  end
+
+ma_fight:
+  player "Can I fight here?"
+  npc "My arena is open to any high level wizard, but this is no game. Many wizards fall in this arena, never to rise again. The strongest mages have been destroyed."
+  npc "If you're sure you want in?"
+  menu
+    "Yes indeedy." -> ma_yes
+    "No I don't." -> ma_no
+
+ma_point:
+  player "What's the point of that?"
+  npc "We learn how to use our magic to its fullest and how to channel the forces of the cosmos into our world..."
+  npc "But mainly, I just like blasting people into dust."
+  menu
+    "Can I fight here?" -> ma_fight
+    "That's barbaric!" -> ma_barbaric
+
+ma_barbaric:
+  player "That's barbaric!"
+  npc "Nope, it's magic. But I know what you mean. So do you want to join us?"
+  menu
+    "Yes indeedy." -> ma_yes
+    "No I don't." -> ma_no
+
+ma_yes:
+  player "Yes indeedy."
+  npc "Good, good, you have a healthy sense of competition."
+  npc "Remember traveller, in my arena hand to hand combat is useless. Your strength will diminish as you enter the arena, but the spells you can learn are amongst the most powerful in RuneScape."
+  npc "Before I can accept you in, we must duel. You may not take armour or weapons into the arena."
+  menu
+    "Ok, let's fight." -> ma_lets_fight
+    "No thanks." -> ma_no_thanks
+
+ma_no:
+  player "No I don't."
+  npc "Your loss."
+  end
+
+ma_no_thanks:
+  end
+
+ma_lets_fight:
+  player "Okay, let's fight."
+  npc "I must first check that you are up to scratch."
+  player "You don't need to worry about that."
+  npc "Not just any magician can enter, only the most powerful, the most feared. Before you can use the power of this arena, you must prove yourself against me."
+  mage_arena_duel
+  set magearena 1
+  end
+
+ma_started:
+  player "Hi."
+  npc "You return, young conjurer. You obviously have a taste for the dark side of magic."
+  mage_arena_duel
+  end

@@ -1,0 +1,22 @@
+# Launch and travel spotanims (osrs-dumps dump.spot names, -: none) of ranged objs OpenRune's items.toml gives none or a wrong one;
+# gen_world_combat_data.py extract-ranged sets them over OpenRune's and fails on a row that is no ranged obj.
+name	launch	travel	source
+crystal_bow	sp_attack_glow_arrow_launch	sp_attack_glow_arrow_travel	2009scape ammo_configs.json crystal bow (4212-4223) start_graphic 250, projectile 249
+crystal_bow_2500	sp_attack_glow_arrow_launch	sp_attack_glow_arrow_travel	2009scape ammo_configs.json crystal bow (4212-4223) start_graphic 250, projectile 249
+bow_of_faerdhinen	sp_attack_arrow_launch_faerdhinen	sp_attack_arrow_travel_faerdhinen	osrs-dumps dump.spot: the bow's own pair (1888, 1887)
+bow_of_faerdhinen_infinite	sp_attack_arrow_launch_faerdhinen_infinite	sp_attack_arrow_travel_faerdhinen_infinite	osrs-dumps dump.spot: the (c) bow's own pair (1923, 1922)
+bow_of_faerdhinen_infinite_ithell	sp_attack_arrow_launch_faerdhinen_ithell	sp_attack_arrow_travel_faerdhinen_ithell	osrs-dumps dump.spot: the Ithell (c) bow's own pair
+bow_of_faerdhinen_infinite_iorwerth	sp_attack_arrow_launch_faerdhinen_iorwerth	sp_attack_arrow_travel_faerdhinen_iorwerth	osrs-dumps dump.spot: the Iorwerth (c) bow's own pair
+bow_of_faerdhinen_infinite_trahaearn	sp_attack_arrow_launch_faerdhinen_trahaearn	sp_attack_arrow_travel_faerdhinen_trahaearn	osrs-dumps dump.spot: the Trahaearn (c) bow's own pair
+bow_of_faerdhinen_infinite_cadarn	sp_attack_arrow_launch_faerdhinen_cadarn	sp_attack_arrow_travel_faerdhinen_cadarn	osrs-dumps dump.spot: the Cadarn (c) bow's own pair
+bow_of_faerdhinen_infinite_crwys	sp_attack_arrow_launch_faerdhinen_crwys	sp_attack_arrow_travel_faerdhinen_crwys	osrs-dumps dump.spot: the Crwys (c) bow's own pair
+bow_of_faerdhinen_infinite_amlodd	sp_attack_arrow_launch_faerdhinen_amlodd	sp_attack_arrow_travel_faerdhinen_amlodd	osrs-dumps dump.spot: the Amlodd (c) bow's own pair
+bow_of_faerdhinen_infinite_meilyr	sp_attack_arrow_launch_faerdhinen_infinite	sp_attack_arrow_travel_faerdhinen_infinite	osrs-dumps dump.spot has no Meilyr pair: the (c) bow's (1923, 1922)
+barrows_karil_ammo	barrows_repeating_crossbow_fire_spotanim	crossbowbolt_travel	OpenRune BarrowsBrothers Karil's shot and 2009scape ammo_configs.json bolt rack: travel crossbowbolt_travel (27); spotanim 993 plays seq 5477, as long as Karil's crossbow attack seq 2075 (22 frames, 69 client cycles): the launch, not the travel OpenRune's items.toml names
+zogre_brutal_bronze	bronze_arrow_launch	bronze_arrow_travel	no bronze brutal in 2009scape ammo_configs.json: the bronze arrow pair, as the other tiers
+zogre_brutal_iron	iron_arrow_launch	iron_arrow_travel	2009scape ammo_configs.json Iron brutal start_graphic 18, projectile 9
+zogre_brutal_steel	steel_arrow_launch	steel_arrow_travel	2009scape ammo_configs.json Steel brutal start_graphic 20, projectile 11
+zogre_brutal_black	iron_arrow_launch	iron_arrow_travel	2009scape ammo_configs.json Black brutal start_graphic 18, projectile 9
+zogre_brutal_mithril	mithril_arrow_launch	mithril_arrow_travel	2009scape ammo_configs.json Mithril brutal start_graphic 21, projectile 12
+zogre_brutal_adamant	adamant_arrow_launch	adamant_arrow_travel	2009scape ammo_configs.json Adamant brutal start_graphic 22, projectile 13
+zogre_brutal_rune	rune_arrow_launch	rune_arrow_travel	2009scape ammo_configs.json Rune brutal start_graphic 24, projectile 15

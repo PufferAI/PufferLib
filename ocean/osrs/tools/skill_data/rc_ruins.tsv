@@ -1,0 +1,14 @@
+# rune	talisman obj gameval	ruins loc gamevals (; separated)	exit portal loc gameval	enter x	y	plane	exit x	y	plane	source
+# OR or-cache tables/skills/runecrafting/Alters.kt AltarData (db69cb0): ruins, exitPortal, talisman, entrance, exit (Coord(x, z) on level 0). OR AltarEvents.kt: talisman used on the ruins telejumps to entrance at once, the exit portal op1 telejumps to exit.
+Air rune	air_talisman	airtemple_ruined_old;airtemple_ruined_new	airtemple_exit_portal	2841	4830	0	2983	3288	0	OR Alters.kt AIR
+Mind rune	mind_talisman	mindtemple_ruined_old;mindtemple_ruined_new	mindtemple_exit_portal	2793	4829	0	2980	3511	0	OR Alters.kt MIND
+Water rune	water_talisman	watertemple_ruined_old;watertemple_ruined_new	watertemple_exit_portal	2725	4832	0	3182	3162	0	OR Alters.kt WATER
+Earth rune	earth_talisman	earthtemple_ruined_old;earthtemple_ruined_new	earthtemple_exit_portal	2657	4830	0	3302	3477	0	OR Alters.kt EARTH
+Fire rune	fire_talisman	firetemple_ruined_old;firetemple_ruined_new	firetemple_exit_portal	2576	4848	0	3310	3252	0	OR Alters.kt FIRE
+Body rune	body_talisman	bodytemple_ruined_old;bodytemple_ruined_new	bodytemple_exit_portal	2519	4847	0	3050	3442	0	OR Alters.kt BODY
+Cosmic rune	cosmic_talisman	cosmictemple_ruined_old;cosmictemple_ruined_new	cosmictemple_exit_portal	2142	4813	0	2405	4381	0	OR Alters.kt COSMIC
+Chaos rune	chaos_talisman	chaostemple_ruined_old;chaostemple_ruined_new	chaostemple_exit_portal	2280	4837	0	3060	3585	0	OR Alters.kt CHAOS
+Nature rune	nature_talisman	naturetemple_ruined_old;naturetemple_ruined_new	naturetemple_exit_portal	2400	4835	0	2865	3022	0	OR Alters.kt NATURE
+Law rune	law_talisman	lawtemple_ruined_old;lawtemple_ruined_new	lawtemple_exit_portal	2464	4819	0	2858	3378	0	OR Alters.kt LAW
+Death rune	death_talisman	deathtemple_ruined_old;deathtemple_ruined_new	deathtemple_exit_portal	2208	4830	0	1863	4639	0	OR Alters.kt DEATH
+Wrath rune	wrath_talisman	wrathtemple_ruined_0op;wrathtemple_ruined_1op	wrathtemple_exit_portal	2335	4826	0	2447	2822	0	OR Alters.kt WRATH

@@ -1,0 +1,866 @@
+# Alfred Grimhand's Barcrawl (miniquest). lostcity-content quest_barcrawl (barcrawl_card, the guard, the gate) and the ten bars' scripts:
+# areas/area_barbarian_outpost/scripts/{barbarian_outpost_guard,outpost_gate}.rs2, area_varrock (Jolly Boar, Blue Moon), area_falador
+# (Rising Sun), area_port_sarim (Rusty Anchor), area_brimhaven (Dead Man's Chest), area_yanille (Dragon Inn), area_ardougne_east (Flying
+# Horse), area_seers (Forester's Arms), area_gnome (Blurberry), area_karamja (Zambo, Zembo on the live cache). Progress is the cache's
+# barcrawl_progress (1 started, 2 done) and the barcrawl varp the guard's multinpc reads; the ten signatures are server vars (lostcity keeps
+# them as bits 3..12 of the barcrawl varp). Drinks, prices, drains (lostcity stat_sub 5 + 5% of the base level) and hits as lostcity's;
+# wiki Alfred Grimhand's Barcrawl lists the same drinks and prices. The outpost gate lets the agent through once it is done (the Barbarian
+# Outpost Agility Course behind it). Simplifications: the guard and the bartenders read the inventory for the card (lostcity also the bank,
+# so a banked card restarts the crawl here), Blurberry has no gnome bar job and Zembo's "Yes please." does not open his shop (Trade does),
+# the card reads out its ten lines as chat messages, the Rusty Anchor's rumour is flavour (Goblin Diplomacy starts at the generals here).
+# Emily serves across the Rising Sun counter as OpenRune FaladorBarsScript onCounterTalk (CounterNpcs.kt: an ap trigger within 2 tiles, else
+# p_aprange(2)); lostcity's 2004 inn had her in reach.
+quest miniquest_barcrawl
+world coins
+var bc_bluemoon 1
+var bc_blurberry 1
+var bc_deadman 1
+var bc_dragoninn 1
+var bc_flyinghorse 1
+var bc_forestersarms 1
+var bc_jollyboar 1
+var bc_karamjaspirits 1
+var bc_risingsun 1
+var bc_rustyanchor 1
+
+on talk barbguard1_precrawl -> bc_guard
+on talk barbguard1_postcrawl -> bc_guard_done
+on oploc barbariangatel "Open" -> bc_gate
+on oploc barbariangater "Open" -> bc_gate
+on opheld barcrawl_card "Read" -> bc_card
+on talk jollyboar_bartender -> bc_jollyboar
+on usenpc barcrawl_card jollyboar_bartender -> bc_jollyboar_card
+on talk bluemoon_bartender -> bc_bluemoon
+on usenpc barcrawl_card bluemoon_bartender -> bc_bluemoon_card
+on talk risingsun_barmaid ap -> bc_risingsun_ap
+on usenpc barcrawl_card risingsun_barmaid ap -> bc_risingsun_card_ap
+on talk rustyanchor_bartender -> bc_rustyanchor
+on usenpc barcrawl_card rustyanchor_bartender -> bc_rustyanchor_card
+on talk deadmans_bartender -> bc_deadman
+on usenpc barcrawl_card deadmans_bartender -> bc_deadman_card
+on talk dragon_bartender -> bc_dragoninn
+on usenpc barcrawl_card dragon_bartender -> bc_dragoninn_card
+on talk flyinghorse_bartender -> bc_flyinghorse
+on usenpc barcrawl_card flyinghorse_bartender -> bc_flyinghorse_card
+on talk foresters_bartender -> bc_forestersarms
+on usenpc barcrawl_card foresters_bartender -> bc_forestersarms_card
+on talk blurberry -> bc_blurberry
+on usenpc barcrawl_card blurberry -> bc_blurberry_card
+on talk zembo -> bc_karamjaspirits
+on usenpc barcrawl_card zembo -> bc_karamjaspirits_card
+
+bc_guard:
+  if var progress >= 2 -> bc_guard_done
+  if var progress == 1 -> bc_guard_progress
+  npc barbguard1_precrawl "Oi, whaddya want?"
+  menu
+    "I want to come through this gate." -> bc_guard_gate
+    "I want some money." -> bc_guard_money
+
+bc_guard_gate:
+  player "I want to come through this gate."
+  npc barbguard1_precrawl "Barbarians only. Are you a barbarian? You don't look like one."
+  menu
+    "Hmm, yep you've got me there." -> bc_guard_got_me
+    "Looks can be deceiving, I am in fact a barbarian." -> bc_guard_barbarian
+
+bc_guard_got_me:
+  player "Hmm, yep you've got me there."
+  end
+
+bc_guard_barbarian:
+  player "Looks can be deceiving, I am in fact a barbarian."
+  npc barbguard1_precrawl "If you're a barbarian you need to be able to drink like one. We barbarians like a good drink."
+  npc barbguard1_precrawl "I have the perfect challenge for you... The Alfred Grimhand Barcrawl! First completed by Alfred Grimhand."
+  set progress 1
+  set barcrawl 1
+  give barcrawl_card 1
+  mesbox "The guard hands you a Barcrawl card"
+  npc barbguard1_precrawl "Take that card to each of the bars named on it. The bartenders will know what it means. We're kinda well known."
+  npc barbguard1_precrawl "They'll give you their strongest drink and sign your card. When you've done all that, we'll be happy to let you in."
+  end
+
+bc_guard_money:
+  player "I want some money."
+  npc barbguard1_precrawl "Do I look like a bank to you?"
+  end
+
+bc_guard_progress:
+  npc barbguard1_precrawl "So, how's the Barcrawl coming along?"
+  ifnot has barcrawl_card -> bc_guard_lost
+  ifnot var bc_bluemoon == 1 -> bc_guard_unfinished
+  ifnot var bc_blurberry == 1 -> bc_guard_unfinished
+  ifnot var bc_deadman == 1 -> bc_guard_unfinished
+  ifnot var bc_dragoninn == 1 -> bc_guard_unfinished
+  ifnot var bc_flyinghorse == 1 -> bc_guard_unfinished
+  ifnot var bc_forestersarms == 1 -> bc_guard_unfinished
+  ifnot var bc_jollyboar == 1 -> bc_guard_unfinished
+  ifnot var bc_karamjaspirits == 1 -> bc_guard_unfinished
+  ifnot var bc_risingsun == 1 -> bc_guard_unfinished
+  ifnot var bc_rustyanchor == 1 -> bc_guard_unfinished
+  player "I tink I jusht 'bout done dem all... but I losht count..."
+  set barcrawl 2
+  take barcrawl_card all
+  complete
+  mesbox "You give the card to the barbarian"
+  npc barbguard1_postcrawl "Yep that seems fine, you can come in now. I never learned to read, but you look like you've drunk plenty."
+  end
+
+bc_guard_unfinished:
+  player "I haven't finished it yet."
+  npc barbguard1_precrawl "Well come back when you have, you lightweight."
+  end
+
+bc_guard_lost:
+  player "I've lost my barcrawl card..."
+  npc barbguard1_precrawl "What are you like? You're gonna have to start all over now."
+  set bc_bluemoon 0
+  set bc_blurberry 0
+  set bc_deadman 0
+  set bc_dragoninn 0
+  set bc_flyinghorse 0
+  set bc_forestersarms 0
+  set bc_jollyboar 0
+  set bc_karamjaspirits 0
+  set bc_risingsun 0
+  set bc_rustyanchor 0
+  give barcrawl_card 1
+  mesbox "The guard hands you a Barcrawl card"
+  end
+
+bc_guard_done:
+  npc barbguard1_postcrawl "'Ello friend."
+  end
+
+bc_gate:
+  if var progress >= 2 -> bc_gate_open
+  goto bc_guard
+
+bc_gate_open:
+  pass
+  end
+
+bc_card:
+  ifnot var bc_bluemoon == 1 -> bc_card_read
+  ifnot var bc_blurberry == 1 -> bc_card_read
+  ifnot var bc_deadman == 1 -> bc_card_read
+  ifnot var bc_dragoninn == 1 -> bc_card_read
+  ifnot var bc_flyinghorse == 1 -> bc_card_read
+  ifnot var bc_forestersarms == 1 -> bc_card_read
+  ifnot var bc_jollyboar == 1 -> bc_card_read
+  ifnot var bc_karamjaspirits == 1 -> bc_card_read
+  ifnot var bc_risingsun == 1 -> bc_card_read
+  ifnot var bc_rustyanchor == 1 -> bc_card_read
+  mes "You are too drunk to be able to read the barcrawl card"
+  end
+
+bc_card_read:
+  mes "The Official Alfred Grimhand Barcrawl!"
+  if var bc_bluemoon == 1 -> bc_card2
+  mes "BlueMoon Inn - Not Completed..."
+  goto bc_card3
+
+bc_card2:
+  mes "BlueMoon Inn - Completed!"
+  goto bc_card3
+
+bc_card3:
+  if var bc_blurberry == 1 -> bc_card4
+  mes "Blurberry's Bar - Not Completed..."
+  goto bc_card5
+
+bc_card4:
+  mes "Blurberry's Bar - Completed!"
+  goto bc_card5
+
+bc_card5:
+  if var bc_deadman == 1 -> bc_card6
+  mes "Dead Man's Chest - Not Completed..."
+  goto bc_card7
+
+bc_card6:
+  mes "Dead Man's Chest - Completed!"
+  goto bc_card7
+
+bc_card7:
+  if var bc_dragoninn == 1 -> bc_card8
+  mes "Dragon Inn - Not Completed..."
+  goto bc_card9
+
+bc_card8:
+  mes "Dragon Inn - Completed!"
+  goto bc_card9
+
+bc_card9:
+  if var bc_flyinghorse == 1 -> bc_card10
+  mes "Flying Horse Inn - Not Completed..."
+  goto bc_card11
+
+bc_card10:
+  mes "Flying Horse Inn - Completed!"
+  goto bc_card11
+
+bc_card11:
+  if var bc_forestersarms == 1 -> bc_card12
+  mes "Forester's Arms - Not Completed..."
+  goto bc_card13
+
+bc_card12:
+  mes "Forester's Arms - Completed!"
+  goto bc_card13
+
+bc_card13:
+  if var bc_jollyboar == 1 -> bc_card14
+  mes "Jolly Boar Inn - Not Completed..."
+  goto bc_card15
+
+bc_card14:
+  mes "Jolly Boar Inn - Completed!"
+  goto bc_card15
+
+bc_card15:
+  if var bc_karamjaspirits == 1 -> bc_card16
+  mes "Karamja Spirits Bar - Not Completed..."
+  goto bc_card17
+
+bc_card16:
+  mes "Karamja Spirits Bar - Completed!"
+  goto bc_card17
+
+bc_card17:
+  if var bc_risingsun == 1 -> bc_card18
+  mes "Rising Sun Inn - Not Completed..."
+  goto bc_card19
+
+bc_card18:
+  mes "Rising Sun Inn - Completed!"
+  goto bc_card19
+
+bc_card19:
+  if var bc_rustyanchor == 1 -> bc_card20
+  mes "Rusty Anchor Inn - Not Completed..."
+  end
+
+bc_card20:
+  mes "Rusty Anchor Inn - Completed!"
+  end
+
+bc_jollyboar:
+  npc "Can I help you?"
+  ifnot has barcrawl_card -> bc_jollyboar_menu
+  if var bc_jollyboar == 1 -> bc_jollyboar_menu
+  menu
+    "I'll have a beer please." -> bc_jollyboar_beer
+    "Any hints where I can go adventuring?" -> bc_jollyboar_hints
+    "Heard any good gossip?" -> bc_jollyboar_gossip
+    "I'm doing Alfred Grimhands Barcrawl." -> bc_jollyboar_card
+
+bc_jollyboar_menu:
+  menu
+    "I'll have a beer please." -> bc_jollyboar_beer
+    "Any hints where I can go adventuring?" -> bc_jollyboar_hints
+    "Heard any good gossip?" -> bc_jollyboar_gossip
+
+bc_jollyboar_beer:
+  player "I'll have a pint of beer please."
+  npc "Ok, that'll be two coins please."
+  ifnot has coins 2 -> bc_short_beer
+  take coins 2
+  give beer 1
+  mes "You buy a pint of beer."
+  end
+
+bc_short_beer:
+  player "Oh dear, I don't seem to have enough money."
+  end
+
+bc_jollyboar_hints:
+  player "Any hints on where I can go adventuring?"
+  npc "Ooh, now. Let me see..."
+  npc "Well there is the Varrock sewers. There are tales of untold horrors coming out at night and stealing babies from houses."
+  player "Sounds perfect! Where's the entrance?"
+  npc "It's just to the east of the palace."
+  end
+
+bc_jollyboar_gossip:
+  player "Heard any gossip?"
+  npc "I'm not that well up on the gossip out here. I've heard that the bartender in the Blue Moon Inn has gone a little crazy, he keeps claiming he is part of something called an online game."
+  npc "What that means, I don't know. That's probably old news by now though."
+  end
+
+bc_jollyboar_card:
+  if var bc_jollyboar == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "Ah, there seems to be a fair few doing that one these days. My supply of Olde Suspiciouse is starting to run low, it'll cost you 10 coins."
+  ifnot has coins 10 -> bc_jollyboar_short
+  take coins 10
+  mes "You buy a pint of Olde Suspiciouse."
+  delay 2
+  mes "You gulp it down."
+  delay 2
+  drain attack 5 5
+  drain defence 5 5
+  drain magic 5 5
+  drain crafting 5 5
+  drain mining 5 5
+  mes "Your head is spinning."
+  delay 2
+  set bc_jollyboar 1
+  mes "The bartender signs your card."
+  delay 2
+  player "Thanksh very mush..."
+  end
+
+bc_jollyboar_short:
+  player "I don't have 10 coins right now."
+  end
+
+bc_bluemoon:
+  npc "What can I do yer for?"
+  ifnot has barcrawl_card -> bc_bluemoon_menu
+  if var bc_bluemoon == 1 -> bc_bluemoon_menu
+  menu
+    "A glass of your finest ale please." -> bc_bluemoon_ale
+    "Can you recommend where an adventurer might make his fortune?" -> bc_bluemoon_fortune
+    "Do you know where I can get some good equipment?" -> bc_bluemoon_equipment
+    "I'm doing Alfred Grimhand's Barcrawl." -> bc_bluemoon_card
+
+bc_bluemoon_menu:
+  menu
+    "A glass of your finest ale please." -> bc_bluemoon_ale
+    "Can you recommend where an adventurer might make his fortune?" -> bc_bluemoon_fortune
+    "Do you know where I can get some good equipment?" -> bc_bluemoon_equipment
+
+bc_bluemoon_ale:
+  player "A glass of your finest ale please."
+  npc "No problemo. That'll be 2 coins."
+  ifnot has coins 2 -> bc_short_beer2
+  take coins 2
+  give beer 1
+  mes "You buy a pint of beer."
+  end
+
+bc_short_beer2:
+  player "Oh dear. I don't seem to have enough money."
+  end
+
+bc_bluemoon_fortune:
+  player "Can you recommend where an adventurer might make his fortune?"
+  npc "Ooh I don't know if I should be giving away information, makes the computer game too easy."
+  menu
+    "Oh ah well..." -> bc_bluemoon_ah
+    "Computer game? What are you talking about?" -> bc_bluemoon_computer
+    "Just a small clue?" -> bc_bluemoon_clue
+
+bc_bluemoon_ah:
+  player "Oh ah well..."
+  end
+
+bc_bluemoon_computer:
+  player "Computer game? What are you talking about?"
+  npc "This world around us... is a computer game... called RuneScape."
+  player "Nope, still don't understand what you are talking about. What's a computer?"
+  npc "It's a sort of magic box thing, which can do all sorts of stuff."
+  player "I give up. You're obviously completely mad!"
+  end
+
+bc_bluemoon_clue:
+  player "Just a small clue?"
+  npc "Go and talk to the bartender at the Jolly Boar Inn, he doesn't seem to mind giving away clues."
+  end
+
+bc_bluemoon_equipment:
+  player "Do you know where I can get some good equipment?"
+  npc "Well, there's the sword shop across the road, or there's also all sorts of shops up around the market."
+  end
+
+bc_bluemoon_card:
+  if var bc_bluemoon == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "Oh no not another of you guys. These barbarian barcrawls cause too much damage to my bar."
+  npc "You're going to have to pay 50 gold for the Uncle Humphrey's Gutrot."
+  ifnot has coins 50 -> bc_bluemoon_short
+  take coins 50
+  mes "You buy some Uncle Humphrey's Gutrot."
+  delay 2
+  mes "You drink the Uncle Humphrey's Gutrot."
+  delay 2
+  drain attack 5 5
+  drain defence 5 5
+  drain strength 5 5
+  drain smithing 5 5
+  mes "Your insides feel terrible."
+  delay 2
+  set bc_bluemoon 1
+  mes "The bartender signs your card."
+  delay 2
+  damage 0 3
+  end
+
+bc_bluemoon_short:
+  player "I don't have 50 coins."
+  end
+
+bc_counter:
+  aprange 2
+  end
+
+bc_risingsun_ap:
+  ifnot near 2 -> bc_counter
+  goto bc_risingsun
+
+bc_risingsun_card_ap:
+  ifnot near 2 -> bc_counter
+  goto bc_risingsun_card
+
+bc_risingsun:
+  ifnot has barcrawl_card -> bc_risingsun_ales
+  if var bc_risingsun == 1 -> bc_risingsun_ales
+  menu
+    "Hi, what ales are you serving?" -> bc_risingsun_ales
+    "I'm doing Alfred Grimhand's Barcrawl." -> bc_risingsun_card
+
+bc_risingsun_ales:
+  player "Hi, what ales are you serving?"
+  npc "Well, you can either have a nice Asgarnian Ale, a Wizard's Mind Bomb or a Dwarven Stout."
+  menu
+    "One Asgarnian Ale, please." -> bc_risingsun_asgarnian
+    "I'll try the Mind Bomb." -> bc_risingsun_mindbomb
+    "Can I have a Dwarven Stout?" -> bc_risingsun_stout
+    "I don't feel like any of those." -> bc_risingsun_none
+
+bc_risingsun_asgarnian:
+  player "One Asgarnian Ale, please."
+  npc "That'll be two gold."
+  ifnot has coins 2 -> bc_short_beer
+  take coins 2
+  give asgarnian_ale 1
+  mes "You buy an Asgarnian Ale."
+  end
+
+bc_risingsun_mindbomb:
+  player "I'll try the Mind Bomb."
+  npc "That'll be two gold."
+  ifnot has coins 2 -> bc_short_beer
+  take coins 2
+  give wizards_mind_bomb 1
+  mes "You buy a pint of Wizard's Mind Bomb."
+  end
+
+bc_risingsun_stout:
+  player "Can I have a Dwarven Stout?"
+  npc "That'll be three gold."
+  ifnot has coins 3 -> bc_short_beer
+  take coins 3
+  give dwarven_stout 1
+  mes "You buy a pint of Dwarven Stout."
+  end
+
+bc_risingsun_none:
+  player "I don't feel like any of those."
+  end
+
+bc_risingsun_card:
+  if var bc_risingsun == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "Heehee, this'll be fun!"
+  npc "You'll be after our Hand of Death cocktail, then. Lots of expensive parts to the cocktail, though, so it will cost you 70 coins."
+  ifnot has coins 70 -> bc_risingsun_short
+  take coins 70
+  mes "You buy a Hand of Death cocktail."
+  delay 2
+  drain attack 5 5
+  drain defence 5 5
+  drain ranged 5 5
+  drain fishing 5 5
+  mes "You drink the cocktail."
+  delay 2
+  mes "You stumble around the room."
+  delay 2
+  mes "The barmaid giggles."
+  delay 3
+  set bc_risingsun 1
+  mes "The barmaid signs your card."
+  damage 0 5
+  end
+
+bc_risingsun_short:
+  player "I don't have that much money on me."
+  end
+
+bc_rustyanchor:
+  ifnot has barcrawl_card -> bc_rustyanchor_menu
+  if var bc_rustyanchor == 1 -> bc_rustyanchor_menu
+  menu
+    "Could I buy a beer please?" -> bc_rustyanchor_beer
+    "Not very busy in here today, is it?" -> bc_rustyanchor_busy
+    "I'm doing Alfred Grimhand's barcrawl." -> bc_rustyanchor_card
+
+bc_rustyanchor_menu:
+  menu
+    "Could I buy a beer please?" -> bc_rustyanchor_beer
+    "Not very busy in here today, is it?" -> bc_rustyanchor_busy
+
+bc_rustyanchor_beer:
+  player "Could I buy a beer please?"
+  npc "Sure, that will be 2 gold coins please."
+  ifnot has coins 2 -> bc_rustyanchor_poor
+  player "Ok, here you go."
+  take coins 2
+  give beer 1
+  mesbox "You buy a pint of beer!"
+  end
+
+bc_rustyanchor_poor:
+  player "I don't have enough coins."
+  end
+
+bc_rustyanchor_busy:
+  player "Not very busy in here today, is it?"
+  npc "No, it was earlier. There was a guy in here saying the goblins up by the mountain are arguing again. Of all things, about the colour of their armour."
+  npc "Knowing the goblins, it could easily turn into a full blown war. Which wouldn't be good. Goblin wars make such a mess of the countryside."
+  player "Well, if I have time, I'll see if I can go and knock some sense into them."
+  end
+
+bc_rustyanchor_card:
+  if var bc_rustyanchor == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "Are you sure? You look a bit skinny for that."
+  player "Just give me whatever I need to drink here."
+  npc "Ok one Black Skull Ale coming up, 8 coins please."
+  ifnot has coins 8 -> bc_rustyanchor_short
+  set bc_rustyanchor 1
+  take coins 8
+  mes "You buy a Black Skull Ale."
+  delay 2
+  mes "You drink your Black Skull Ale..."
+  delay 2
+  mes "Your vision blurs."
+  delay 2
+  mes "The bartender signs your card."
+  end
+
+bc_rustyanchor_short:
+  player "I don't have 8 coins with me."
+  end
+
+bc_deadman:
+  npc "Yohoho me hearty what would you like to drink?"
+  ifnot has barcrawl_card -> bc_deadman_menu
+  if var bc_deadman == 1 -> bc_deadman_menu
+  menu
+    "Nothing, thank you." -> bc_deadman_nothing
+    "A pint of Grog please." -> bc_deadman_grog
+    "A bottle of rum please." -> bc_deadman_rum
+    "I'm doing Alfred Grimhand's barcrawl." -> bc_deadman_card
+
+bc_deadman_menu:
+  menu
+    "Nothing, thank you." -> bc_deadman_nothing
+    "A pint of Grog please." -> bc_deadman_grog
+    "A bottle of rum please." -> bc_deadman_rum
+
+bc_deadman_nothing:
+  player "Nothing, thank you."
+  end
+
+bc_deadman_grog:
+  player "A pint of Grog please."
+  npc "One grog coming right up, that'll be three coins."
+  ifnot has coins 3 -> bc_short_beer2
+  take coins 3
+  give grog 1
+  mes "You buy a pint of Grog."
+  end
+
+bc_deadman_rum:
+  player "A bottle of rum please."
+  npc "That'll be 27 coins."
+  ifnot has coins 27 -> bc_short_beer2
+  take coins 27
+  give karamja_rum 1
+  mes "You buy a bottle of rum."
+  end
+
+bc_deadman_card:
+  if var bc_deadman == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "Haha time to be breaking out the old Supergrog. That'll be 15 coins please."
+  ifnot has coins 15 -> bc_deadman_short
+  take coins 15
+  set bc_deadman 1
+  mes "The bartender serves you a glass of strange thick dark liquid."
+  delay 2
+  mes "You wince and drink it."
+  delay 3
+  mes "You stagger backwards."
+  drain attack 5 5
+  drain defence 5 5
+  drain prayer 5 5
+  drain cooking 5 5
+  drain herblore 5 5
+  delay 2
+  mes "You think you see 2 bartenders signing 2 barcrawl cards."
+  end
+
+bc_deadman_short:
+  player "Sorry I don't have 15 coins."
+  end
+
+bc_dragoninn:
+  npc "What can I get you?"
+  player "What's on the menu?"
+  npc "Dragon Bitter and Greenman's Ale."
+  ifnot has barcrawl_card -> bc_dragoninn_menu
+  if var bc_dragoninn == 1 -> bc_dragoninn_menu
+  menu
+    "I'll give it a miss I think." -> bc_dragoninn_miss
+    "I'll try the Dragon Bitter." -> bc_dragoninn_bitter
+    "Can I have some Greenman's Ale?" -> bc_dragoninn_greenman
+    "I'm doing Alfred Grimhand's Barcrawl." -> bc_dragoninn_card
+
+bc_dragoninn_menu:
+  menu
+    "I'll give it a miss I think." -> bc_dragoninn_miss
+    "I'll try the Dragon Bitter." -> bc_dragoninn_bitter
+    "Can I have some Greenman's Ale?" -> bc_dragoninn_greenman
+
+bc_dragoninn_miss:
+  player "I'll give it a miss I think."
+  npc "Come back when you're a little thirstier."
+  end
+
+bc_dragoninn_bitter:
+  player "I'll try the Dragon Bitter."
+  npc "Ok, that'll be two coins."
+  ifnot has coins 2 -> bc_short_beer2
+  take coins 2
+  give dragon_bitter 1
+  mes "You buy a pint of Dragon Bitter."
+  end
+
+bc_dragoninn_greenman:
+  player "Can I have some Greenman's Ale?"
+  npc "Ok, that'll be ten coins."
+  ifnot has coins 10 -> bc_short_beer2
+  take coins 10
+  give greenmans_ale 1
+  mes "You buy a pint of Greenman's Ale."
+  end
+
+bc_dragoninn_card:
+  if var bc_dragoninn == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "I suppose you'll be wanting some Fire Brandy. That'll cost you 12 coins."
+  ifnot has coins 12 -> bc_dragoninn_short
+  take coins 12
+  mes "The bartender hands you a small glass and sets light to the contents."
+  delay 2
+  mes "You blow out the flame and drink it."
+  delay 3
+  drain attack 5 5
+  drain defence 5 5
+  mes "Your vision blurs and you stagger slightly."
+  delay 2
+  set bc_dragoninn 1
+  mes "You can just about make out the bartender signing your barcrawl card."
+  end
+
+bc_dragoninn_short:
+  player "Sorry I don't have 12 coins."
+  end
+
+bc_flyinghorse:
+  npc "Would you like to buy a drink?"
+  player "What do you serve?"
+  npc "Beer!"
+  ifnot has barcrawl_card -> bc_flyinghorse_menu
+  if var bc_flyinghorse == 1 -> bc_flyinghorse_menu
+  menu
+    "I'll have a beer then." -> bc_flyinghorse_beer
+    "I'll not have anything then." -> bc_flyinghorse_none
+    "I'm doing Alfred Grimhand's Barcrawl." -> bc_flyinghorse_card
+
+bc_flyinghorse_menu:
+  menu
+    "I'll have a beer then." -> bc_flyinghorse_beer
+    "I'll not have anything then." -> bc_flyinghorse_none
+
+bc_flyinghorse_beer:
+  player "I'll have a beer then."
+  npc "Ok, that'll be two coins."
+  ifnot has coins 2 -> bc_short_beer2
+  take coins 2
+  give beer 1
+  mes "You buy a pint of Beer."
+  end
+
+bc_flyinghorse_none:
+  player "I'll not have anything then."
+  end
+
+bc_flyinghorse_card:
+  if var bc_flyinghorse == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "Fancy a bit of Heart Stopper then do you? It'll only be 8 coins."
+  ifnot has coins 8 -> bc_flyinghorse_short
+  take coins 8
+  mes "The bartender hands you a shot of Heart Stopper."
+  delay 2
+  mes "You grimace and drink it."
+  delay 3
+  mes "You clutch your chest."
+  delay 2
+  mes "Through your tears you see the bartender..."
+  mes "signing your barcrawl card"
+  set bc_flyinghorse 1
+  damage 0 25
+  end
+
+bc_flyinghorse_short:
+  player "Sorry, I don't have 8 coins."
+  end
+
+bc_forestersarms:
+  npc "Good morning, what would you like?"
+  ifnot has barcrawl_card -> bc_forestersarms_menu
+  if var bc_forestersarms == 1 -> bc_forestersarms_menu
+  menu
+    "What do you have?" -> bc_forestersarms_what
+    "Beer please." -> bc_forestersarms_beer
+    "I'm doing Alfred Grimhand's Barcrawl." -> bc_forestersarms_card
+    "I don't really want anything thanks." -> bc_forestersarms_thanks
+
+bc_forestersarms_menu:
+  menu
+    "What do you have?" -> bc_forestersarms_what
+    "Beer please." -> bc_forestersarms_beer
+    "I don't really want anything thanks." -> bc_forestersarms_thanks
+
+bc_forestersarms_what:
+  player "What do you have?"
+  npc "Well we have beer, or if you want some food, we have our home made stew and meat pies."
+  menu
+    "Beer please." -> bc_forestersarms_beer
+    "I'll try the meat pie." -> bc_forestersarms_pie
+    "Could I have some stew please?" -> bc_forestersarms_stew
+    "I don't really want anything thanks." -> bc_forestersarms_thanks
+
+bc_forestersarms_beer:
+  player "Beer please."
+  npc "One beer coming up. Ok, that'll be two coins."
+  ifnot slots >= 1 -> bc_forestersarms_full
+  ifnot has coins 2 -> bc_short_beer2
+  take coins 2
+  give beer 1
+  end
+
+bc_forestersarms_stew:
+  player "Could I have some stew please?"
+  npc "A bowl of stew, that'll be 20 coins please."
+  ifnot slots >= 1 -> bc_forestersarms_full
+  ifnot has coins 20 -> bc_short_beer2
+  take coins 20
+  give stew 1
+  end
+
+bc_forestersarms_pie:
+  player "I'll try the meat pie."
+  npc "Ok, that'll be 16 coins."
+  ifnot slots >= 1 -> bc_forestersarms_full
+  ifnot has coins 16 -> bc_short_beer2
+  take coins 16
+  give meat_pie 1
+  end
+
+bc_forestersarms_full:
+  player "Oh dear. I don't seem to have enough space to carry it."
+  end
+
+bc_forestersarms_thanks:
+  player "I don't really want anything thanks."
+  end
+
+bc_forestersarms_card:
+  if var bc_forestersarms == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "Oh you're a barbarian then. Now which of these barrels contained the Liverbane Ale? That'll be 18 coins please."
+  ifnot has coins 18 -> bc_forestersarms_short
+  take coins 18
+  mes "The bartender gives you a glass of Liverbane Ale."
+  delay 2
+  mes "You gulp it down."
+  delay 3
+  drain attack 5 5
+  drain defence 5 5
+  drain woodcutting 5 5
+  drain fletching 5 5
+  drain firemaking 5 5
+  mes "The room seems to be swaying."
+  delay 2
+  set bc_forestersarms 1
+  mes "The bartender scrawls his signature on your card."
+  end
+
+bc_forestersarms_short:
+  player "Sorry, I don't have 18 coins."
+  end
+
+bc_blurberry:
+  ifnot has barcrawl_card -> end
+  if var bc_blurberry == 1 -> end
+  goto bc_blurberry_card
+
+bc_blurberry_card:
+  if var bc_blurberry == 1 -> end
+  player "I'm doing Alfred Grimhand's Barcrawl."
+  npc "Ah, you've come to the best stop on your list! I'll give you my famous Fire Toad Blast! It'll cost you 10 coins."
+  ifnot has coins 10 -> bc_jollyboar_short
+  take coins 10
+  mes "You buy a Fire Toad Blast."
+  delay 2
+  mes "Your mouth and throat burn as you gulp it down."
+  delay 2
+  set bc_blurberry 1
+  mes "Blurberry signs your card."
+  delay 2
+  damage 0 5
+  end
+
+bc_karamjaspirits:
+  npc "Hey, are you wanting to try some of my fine wines and spirits? All brewed locally on Karamja island."
+  ifnot has barcrawl_card -> bc_karamjaspirits_menu
+  if var bc_karamjaspirits == 1 -> bc_karamjaspirits_menu
+  menu
+    "Yes please." -> end
+    "No, thank you." -> bc_karamjaspirits_no
+    "I'm doing Alfred Grimhand's barcrawl." -> bc_karamjaspirits_card
+
+bc_karamjaspirits_menu:
+  menu
+    "Yes please." -> end
+    "No, thank you." -> bc_karamjaspirits_no
+
+bc_karamjaspirits_no:
+  player "No, thank you."
+  end
+
+bc_karamjaspirits_card:
+  if var bc_karamjaspirits == 1 -> end
+  player "I'm doing Alfred Grimhand's barcrawl."
+  npc "Ah, you'll be wanting some Ape Bite Liqueur then. It's got a lovely banana taste, and it'll only cost you 7 coins."
+  ifnot has coins 7 -> bc_karamjaspirits_short
+  take coins 7
+  mes "You buy some Ape Bite Liqueur."
+  delay 2
+  mes "You swirl it around and swallow it."
+  delay 2
+  mes "Zembo signs your card."
+  delay 2
+  set bc_karamjaspirits 1
+  player "Mmmmm, dat was luverly..."
+  end
+
+bc_karamjaspirits_short:
+  player "I don't have 7 coins right now."
+  end

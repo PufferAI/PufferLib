@@ -1,0 +1,842 @@
+# Sins of the Father. Cache dbrow quest_sinsofthefather (varbit myq5 0..138, endstate 138, 2 QP,
+# Tome of Experience for 3x 15,000 XP in any skill >= 60, Blisterwood flail;
+# unlocks Darkmeyer, Vyrewatch Sentinels (Blood Shard), and Hallowed Sepulchre).
+# Prereqs: A Taste of Hope, Vampyre Slayer; 62 Woodcutting, 60 Fletching, 56 Crafting,
+# 52 Agility, 50 Attack, 50 Slayer, 49 Magic.
+# Sources: OSRS Wiki Sins of the Father / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_sinsofthefather
+
+unlock blisterwood_flail var myq5 >= 82
+unlock darkmeyer quest_sinsofthefather
+unlock vyrewatch_sentinels quest_sinsofthefather
+unlock hallowed_sepulchre quest_sinsofthefather
+wear blisterwood_flail blisterwood_flail
+
+world ruby chisel cosmicrune knife silver_sickle_blessed ivandis_flail
+world bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe infernal_axe crystal_axe 3a_axe
+
+objset sotf_axes bronze_axe iron_axe steel_axe black_axe mithril_axe adamant_axe rune_axe dragon_axe infernal_axe crystal_axe 3a_axe
+
+var sotf_valve_s 1
+var sotf_valve_n 1
+var sotf_vanstrom_spec 2
+
+area sotf_vanstrom_arena 3695 3180 3720 3205 0
+
+# ---------- Triggers ----------
+
+on oploc slepe_boat "Travel" -> sotf_boat_to_slepe
+on oploc slepe_boat_return "Travel" -> sotf_boat_from_slepe
+on oploc myq5_boat_vis "Board" -> sotf_boat_to_slepe
+
+on talk slepe_jester_child -> sotf_hameln
+on oploc myq5_barrel_op "Inspect" -> sotf_barrel_inspect
+on oploc slp_church_crypt_south_ladder_down "Climb-down" -> sotf_crypt_down
+on oploc slp_church_crypt_south_ladder_exit "Climb-up" -> sotf_crypt_up
+on talk slepe_kroy_vis -> sotf_kroy_talk
+on kill myq5_kroy_combat -> sotf_kroy_killed
+on oploc myq5_kroy_table_op "Destroy" at 3729 9760 1 -> sotf_destroy_table1
+on oploc myq5_kroy_table_op "Destroy" at 3725 9759 1 -> sotf_destroy_table2
+
+on talk myq5_ivan_child -> sotf_ivan
+on talk myq5_ivan_child_blisterwood -> sotf_ivan_post
+on talk myq5_ivan_child_blisterwood_trade -> sotf_ivan_post
+on talk myq5_vertida_child -> sotf_vertida
+on talk myq5_kael_child -> sotf_kael
+on talk myq5_safalaan_child -> sotf_safalaan
+on talk myq5_vanescula_human_child -> sotf_vanescula
+
+on oploc myq5_disguise_chest_closed "Open" -> sotf_disguise_chest
+on oploc myq5_lab_shelf "Search" -> sotf_lab_shelf
+on opheld myq5_haemalchemy_vol_2 "Read" -> sotf_read_haem2
+on oploc myq5_arboretum_shelves "Search" -> sotf_arboretum_shelves
+on opheld myq5_arboretum_note "Read" -> sotf_read_arb_note
+on oploc myq5_valve_south "Turn" -> sotf_valve_south
+on oploc myq5_valve_north "Turn" -> sotf_valve_north
+on oploc blisterwood_tree "Chop" -> sotf_chop_blisterwood
+
+on useheld ruby silver_sickle_blessed -> sotf_craft_ruby_sickle
+on useheld cosmicrune silver_sickle_ruby -> sotf_enchant_ruby_sickle
+on useheld knife blisterwood_logs -> sotf_fletch_blisterwood_sickle
+on useheld blisterwood_sickle ivandis_flail -> sotf_forge_blisterwood_flail
+
+on talk slepe_damien_vis -> sotf_damien_talk
+on hitnpc myq5_damien_combat -> sotf_damien_hit
+on kill myq5_damien_combat -> sotf_damien_killed
+on talk myq5_veliaf_child_flail -> sotf_veliaf_manor
+
+on hitnpc myq5_vanstrom_combat -> sotf_vanstrom_p1_hit
+on kill myq5_vanstrom_bloodveld -> sotf_bloodveld_killed
+on kill myq5_vanstrom_combat -> sotf_vanstrom_p1_killed
+on hitnpc myq5_vanstrom_combat_enrage -> sotf_vanstrom_p2_hit
+on kill myq5_vanstrom_combat_enrage -> sotf_vanstrom_p2_killed
+
+on talk myq5_veliaf_child_collect -> sotf_veliaf_finish
+on talk myq5_veliaf_child_blisterwood -> sotf_veliaf_done
+
+on opheld myq5_xp_tome "Read" -> sotf_tome_read
+
+on oploc sepulchre_ow_entrance "Enter" -> sotf_sepulchre_enter
+on oploc sepulchre_lobby_exit_3x3 "Climb-up" -> sotf_sepulchre_exit
+
+# ---------- Slepe Rowboats ----------
+
+sotf_boat_to_slepe:
+  tele 3732 3315 0
+  mes "You row across the mist-choked water to Slepe."
+  end
+
+sotf_boat_from_slepe:
+  tele 3672 3543 0
+  mes "You row back across the river to Port Phasmatys."
+  end
+
+# ---------- Act 1: Veliaf in Slepe, Hameln & Kroy ----------
+
+sotf_veliaf:
+  if status quest_sinsofthefather done -> sotf_veliaf_done
+  if var progress == 126 -> sotf_vanstrom_p2_reenter
+  if var progress == 124 -> sotf_vanstrom_reenter
+  if var progress == 120 -> sotf_vanstrom_offer
+  if var progress >= 48 -> sotf_veliaf_vanescula_remind
+  if var progress == 44 -> sotf_veliaf_graveyard_rally
+  if var progress >= 34 -> sotf_veliaf_ivan_remind
+  if var progress == 24 -> sotf_veliaf_after_kroy
+  if var progress >= 8 -> sotf_veliaf_slepe_remind
+  npc "Thank Saradomin you found me in Slepe! A sinister plague is sweeping the town, and rumours say a vampyre alchemist hides beneath the church crypt."
+  ifnot status quest_tasteofhope done -> sotf_noreq
+  ifnot status quest_vampyreslayer done -> sotf_noreq
+  ifnot stat woodcutting >= 62 -> sotf_noreq
+  ifnot stat fletching >= 60 -> sotf_noreq
+  ifnot stat crafting >= 56 -> sotf_noreq
+  ifnot stat agility >= 52 -> sotf_noreq
+  ifnot stat attack >= 50 -> sotf_noreq
+  ifnot stat slayer >= 50 -> sotf_noreq
+  ifnot stat magic >= 49 -> sotf_noreq
+  menu "Start Sins of the Father?"
+    "Yes, I'll uncover what is happening in Slepe and face Drakan!" -> sotf_start_yes
+    "Not right now." -> end
+
+sotf_noreq:
+  npc "This will be the Myreque's final reckoning. You need A Taste of Hope, Vampyre Slayer, 62 Woodcutting, 60 Fletching, 56 Crafting, 52 Agility, 50 Attack, 50 Slayer, and 49 Magic."
+  end
+
+sotf_start_yes:
+  player "Yes, I'll uncover what is happening in Slepe and face Drakan!"
+  set progress 8
+  npc "Speak with Hameln the Jester here in Slepe, inspect the suspicious plague barrels by the town square, and investigate the Slepe church crypt!"
+  end
+
+sotf_veliaf_slepe_remind:
+  npc "Inspect the plague barrel in Slepe, then descend the church crypt to stop Kroy and destroy his plague lab tables."
+  end
+
+sotf_hameln:
+  ifnot var progress >= 8 -> sotf_hameln_idle
+  npc "Hehehe! Barrels of black blood bubbling in the square, and Master Kroy brewing doom down under the church stairs!"
+  end
+
+sotf_hameln_idle:
+  npc "A jester's smile hides many sorrows in Slepe..."
+  end
+
+sotf_barrel_inspect:
+  ifnot var progress == 8 -> sotf_barrel_done
+  set progress 12
+  mes "You inspect the barrel and find tainted vampyre plague residue matching the Slepe church crypt! Descend the crypt stairs to the south."
+  end
+
+sotf_barrel_done:
+  mes "The barrel reeks of vampyre alchemy."
+  end
+
+sotf_crypt_down:
+  tele 3738 9701 1
+  mes "You descend into the dark crypt beneath Slepe church."
+  end
+
+sotf_crypt_up:
+  tele 3727 3299 0
+  end
+
+sotf_kroy_talk:
+  if var progress == 16 -> sotf_kroy_respawn
+  ifnot var progress >= 12 -> sotf_kroy_early
+  player "Kroy! You're the one poisoning Slepe from this crypt!"
+  npc "Intruders! My blood plague will break these mortals before Lord Drakan even lifts a finger! Die!"
+  set progress 16
+  spawn myq5_kroy_combat 3727 9757 1
+  mes "Kroy attacks you inside the Slepe crypt!"
+  end
+
+sotf_kroy_respawn:
+  if npc_near myq5_kroy_combat 15 -> sotf_kroy_busy
+  spawn myq5_kroy_combat 3727 9757 1
+  mes "Kroy lunges back into battle!"
+  end
+
+sotf_kroy_busy:
+  npc "Fool! Face me in combat!"
+  end
+
+sotf_kroy_early:
+  npc "Leave this crypt before you regret it."
+  end
+
+sotf_kroy_killed:
+  ifnot var progress == 16 -> end
+  set progress 18
+  set myq5_kroy_table_1 1
+  set myq5_kroy_table_2 1
+  mes "Kroy falls! Destroy both of his plague lab tables in the crypt."
+  end
+
+sotf_destroy_table1:
+  ifnot var progress == 18 -> end
+  set myq5_kroy_table_1 2
+  mes "You smash Kroy's northern plague lab table!"
+  goto sotf_check_tables
+
+sotf_destroy_table2:
+  ifnot var progress == 18 -> end
+  set myq5_kroy_table_2 2
+  mes "You smash Kroy's southern plague lab table!"
+  goto sotf_check_tables
+
+sotf_check_tables:
+  ifnot var myq5_kroy_table_1 == 2 -> end
+  ifnot var myq5_kroy_table_2 == 2 -> end
+  set progress 24
+  mes "Both plague lab tables are destroyed! Report back to Veliaf Hurtz in Slepe."
+  end
+
+# ---------- Act 2: Rallying the Myreque & Vanescula Drakan ----------
+
+sotf_veliaf_after_kroy:
+  player "Kroy is dead and his plague lab is in ruins!"
+  npc "Well done! Now we have no more time to hide. Go to Paterdomus Temple and summon Ivan Strom. We are rallying the entire Myreque at the Icyene Graveyard south of Ver Sinhaza."
+  set progress 34
+  end
+
+sotf_veliaf_ivan_remind:
+  npc "Summon Ivan Strom from Paterdomus Temple, then meet us all at the Icyene Graveyard."
+  end
+
+sotf_ivan:
+  if var progress >= 44 -> sotf_ivan_ready
+  ifnot var progress == 34 -> sotf_ivan_idle
+  player "Ivan! Veliaf is rallying the entire Myreque at the Icyene Graveyard for our strike against Darkmeyer."
+  npc "I won't stay behind the temple walls while my friends fight! I'll meet you and Veliaf at the Icyene Graveyard!"
+  set myq5_ivan_convinced 1
+  set progress 44
+  end
+
+sotf_ivan_ready:
+  npc "The whole Myreque stands united. Whatever comes next, we face it together."
+  end
+
+sotf_ivan_idle:
+  npc "May Saradomin watch over the Myreque."
+  end
+
+sotf_ivan_post:
+  npc "Darkmeyer is open to us at last! Keep your Blisterwood flail close."
+  end
+
+sotf_polmafi:
+  if var progress == 44 -> sotf_polmafi_rally
+  if var progress >= 60 -> sotf_polmafi_disguise
+  npc "We're ready whenever Veliaf gives the word."
+  end
+
+sotf_polmafi_rally:
+  set myq5_polmafi_convinced 1
+  npc "Count me in! Speak to Veliaf so we can hear out our mysterious visitor."
+  end
+
+sotf_polmafi_disguise:
+  npc "Open the chest right here in the New Hideout for your Vyre noble outfit, then infiltrate Darkmeyer!"
+  end
+
+sotf_radigad:
+  set myq5_radigad_convinced 1
+  npc "We've waited years to strike back at Darkmeyer. Let's finish this!"
+  end
+
+sotf_vertida:
+  ifnot status quest_sinsofthefather done -> sotf_vertida_prog
+  npc "With Vanstrom Klause defeated and Darkmeyer open, Morytania finally has a future."
+  end
+
+sotf_vertida_prog:
+  set myq5_vertida_convinced 1
+  npc "The Myreque stands with you, friend."
+  end
+
+sotf_kael:
+  set myq5_kael_convinced 1
+  npc "Watch your back around Vanescula Drakan, but if she can get us into Darkmeyer, we'll take it."
+  end
+
+sotf_safalaan:
+  npc "Whatever Vanescula Drakan offers, stay sharp. We need the Blisterwood weapon from Darkmeyer."
+  end
+
+sotf_veliaf_graveyard_rally:
+  player "Veliaf, Ivan and the entire Myreque are assembled here at the Icyene Graveyard!"
+  npc "Good... because someone unexpected has asked for a parley inside the mausoleum. Vanescula Drakan herself is waiting for us!"
+  set myq5_polmafi_convinced 1
+  set myq5_radigad_convinced 1
+  set myq5_vertida_convinced 1
+  set myq5_kael_convinced 1
+  set progress 48
+  end
+
+sotf_veliaf_vanescula_remind:
+  npc "Follow Vanescula's plan: put on the Vyre noble disguise, read Haemalchemy volume 2, harvest Blisterwood logs in Darkmeyer's Arboretum, forge the Blisterwood flail, and eliminate Damien Leucurte!"
+  end
+
+sotf_vanescula:
+  if var progress == 126 -> sotf_vanstrom_p2_reenter
+  if var progress == 124 -> sotf_vanstrom_reenter
+  if var progress == 120 -> sotf_vanstrom_offer
+  if var progress >= 60 -> sotf_vanescula_remind
+  ifnot var progress >= 48 -> sotf_vanescula_wait
+  player "Vanescula Drakan! Why would the Myreque ever trust a Drakan?"
+  npc "Because my brother Lowerniel's fanaticism will ruin Sanguinesti, and Vanstrom Klause conspires behind my back. Only one wood on Gielinor can truly pierce a Vyrelord: the ancient Blisterwood tree in Darkmeyer's Arboretum."
+  npc "Take a Vyre noble outfit from the chest in your New Hideout, recover Haemalchemy volume 2 from the Meiyerditch laboratory bookshelf, infiltrate Darkmeyer in disguise, and chop Blisterwood logs to forge a Blisterwood flail!"
+  set progress 60
+  end
+
+sotf_vanescula_remind:
+  npc "Wear your Vyre noble outfit into Darkmeyer, recover Haemalchemy volume 2, harvest Blisterwood logs in the Arboretum, forge the Blisterwood flail, and kill Damien Leucurte in Slepe Manor."
+  end
+
+sotf_vanescula_wait:
+  npc "Gather your Myreque allies first."
+  end
+
+# ---------- Act 3: Darkmeyer Disguise, Arboretum & Blisterwood Flail ----------
+
+sotf_sven:
+  ifnot var progress >= 60 -> sotf_sven_wait
+  if owns vyrelord_torso & owns vyrelord_legs & owns vyrelord_shoes -> sotf_sven_have
+  ifnot slots >= 3 -> sotf_inv_full
+  ifnot owns vyrelord_torso -> sotf_sven_give_top
+  goto sotf_sven_chk_legs
+
+sotf_sven_give_top:
+  give vyrelord_torso 1
+  goto sotf_sven_chk_legs
+
+sotf_sven_chk_legs:
+  ifnot owns vyrelord_legs -> sotf_sven_give_legs
+  goto sotf_sven_chk_shoes
+
+sotf_sven_give_legs:
+  give vyrelord_legs 1
+  goto sotf_sven_chk_shoes
+
+sotf_sven_chk_shoes:
+  ifnot owns vyrelord_shoes -> sotf_sven_give_shoes
+  npc "Here are your replacement Vyre noble garments. Don't lose them in Darkmeyer!"
+  end
+
+sotf_sven_give_shoes:
+  give vyrelord_shoes 1
+  npc "Here is a Vyre noble outfit fit for Darkmeyer's streets."
+  end
+
+sotf_sven_have:
+  npc "Your Vyre noble outfit should let you walk right through Darkmeyer undetected."
+  end
+
+sotf_sven_wait:
+  npc "Nothing special on the black market today."
+  end
+
+sotf_disguise_chest:
+  ifnot var progress >= 60 -> sotf_chest_locked
+  if owns vyrelord_torso & owns vyrelord_legs & owns vyrelord_shoes -> sotf_chest_have
+  ifnot slots >= 3 -> sotf_inv_full
+  ifnot owns vyrelord_torso -> sotf_chest_top
+  goto sotf_chest_chk_legs
+
+sotf_chest_top:
+  give vyrelord_torso 1
+  goto sotf_chest_chk_legs
+
+sotf_chest_chk_legs:
+  ifnot owns vyrelord_legs -> sotf_chest_legs
+  goto sotf_chest_chk_shoes
+
+sotf_chest_legs:
+  give vyrelord_legs 1
+  goto sotf_chest_chk_shoes
+
+sotf_chest_chk_shoes:
+  ifnot owns vyrelord_shoes -> sotf_chest_shoes
+  mes "You take the missing Vyre noble disguise pieces from the chest."
+  end
+
+sotf_chest_shoes:
+  give vyrelord_shoes 1
+  mes "You take a complete Vyre noble outfit (top, legs, and shoes) from the disguise chest!"
+  end
+
+sotf_chest_have:
+  mes "You already have a complete Vyre noble outfit."
+  end
+
+sotf_chest_locked:
+  mes "The chest is locked tight."
+  end
+
+sotf_lab_shelf:
+  ifnot var progress >= 60 -> sotf_shelf_nothing
+  if owns myq5_haemalchemy_vol_2 -> sotf_shelf_have
+  ifnot slots >= 1 -> sotf_inv_full
+  give myq5_haemalchemy_vol_2 1
+  ifnot var progress >= 66 -> sotf_lab_shelf_adv
+  objbox myq5_haemalchemy_vol_2 "You pull Haemalchemy volume 2 from the laboratory bookshelf."
+  end
+
+sotf_lab_shelf_adv:
+  set progress 66
+  objbox myq5_haemalchemy_vol_2 "You recover Haemalchemy volume 2! Head into Darkmeyer wearing your Vyre noble outfit and locate the Arboretum."
+  end
+
+sotf_shelf_have:
+  mes "You already have Haemalchemy volume 2."
+  end
+
+sotf_shelf_nothing:
+  mes "Dusty alchemical treatises line the shelves."
+  end
+
+sotf_read_haem2:
+  mesbox "Haemalchemy Volume 2: Bind a ruby to a Silver sickle (b), enchant it with Level-3 Enchant, carve a Blisterwood sickle from Blisterwood logs with a knife, and attach it to an Ivandis flail to forge the Blisterwood flail."
+  end
+
+sotf_arboretum_shelves:
+  ifnot var progress >= 66 -> sotf_shelf_nothing
+  ifnot worn vyrelord_torso & worn vyrelord_legs & worn vyrelord_shoes -> sotf_need_disguise
+  if owns myq5_arboretum_note -> sotf_arb_have_note
+  ifnot slots >= 1 -> sotf_inv_full
+  give myq5_arboretum_note 1
+  ifnot var progress >= 74 -> sotf_arb_adv
+  objbox myq5_arboretum_note "You find an Old note describing the Arboretum valve mechanism."
+  end
+
+sotf_arb_adv:
+  set progress 74
+  objbox myq5_arboretum_note "You find an Old note! Turn both Arboretum valves to clear the path to the Blisterwood tree."
+  end
+
+sotf_arb_have_note:
+  mes "You already have the Arboretum Old note."
+  end
+
+sotf_read_arb_note:
+  mesbox "Old Note: Turn both the south and north Arboretum valves to vent the guardian mist sealing the Blisterwood tree."
+  end
+
+sotf_valve_south:
+  ifnot var progress >= 74 -> sotf_valve_locked
+  set sotf_valve_s 1
+  mes "You turn the southern Arboretum valve. Steam hisses from the conduits."
+  goto sotf_valve_check
+
+sotf_valve_north:
+  ifnot var progress >= 74 -> sotf_valve_locked
+  set sotf_valve_n 1
+  mes "You turn the northern Arboretum valve. The mist around the Blisterwood tree clears!"
+  goto sotf_valve_check
+
+sotf_valve_check:
+  ifnot var sotf_valve_s == 1 -> end
+  ifnot var sotf_valve_n == 1 -> end
+  set myq5_puzzle_completed 1
+  ifnot var progress >= 78 -> sotf_valve_adv
+  end
+
+sotf_valve_adv:
+  set progress 78
+  mes "The Arboretum seal opens! You can now chop Blisterwood logs from the Blisterwood tree."
+  end
+
+sotf_valve_locked:
+  mes "Search the Arboretum shelves before tampering with the valves."
+  end
+
+sotf_need_disguise:
+  mes "You must wear your full Vyre noble outfit (top, legs, and shoes) to move freely inside Darkmeyer!"
+  end
+
+sotf_chop_blisterwood:
+  if status quest_sinsofthefather done -> sotf_chop_do
+  ifnot var progress >= 78 -> sotf_chop_locked
+  ifnot worn vyrelord_torso & worn vyrelord_legs & worn vyrelord_shoes -> sotf_need_disguise
+  goto sotf_chop_do
+
+sotf_chop_do:
+  ifnot stat woodcutting >= 62 -> sotf_need_wc
+  ifnot carries sotf_axes -> sotf_need_axe
+  ifnot slots >= 1 -> sotf_inv_full
+  give blisterwood_logs 1
+  xp woodcutting 76
+  if var progress == 78 -> sotf_chop_adv
+  mes "You chop a set of Blisterwood logs from the ancient tree."
+  end
+
+sotf_chop_adv:
+  set progress 80
+  mes "You chop Blisterwood logs from the ancient tree! Forge the Blisterwood flail and confront Damien Leucurte in Slepe Manor."
+  end
+
+sotf_chop_locked:
+  mes "Clear the Arboretum valves before chopping the Blisterwood tree."
+  end
+
+sotf_need_wc:
+  mes "You need level 62 Woodcutting to chop the Blisterwood tree."
+  end
+
+sotf_need_axe:
+  mes "You need an axe to chop the Blisterwood tree."
+  end
+
+sotf_craft_ruby_sickle:
+  ifnot stat crafting >= 56 -> sotf_need_cra
+  ifnot has chisel 1 -> sotf_need_chisel
+  take ruby 1
+  take silver_sickle_blessed 1
+  give silver_sickle_ruby 1
+  xp crafting 26
+  mes "You socket the cut ruby into the blessed silver sickle, crafting a Ruby sickle (b)."
+  end
+
+sotf_enchant_ruby_sickle:
+  ifnot stat magic >= 49 -> sotf_need_mag
+  take cosmicrune 1
+  take silver_sickle_ruby 1
+  give silver_sickle_ruby_enchanted 1
+  xp magic 59
+  mes "You enchant the blade with ruby magic, creating an Enchanted ruby sickle (b)!"
+  end
+
+sotf_fletch_blisterwood_sickle:
+  ifnot stat fletching >= 60 -> sotf_need_fle
+  ifnot has silver_sickle_ruby_enchanted 1 -> sotf_need_ruby_sickle
+  take blisterwood_logs 1
+  take silver_sickle_ruby_enchanted 1
+  give blisterwood_sickle 1
+  xp fletching 82
+  mes "You carve the Blisterwood logs around the Enchanted ruby sickle (b), creating a Blisterwood sickle!"
+  end
+
+sotf_forge_blisterwood_flail:
+  ifnot var progress >= 80 -> sotf_flail_not_yet
+  ifnot stat attack >= 50 & stat slayer >= 50 -> sotf_flail_stats
+  take blisterwood_sickle 1
+  take ivandis_flail 1
+  give blisterwood_flail 1
+  ifnot var progress >= 82 -> sotf_flail_adv
+  objbox blisterwood_flail "You bind the Blisterwood sickle to the Ivandis flail, forging the mighty Blisterwood flail!"
+  end
+
+sotf_flail_adv:
+  set progress 82
+  objbox blisterwood_flail "You forge the Blisterwood flail! Confront Damien Leucurte upstairs in Slepe Manor."
+  end
+
+sotf_need_cra:
+  mes "You need level 56 Crafting to craft a Ruby sickle (b)."
+  end
+
+sotf_need_chisel:
+  mes "You need a chisel to set the ruby into the silver sickle."
+  end
+
+sotf_need_mag:
+  mes "You need level 49 Magic to enchant the Ruby sickle (b)."
+  end
+
+sotf_need_fle:
+  mes "You need level 60 Fletching to carve a Blisterwood sickle."
+  end
+
+sotf_need_ruby_sickle:
+  mes "You need an Enchanted ruby sickle (b) to fletch a Blisterwood sickle."
+  end
+
+sotf_flail_not_yet:
+  mes "Harvest Blisterwood logs from the Darkmeyer Arboretum first."
+  end
+
+sotf_flail_stats:
+  mes "You need 50 Attack and 50 Slayer to forge and wield the Blisterwood flail."
+  end
+
+# ---------- Act 4: Damien Leucurte Boss Fight ----------
+
+sotf_damien_talk:
+  if var progress == 84 -> sotf_damien_respawn
+  ifnot var progress >= 82 -> sotf_damien_early
+  player "Damien Leucurte! Your reign of terror over Slepe ends today!"
+  npc "A mortal waving a wooden toy? Let me bleed you dry!"
+  set progress 84
+  spawn myq5_damien_combat 3716 3358 1
+  mes "Damien Leucurte attacks! Wield your Blisterwood flail!"
+  end
+
+sotf_damien_respawn:
+  if npc_near myq5_damien_combat 15 -> sotf_damien_busy
+  spawn myq5_damien_combat 3716 3358 1
+  mes "Damien Leucurte strikes again!"
+  end
+
+sotf_damien_busy:
+  npc "Fight me, mortal!"
+  end
+
+sotf_damien_early:
+  npc "You dare disturb my manor without even a proper weapon? Begone!"
+  end
+
+sotf_damien_hit:
+  if worn blisterwood_flail -> end
+  if worn ivandis_flail -> end
+  nohit
+  mes "Only a Blisterwood or Ivandis flail can pierce Damien Leucurte's defences!"
+  end
+
+sotf_damien_killed:
+  ifnot var progress == 84 -> end
+  set progress 86
+  mes "Damien Leucurte collapses into dust! Speak with Veliaf Hurtz here in Slepe Manor."
+  end
+
+sotf_veliaf_manor:
+  if var progress >= 120 -> sotf_veliaf_manor_remind
+  ifnot var progress == 86 -> sotf_veliaf_manor_remind
+  player "Veliaf! Damien Leucurte is dead!"
+  npc "We have no time to celebrate! Vanstrom Klause has ambushed Safalaan and the Myreque at the Icyene Graveyard! Hurry south with your Blisterwood flail!"
+  set progress 120
+  end
+
+sotf_veliaf_manor_remind:
+  npc "Hurry to the Icyene Graveyard south of Ver Sinhaza and confront Vanstrom Klause!"
+  end
+
+# ---------- Act 5: Vanstrom Klause 2-Phase Final Boss ----------
+
+sotf_vanstrom_offer:
+  npc "Vanstrom Klause is holding the graveyard! Equip your Blisterwood flail and beware his Darkness gaze, Acidic Bloodveld, Blood Orb, and final Lightning storm!"
+  menu "Confront Vanstrom Klause?"
+    "Confront Vanstrom Klause!" -> sotf_launch_vanstrom_p1
+    "Give me a moment to prepare." -> end
+
+sotf_vanstrom_reenter:
+  npc "Vanstrom Klause still stands in the Icyene Graveyard! Ready to face him again?"
+  menu "Confront Vanstrom Klause?"
+    "Confront Vanstrom Klause!" -> sotf_launch_vanstrom_p1
+    "Not yet." -> end
+
+sotf_vanstrom_p2_reenter:
+  npc "Vanstrom Klause is enraged and calling down dark lightning! Ready to finish him?"
+  menu "Finish Vanstrom Klause?"
+    "Finish Vanstrom Klause!" -> sotf_launch_vanstrom_p2
+    "Not yet." -> end
+
+sotf_launch_vanstrom_p1:
+  set progress 124
+  set sotf_vanstrom_spec 0
+  tele 3705 3189 0
+  spawn myq5_vanstrom_combat 3705 3194 0
+  mes "Vanstrom Klause descends into the Icyene Graveyard! Wield your Blisterwood flail!"
+  end
+
+sotf_launch_vanstrom_p2:
+  set progress 126
+  set sotf_vanstrom_spec 0
+  tele 3705 3189 0
+  spawn myq5_vanstrom_combat_enrage 3705 3194 0
+  mes "Vanstrom Klause crackles with dark lightning!"
+  end
+
+sotf_vanstrom_p1_hit:
+  if worn blisterwood_flail -> sotf_vanstrom_p1_spec
+  nohit
+  mes "Only the Blisterwood flail can harm Vanstrom Klause!"
+  end
+
+sotf_vanstrom_p1_spec:
+  if var sotf_vanstrom_spec == 0 -> sotf_vs_darkness
+  if var sotf_vanstrom_spec == 1 -> sotf_vs_bloodveld
+  if var sotf_vanstrom_spec == 2 -> sotf_vs_blood_orb
+  set sotf_vanstrom_spec 0
+  end
+
+sotf_vs_darkness:
+  set sotf_vanstrom_spec 1
+  mes "Vanstrom Klause shouts: 'Stare into darkness!' Look away!"
+  queue 3 sotf_vs_darkness_hit
+  end
+
+sotf_vs_darkness_hit:
+  ifnot in sotf_vanstrom_arena -> end
+  ifnot var progress == 124 -> end
+  damage 20
+  mes "Vanstrom Klause's dark gaze sears your mind!"
+  end
+
+sotf_vs_bloodveld:
+  set sotf_vanstrom_spec 2
+  spawn myq5_vanstrom_bloodveld 3703 3192 0
+  mes "Vanstrom Klause shouts: 'My pet will feast on your blood!' An Acidic Bloodveld spawns!"
+  end
+
+sotf_bloodveld_killed:
+  mes "You destroy the Acidic Bloodveld before it can explode!"
+  end
+
+sotf_vs_blood_orb:
+  set sotf_vanstrom_spec 3
+  mes "Vanstrom Klause shouts: 'Blood will be spilled!' A volatile Blood Orb forms nearby!"
+  queue 3 sotf_vs_blood_orb_hit
+  end
+
+sotf_vs_blood_orb_hit:
+  ifnot in sotf_vanstrom_arena -> end
+  ifnot var progress == 124 -> end
+  damage 22
+  mes "The Blood Orb detonates in a burst of crimson energy!"
+  end
+
+sotf_vanstrom_p1_killed:
+  ifnot var progress == 124 -> end
+  despawn myq5_vanstrom_bloodveld
+  set progress 126
+  set sotf_vanstrom_spec 0
+  spawn myq5_vanstrom_combat_enrage 3705 3194 0
+  mes "Vanstrom Klause roars: 'You think you've won?!' Dark lightning tears across the graveyard!"
+  end
+
+sotf_vanstrom_p2_hit:
+  if worn blisterwood_flail -> sotf_vanstrom_p2_lightning
+  nohit
+  mes "Only the Blisterwood flail can pierce Vanstrom Klause's enraged form!"
+  end
+
+sotf_vanstrom_p2_lightning:
+  mes "Dark shadows crackle beneath your feet as lightning bolts strike the graveyard!"
+  queue 2 sotf_vs_lightning_hit
+  end
+
+sotf_vs_lightning_hit:
+  ifnot in sotf_vanstrom_arena -> end
+  ifnot var progress == 126 -> end
+  damage 18
+  mes "A bolt of dark lightning strikes you!"
+  end
+
+sotf_vanstrom_p2_killed:
+  ifnot var progress == 126 -> end
+  despawn myq5_vanstrom_bloodveld
+  set progress 130
+  tele 3705 3187 0
+  mesbox "Vanstrom Klause shatters into dark mist at last! Speak with Veliaf Hurtz here at the Icyene Graveyard."
+  end
+
+# ---------- Finale: Completion, Tome of Experience (3x 15k XP) & Hallowed Sepulchre ----------
+
+sotf_veliaf_finish:
+  ifnot var progress == 130 -> sotf_veliaf_done
+  ifnot slots >= 1 -> sotf_inv_full
+  player "Veliaf, Vanstrom Klause is finally dead!"
+  npc "You avenged every fallen member of the Myreque. Though Safalaan was taken and our losses are heavy, Darkmeyer now lies open to you."
+  npc "Take this Tome of Experience (3x 15,000 XP in any skill of level 60 or higher). You now have full access to Darkmeyer, the Vyrewatch Sentinels, and the Hallowed Sepulchre!"
+  give myq5_xp_tome 1
+  set ivan_strom_location 2
+  complete
+  end
+
+sotf_veliaf_done:
+  npc "Darkmeyer, the Vyrewatch Sentinels, and the Hallowed Sepulchre stand open to you, hero of the Myreque."
+  end
+
+sotf_tome_read:
+  if var myq5_xp_reward >= 3 -> sotf_tome_empty
+  mesbox "The Tome of Experience holds 3 chapters worth 15,000 XP each in any skill of level 60 or higher."
+  menu "Choose a skill for 15,000 XP (requires level 60)"
+    "Woodcutting" -> sotf_tome_wc
+    "Fletching" -> sotf_tome_fle
+    "Agility" -> sotf_tome_agi
+    "Slayer" -> sotf_tome_slay
+    "Cancel" -> end
+
+sotf_tome_wc:
+  ifnot stat woodcutting >= 60 -> sotf_tome_need_60
+  xp woodcutting 15000
+  goto sotf_tome_step
+
+sotf_tome_fle:
+  ifnot stat fletching >= 60 -> sotf_tome_need_60
+  xp fletching 15000
+  goto sotf_tome_step
+
+sotf_tome_agi:
+  ifnot stat agility >= 60 -> sotf_tome_need_60
+  xp agility 15000
+  goto sotf_tome_step
+
+sotf_tome_slay:
+  ifnot stat slayer >= 60 -> sotf_tome_need_60
+  xp slayer 15000
+  goto sotf_tome_step
+
+sotf_tome_step:
+  add myq5_xp_reward 1
+  if var myq5_xp_reward >= 3 -> sotf_tome_finish
+  mes "You absorb 15,000 experience from the Tome of Experience!"
+  end
+
+sotf_tome_finish:
+  take myq5_xp_tome 1
+  mes "You absorb the final 15,000 experience from the Tome of Experience, and it crumbles to dust."
+  end
+
+sotf_tome_empty:
+  take myq5_xp_tome 1
+  mes "The Tome of Experience has no remaining chapters."
+  end
+
+sotf_tome_need_60:
+  mes "You need at least level 60 in that skill to read this chapter."
+  end
+
+sotf_sepulchre_enter:
+  ifnot status quest_sinsofthefather done -> sotf_sepulchre_locked
+  ifnot stat agility >= 52 -> sotf_sepulchre_agi
+  tele 2399 5969 0
+  mes "You enter the Hallowed Sepulchre beneath Darkmeyer."
+  end
+
+sotf_sepulchre_locked:
+  mes "You must complete Sins of the Father before entering the Hallowed Sepulchre."
+  end
+
+sotf_sepulchre_agi:
+  mes "You need level 52 Agility to enter the Hallowed Sepulchre."
+  end
+
+sotf_sepulchre_exit:
+  tele 3654 3383 0
+  mes "You climb out of the Hallowed Sepulchre back into Darkmeyer."
+  end
+
+sotf_inv_full:
+  mes "You don't have enough free inventory space."
+  end

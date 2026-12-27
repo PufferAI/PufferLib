@@ -1,0 +1,403 @@
+# Tears of Guthix. Dialogue: wiki Transcript:Tears of Guthix, Transcript:Juna.
+# Mechanics: cache varbit tog_juna_bowl (451, varp 449 tog_minigame bits 0..1): 0 unstarted, 1 started (mine magic stone & carve bowl),
+# 2 complete (1 QP, 1,000 Crafting XP, Tears of Guthix minigame unlocked). Multiloc tog_juna (3193: 0/1 -> tog_juna_1op, 2/3 ->
+# tog_juna_2ops), multinpc tog_light_creature (401: 0 -> tog_light_creature_noop, default -> tog_light_creature_op with Attract).
+# Lumbridge Swamp Caves entrance (goblin_cave_entrance 5947, cache varbit swamp_caves_roped_entrance 279): tie rope permanently, need lit
+# light source to climb down. Post-quest minigame engine lives in ocean/osrs/world/world_tog.h (QE_TOG: check, start, collect).
+quest quest_tearsofguthix
+var tog_played_at 32
+var tog_last_xp 32
+var tog_eligible 3
+var tog_wall 4
+var tog_pos 6
+export tog_collecting tog_minigame_collecting
+export tog_tears tog_tears_collected
+export tog_qp_prev tog_qp_before_return
+export tog_countdown tog_countdown
+export tog_max_tears tog_max_tears_collected
+export tog_played_at tog_played_at
+export tog_last_xp tog_last_xp
+export tog_eligible tog_eligible
+export tog_wall tog_wall
+export tog_pos tog_pos
+export swamp_caves_roped swamp_caves_roped_entrance
+
+world rope tinderbox chisel sapphire swamp_tar bullseye_lantern_nolens bullseye_lantern_empty bullseye_lantern_unlit bullseye_lantern_lit
+world tog_sapphire_lantern_empty tog_sapphire_lantern_unlit tog_sapphire_lantern_lit
+world bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+world lit_black_candle lit_candle torch_lit oil_lamp_lit candle_lantern_lit candle_lantern_black_lit oil_lantern_lit cave_goblin_mining_helmet_lit
+
+objset tog_pickaxes bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+objset tog_lights lit_black_candle lit_candle torch_lit oil_lamp_lit candle_lantern_lit candle_lantern_black_lit oil_lantern_lit bullseye_lantern_lit tog_sapphire_lantern_lit cave_goblin_mining_helmet_lit
+
+area tog_chasm 3212 9486 3264 9536 2
+area tog_south 3212 9486 3240 9506 2
+
+on useloc rope goblin_cave_entrance -> tog_tie_rope
+on oploc goblin_cave_entrance "Climb-down" -> tog_climb_hole
+on oploc tog_climbing_rocks_up "Climb" -> tog_rocks_up
+on oploc tog_climbing_rocks_down "Climb" -> tog_rocks_down
+on oploc tog_juna_1op "Talk-to" -> tog_juna_talk
+on oploc tog_juna_2ops "Talk-to" -> tog_juna_talk
+on oploc tog_juna_2ops "Story" -> tog_juna_story
+on useloc tog_stone tog_juna_1op -> tog_juna_stone
+on useloc tog_stone tog_juna_2ops -> tog_juna_stone
+on useloc tog_bowl tog_juna_1op -> tog_juna_talk
+on opnpc tog_light_creature_op "Attract" ap -> tog_lc
+on usenpc tog_sapphire_lantern_lit tog_light_creature_op ap -> tog_lc
+on usenpc tog_sapphire_lantern_unlit tog_light_creature_op ap -> tog_lc_unlit
+on usenpc tog_sapphire_lantern_empty tog_light_creature_op ap -> tog_lc_unlit
+on usenpc bullseye_lantern_lit tog_light_creature_op ap -> tog_lc_wrong
+on oploc tog_blue_stone_rocks1 "Mine" -> tog_mine_stone
+on oploc tog_blue_stone_rocks2 "Mine" -> tog_mine_stone
+on oploc tog_blue_stone_rocks3 "Mine" -> tog_mine_stone
+on useheld chisel tog_stone -> tog_carve_bowl
+on oploc tog_weepingwall "Collect-from" -> tog_collect
+on useloc tog_bowl tog_weeping_wall_good_r -> tog_wall_use
+on useloc tog_bowl tog_weeping_wall_bad_r -> tog_wall_use
+on useloc tog_bowl tog_weeping_wall_off_r -> tog_wall_use
+on useloc tog_bowl tog_weeping_wall_good_l -> tog_wall_use
+on useloc tog_bowl tog_weeping_wall_bad_l -> tog_wall_use
+on useloc tog_bowl tog_weeping_wall_off_l -> tog_wall_use
+
+# ---- Lumbridge Swamp Caves entrance ----
+
+tog_tie_rope:
+  if var swamp_caves_roped_entrance == 1 -> tog_rope_already
+  take rope 1
+  set swamp_caves_roped_entrance 1
+  objbox rope "You tie the rope to the top of the entrance and throw it down."
+  end
+
+tog_rope_already:
+  mesbox "There is already a rope tied to the entrance."
+  end
+
+tog_climb_hole:
+  if var swamp_caves_roped_entrance == 0 -> tog_hole_no_rope
+  ifnot carries tog_lights -> tog_hole_dark
+  traverse
+  end
+
+tog_hole_no_rope:
+  mesbox "There is a sheer drop below the hole. You will need a rope."
+  end
+
+tog_hole_dark:
+  mes "It's too dark in there. You'll need a light source."
+  end
+
+# ---- Chasm climbing rocks ----
+
+tog_rocks_up:
+  if side west -> tog_rocks_up_e
+  delay 2
+  tele_rel -2 0
+  end
+
+tog_rocks_up_e:
+  delay 2
+  tele_rel 2 0
+  end
+
+tog_rocks_down:
+  if side west -> tog_rocks_down_e
+  mes "You could climb down here, but it is too uneven to climb up."
+  end
+
+tog_rocks_down_e:
+  delay 2
+  tele_rel 2 0
+  end
+
+# ---- Juna ----
+
+tog_juna_talk:
+  if var dttd_main == 6 -> dttd_juna
+  if var dttd_main == 7 -> dttd_juna
+  if var progress == 1 -> tog_juna_stage1
+  if var progress >= 2 -> tog_juna_done
+  npc tog_juna_dummy "Tell me... a story..."
+  goto tog_juna_m0
+
+tog_juna_m0:
+  menu "Select an Option"
+    "Okay..." -> tog_juna_start_ask
+    "A story?" -> tog_juna_a_story
+    "You tell me a story." -> tog_juna_tell_me
+    "Not now." -> tog_juna_not_now
+
+tog_juna_not_now:
+  player "Not now."
+  end
+
+tog_juna_a_story:
+  player "A story?"
+  npc tog_juna_dummy "I have been waiting here three thousand years, guarding the Tears of Guthix. I serve my master faithfully, but I am bored."
+  npc tog_juna_dummy "An adventurer such as yourself must have many tales to tell. If you can entertain me, I will let you into the cave for a time."
+  npc tog_juna_dummy "The more I enjoy your story, the more time I will give you in the cave."
+  npc tog_juna_dummy "Then you can drink of the power of balance, which will make you stronger in whatever area you are weakest."
+  menu "Select an Option"
+    "Okay..." -> tog_juna_start_ask
+    "What are the Tears of Guthix?" -> tog_juna_lore_m0
+    "Not now." -> tog_juna_not_now
+
+tog_juna_tell_me:
+  player "You tell me a story."
+  menu "Select an Option"
+    "Tell me about the Tears of Guthix." -> tog_juna_lore_m0
+    "Tell me a new story." -> tog_juna_new_story
+
+tog_juna_new_story:
+  player "Tell me a new story."
+  npc tog_juna_dummy "I have already told you my story, and you have not told me yours!"
+  npc tog_juna_dummy "Tell me... a story..."
+  goto tog_juna_m0
+
+tog_juna_lore_m0:
+  player "What are the Tears of Guthix?"
+  npc tog_juna_dummy "The Third Age of the world was a time of great conflict, of destruction never seen before or since, when all the gods save Guthix warred for control."
+  npc tog_juna_dummy "The colossal Wyrms, of whom today's dragons are a pale reflection, turned all the sky to fire, while on the ground armies of foot soldiers, goblins and trolls and humans, filled the valleys and plains with blood."
+  npc tog_juna_dummy "In time the noise of the conflict woke Guthix from His deep slumber, and He rose and stood in the centre of the battlefield so that the splendour of His wrath filled the world, and He called for the conflict to cease!"
+  npc tog_juna_dummy "Silence fell, for the gods knew that none could challenge the power of the mighty Guthix -- for His power is that of nature itself, to which all other things are subject, in the end."
+  npc tog_juna_dummy "Guthix reclaimed that which had been stolen from Him, and went back underground to return to His sleep and continue to draw the world's power into Himself."
+  npc tog_juna_dummy "But on His way into the depths of the earth He sat and rested in this cave; and, thinking of the battle-scarred desert that now stretched from one side of His world to the other, He wept."
+  npc tog_juna_dummy "And so great was His sorrow, and so great was His life-giving power, that the rocks themselves began to weep with Him."
+  npc tog_juna_dummy "Later, Guthix noticed that the rocks continued to weep, and that their tears were infused with a small part of His power."
+  npc tog_juna_dummy "So He set me, His servant, to guard the cave, and He entrusted to me the task of judging who was and was not worthy to access the tears."
+  npc tog_juna_dummy "Tell me... a story..."
+  goto tog_juna_m0
+
+tog_juna_start_ask:
+  player "Okay..."
+  if qp < 43 -> tog_juna_low_qp
+  menu "Start the Tears of Guthix quest?"
+    "Yes." -> tog_juna_start_yes
+    "No." -> tog_juna_start_no
+
+tog_juna_low_qp:
+  npc tog_juna_dummy "You have not had enough adventures to tell me a story."
+  mesbox "You need at least 43 Quest Points to start Tears of Guthix."
+  end
+
+tog_juna_start_no:
+  player "Actually, I don't really have one."
+  npc tog_juna_dummy "Hmm. Maybe you should come back when you do."
+  end
+
+tog_juna_start_yes:
+  mesbox "You tell Juna some stories of your adventures."
+  if status quest_losttribe done -> tog_story_tlt_0
+  if status quest_dragonslayer1 done -> tog_story_ds1_0
+  if status quest_cooksassistant done -> tog_story_cook_0
+  player "... and I was rewarded for all my help."
+  goto tog_juna_start_after
+
+tog_story_tlt_0:
+  player "... So Sigmund was dismissed, and the duke and ruler of the cave goblins signed a peace treaty."
+  npc tog_juna_dummy "The Dorgeshuun goblins have been good neighbors during my vigil here. They are a timid race, but not cowardly, and I am glad they have the peace they desire."
+  goto tog_juna_start_after
+
+tog_story_ds1_0:
+  player "... So with Elvarg the dragon dead, the master of the Champions' Guild let me in, and I was able to wear Rune Plate!"
+  goto tog_juna_start_after
+
+tog_story_cook_0:
+  player "... and in the end I found all the ingredients, so the Duke of Lumbridge had a birthday cake after all."
+  npc tog_juna_dummy "Ah, a happy ending. It would not be good for such an anniversary to go unmarked."
+  goto tog_juna_start_after
+
+tog_juna_start_after:
+  npc tog_juna_dummy "Your stories have entertained me. I will let you into the cave for a short time."
+  npc tog_juna_dummy "But first you will need to make a bowl in which to collect the tears."
+  npc tog_juna_dummy "There is a cave on the south side of the chasm that is similarly infused with the power of Guthix. The stone in that cave is the only substance that can catch the Tears of Guthix."
+  npc tog_juna_dummy "Mine some stone from that cave, make it into a bowl, and bring it to me, and then I will let you catch the Tears."
+  set progress 1
+  end
+
+tog_juna_stage1:
+  npc tog_juna_dummy "Before you can collect the Tears of Guthix you must make a bowl out of the stone in the cave on the south of the chasm."
+  if has tog_bowl 1 -> tog_juna_turnin
+  menu "Select an Option"
+    "But I don't know how to reach the cave!" -> tog_juna_hint
+    "What are the Tears of Guthix?" -> tog_juna_lore_1
+    "Okay." -> tog_juna_ok
+
+tog_juna_ok:
+  player "Okay."
+  end
+
+tog_juna_hint:
+  player "But I don't know how to reach the cave!"
+  npc tog_juna_dummy "I will tell you the story of the light-creatures."
+  npc tog_juna_dummy "Myriad and beautiful were the creatures and civilizations of the early ages of the world. Gielinor was a work of art, shaped lovingly over the millennia by the creative mind of Guthix."
+  npc tog_juna_dummy "Only the sturdiest races survived the Godwars, and even then only by abandoning their high culture and gearing their societies towards war. Of the more delicate races there is now no trace, and almost no memory."
+  npc tog_juna_dummy "One such race had bodies as fragile as snowflakes, yet they built crystal cities that stood for a thousand years."
+  npc tog_juna_dummy "The wind would whisper through the spires and fill them with sweet harmonies, and the rising sun would shine through the precious gems that studded the towers and create inter plays of light as if rainbows were dancing."
+  npc tog_juna_dummy "Indeed, so marvellous was this light-show at its height that the patterns of light themselves became alive, and great flocks of luminous creatures rode along the gem-cast beams, each drawn to its own colour."
+  npc tog_juna_dummy "The creatures you see floating in this chasm are the last sorry remnants of that age. I do not know how they made their way here and survived to this time, but I am grateful for their company."
+  end
+
+tog_juna_lore_1:
+  player "What are the Tears of Guthix?"
+  npc tog_juna_dummy "The Third Age of the world was a time of great conflict, of destruction never seen before or since, when all the gods save Guthix warred for control."
+  npc tog_juna_dummy "On His way into the depths of the earth Guthix sat and rested in this cave; and, thinking of the battle-scarred desert, He wept, and the rocks began to weep with Him."
+  npc tog_juna_dummy "So He set me, His servant, to guard the cave, and He entrusted to me the task of judging who was and was not worthy to access the tears."
+  end
+
+tog_juna_turnin:
+  player "I have a bowl."
+  npc tog_juna_dummy "I will keep your bowl for you, so that you may collect the tears many times in the future."
+  npc tog_juna_dummy "Now... tell me another story, and I will let you collect the tears for the first time."
+  take tog_bowl 1
+  complete
+  end
+
+tog_juna_stone:
+  npc tog_juna_dummy "Perhaps you should use it with a chisel, rather than with my face."
+  end
+
+# ---- Post-quest Juna & Minigame entry ----
+
+tog_juna_done:
+  if var tog_minigame_collecting == 1 -> tog_juna_busy
+  npc tog_juna_dummy "Tell me... a story..."
+  menu "Select an Option"
+    "Okay..." -> tog_juna_story
+    "What are the Tears of Guthix?" -> tog_juna_lore_1
+    "Not now." -> tog_juna_not_now
+
+tog_juna_busy:
+  npc tog_juna_dummy "Your time in the cave is passing; collect the tears while you can."
+  end
+
+tog_juna_story:
+  if var tog_minigame_collecting == 1 -> tog_juna_busy
+  tog check
+  if var tog_eligible == 1 -> tog_elig_hands
+  if var tog_eligible == 2 -> tog_elig_days
+  if var tog_eligible == 3 -> tog_elig_xp
+  if var tog_eligible == 4 -> tog_elig_both
+  mesbox "You tell Juna some stories of your adventures."
+  player "... so you said you'd look after my bowl for me, and let me access the Tears if I kept telling you stories."
+  npc tog_juna_dummy "I knew that story already, in fact, but I suppose your own perspective of the events is a valid tale in itself."
+  npc tog_juna_dummy "Your stories have entertained me. I will let you into the cave for a short time."
+  npc tog_juna_dummy "Collect as much as you can from the blue streams. If you let in water from the green streams, it will take away from the blue. For Guthix is god of balance, and balance lies in the juxtaposition of opposites."
+  tog start
+  end
+
+tog_elig_hands:
+  npc tog_juna_dummy "Perhaps you should empty your hands before you begin."
+  end
+
+tog_elig_days:
+  npc tog_juna_dummy "It has not been long since your last visit. Come back in a few days."
+  end
+
+tog_elig_xp:
+  npc tog_juna_dummy "I fear you will have no new stories to tell me. Come again when you have had more adventures."
+  mesbox "You cannot enter the cave again until you have gained either one quest point or 100,000 total XP."
+  end
+
+tog_elig_both:
+  npc tog_juna_dummy "Your stories have entertained me. But I will not permit any adventurer to access the tears more than once a week, nor until you have had more adventures."
+  mesbox "You cannot enter the cave again until a week has passed and you have gained either one quest point or 100,000 total XP."
+  end
+
+# ---- Light creature chasm crossing ----
+
+tog_lc:
+  ifnot in tog_chasm -> end
+  ifnot has tog_sapphire_lantern_lit 1 -> tog_lc_no_lantern
+  mes "The light-creature is attracted to your beam and comes towards you..."
+  delay 3
+  if in tog_south -> tog_lc_north
+  tele 3224 9504 2
+  end
+
+tog_lc_north:
+  tele 3227 9526 2
+  end
+
+tog_lc_no_lantern:
+  mes "You need a lit sapphire lantern to attract the light creature."
+  end
+
+tog_lc_unlit:
+  mes "You need to light the sapphire lantern first."
+  end
+
+tog_lc_wrong:
+  mes "The light creature is not interested in that light."
+  end
+
+# ---- Magical rocks & Stone bowl ----
+
+tog_mine_stone:
+  ifnot var progress == 1 -> tog_mine_no_quest
+  if has tog_stone 1 -> tog_mine_have
+  if has tog_bowl 1 -> tog_mine_have_bowl
+  ifnot carries tog_pickaxes -> tog_mine_no_pick
+  if boosted mining < 20 -> tog_mine_low
+  if slots < 1 -> tog_mine_full
+  delay 3
+  give tog_stone 1
+  mes "You manage to mine some stone."
+  end
+
+tog_mine_no_quest:
+  mes "You have no reason to mine these rocks."
+  end
+
+tog_mine_have:
+  mes "You have already mined some stone. You don't need any more."
+  end
+
+tog_mine_have_bowl:
+  mes "You already have a stone bowl."
+  end
+
+tog_mine_no_pick:
+  mes "You need a pickaxe to mine this rock."
+  end
+
+tog_mine_low:
+  mes "You need a Mining level of 20 to mine this rock."
+  end
+
+tog_mine_full:
+  mes "Your inventory is too full to hold any more stone."
+  end
+
+tog_carve_bowl:
+  ifnot var progress == 1 -> tog_carve_no_quest
+  if boosted crafting < 20 -> tog_carve_low
+  delay 1
+  take tog_stone 1
+  give tog_bowl 1
+  mes "You make a stone bowl."
+  end
+
+tog_carve_no_quest:
+  mes "You don't know what to make out of this stone."
+  end
+
+tog_carve_low:
+  mes "You need a Crafting level of 20 to make a stone bowl."
+  end
+
+# ---- Weeping walls ----
+
+tog_collect:
+  if var dttd_main == 7 -> dttd_collect_tears
+  ifnot var tog_minigame_collecting == 1 -> tog_collect_no
+  tog collect
+  end
+
+tog_collect_no:
+  mes "You should speak to Juna before collecting any tears."
+  end
+
+tog_wall_use:
+  mes "Click the weeping wall to collect tears."
+  end

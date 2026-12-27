@@ -1,0 +1,1009 @@
+# The Grand Tree. Dialogue and flow: lostcity-content quest_grandtree (king_narnode, glough, charlie, foreman, shipyardworker, anita,
+# grandtree_black_demon, quest_grandtree.rs2) and areas/area_gnome/scripts/{hazelmere,gnome_glider}.rs2, checked against wiki The Grand
+# Tree. Stages (lostcity quest_grandtree.constant): 10 started, 20 Hazelmere, 30 message relayed, 40 Glough told, 50 prisoner found,
+# 60 prisoner heard, 70 journal, 80 released, 90 lumber order, 100 Charlie's clue, 110 invasion plans, 120 twigs, 130 trapdoor unlocked,
+# 140 black demon defeated, 150 searching for Daconia, then the cache endstate.
+# Views: Narnode is grandtree_narnode_1op (mm2_progress 0), Glough grandtree_glough_visible, Anita gt_anita, the pilot pilot_grand_tree_base,
+# the trapdoor grandtree_trapdoorunder below 130 and grandtree_trapdoortoweropen from 130 (cache multilocs).
+# The tree up to the twig pillars (grandtree_climbtree, shortest-path's Climb-up Tree 2447 edge) wants 25 Agility (lostcity [oploc1,grandtree_climbtree]).
+# Coordinates (lostcity): the foundations under the trapdoor 0_38_154_xx, the cave below the tower trapdoor 0_38_154_59_8 = 2491,9864,0,
+# the demon 0_38_154_47_11 = 2479,9867,0, the jail 3_38_54_32_40 = 2464,3496,3, Karamja 0_45_47_37_50 = 2917,3058,0, the foreman's
+# office 0_46_47_11_25 = 2955,3033,0. Daconia: one of the 15 roots of lostcity daconia_coords (0_38_154_*), drawn once at stage 150.
+# DEVIATIONS: the twig pillars (lostcity 2_38_54_53..56_11) have no placement in world.bin, so a twig is placed by dropping it on its pillar
+# tile or the walkable tile south of it (T U Z O at x 2485..2488, y 3467, plane 2: the pillar tiles themselves are walled in the current cache,
+# so standing on them is impossible); the stronghold gate guards and Femi's cart (stages 80-90) are not modelled; Narnode's
+# cutscene walks are pages; the foreman's wrong answers end the talk without his attack; Glough's arrest skips the guard walk.
+# Rewards: wiki The Grand Tree, Rewards: 5 QP, 7,900 Agility, 18,400 Attack, 2,150 Magic XP (cache row).
+quest quest_grandtree
+var gt_tw_t 1
+var gt_tw_u 1
+var gt_tw_z 1
+var gt_tw_o 1
+var gt_root 4
+var gt_pass 2
+world coins
+area gt_jail 2464 3496 2464 3496 3
+area gt_pillar_t 2485 3466 2485 3467 2
+area gt_pillar_u 2486 3466 2486 3467 2
+area gt_pillar_z 2487 3466 2487 3467 2
+area gt_pillar_o 2488 3466 2488 3467 2
+
+on talk grandtree_narnode_1op -> gt_narnode
+on talk grandtree_hazelmere -> gt_hazelmere
+on talk grandtree_glough_visible -> gt_glough
+on talk grandtree_charlie ap -> gt_charlie
+on oploc grandtree_climbtree "Climb-up" -> gt_climbtree
+on oploc grandtree_cupboardclosed "Open" -> gt_cupboard
+on talk pilot_grand_tree_base -> gt_pilot
+on oploc grandtree_fencegate_l "Open" -> gt_shipyard_gate
+on oploc grandtree_fencegate_r "Open" -> gt_shipyard_gate
+on talk grandtree_foreman -> gt_foreman
+on talk gt_anita -> gt_anita
+on useloc grandtree_gloughskey grandtree_chestclosed -> gt_chest
+on oploc grandtree_chestclosed "Open" -> gt_chest_locked
+on opheld grandtree_twigt "Drop" -> gt_twig_t
+on opheld grandtree_twigu "Drop" -> gt_twig_u
+on opheld grandtree_twigz "Drop" -> gt_twig_z
+on opheld grandtree_twigo "Drop" -> gt_twig_o
+on oploc grandtree_trapdoorunder "Open" -> gt_trapdoor_shut
+on oploc grandtree_trapdoortoweropen "Climb-down" -> gt_trapdoor
+on kill grandtree_blackdemon -> gt_demon_dead
+on oploc largeroot_gnome "Search" at 2456 9886 0 -> gt_root_1
+on oploc largeroot2_gnome "Search" at 2457 9881 0 -> gt_root_2
+on oploc largeroot2_gnome "Search" at 2455 9874 0 -> gt_root_3
+on oploc largeroot2_gnome "Search" at 2439 9881 0 -> gt_root_5
+on oploc largeroot_gnome "Search" at 2443 9878 0 -> gt_root_4
+on oploc largeroot2_gnome "Search" at 2444 9893 0 -> gt_root_6
+on oploc largeroot_gnome "Search" at 2452 9893 0 -> gt_root_7
+on oploc largeroot2_gnome "Search" at 2465 9891 0 -> gt_root_8
+on oploc largeroot2_gnome "Search" at 2468 9890 0 -> gt_root_9
+on oploc largeroot_gnome "Search" at 2467 9896 0 -> gt_root_10
+on oploc largeroot_gnome "Search" at 2473 9897 0 -> gt_root_11
+on oploc largeroot2_gnome "Search" at 2481 9904 0 -> gt_root_12
+on oploc largeroot_gnome "Search" at 2485 9885 0 -> gt_root_13
+on oploc largeroot_gnome "Search" at 2490 9889 0 -> gt_root_14
+on oploc largeroot2_gnome "Search" at 2467 9872 0 -> gt_root_15
+on oploc largeroot_gnome "Search" -> gt_root_none
+on oploc largeroot2_gnome "Search" -> gt_root_none
+
+gt_narnode:
+  if status quest_grandtree done -> gt_narnode_done
+  if var progress == 150 -> gt_narnode_daconia
+  if var progress == 140 -> gt_narnode_demon
+  if var progress == 130 -> gt_narnode_130
+  if var progress == 120 -> gt_narnode_120
+  if var progress == 110 -> gt_narnode_plans
+  if var progress == 100 -> gt_narnode_100
+  if var progress == 90 -> gt_narnode_90
+  if var progress == 80 -> gt_narnode_80
+  if var progress == 70 -> gt_narnode_70
+  if var progress == 60 -> gt_narnode_60
+  if var progress == 50 -> gt_narnode_50
+  if var progress == 40 -> gt_narnode_40
+  if var progress == 30 -> gt_narnode_30
+  if var progress == 20 -> gt_narnode_20
+  if var progress == 10 -> gt_narnode_10
+  npc "Welcome Traveller. I am King Narnode. It's nice to see an outsider."
+  player "Hi! It seems to be a busy settlement."
+  npc "For now."
+  menu
+    "You seem worried, what's up?" -> gt_narnode_worried
+    "I'll be off now." -> gt_narnode_off
+
+gt_narnode_off:
+  player "I'll be off now."
+  npc "Enjoy your stay with us. There are many things to see in my kingdom."
+  end
+
+gt_narnode_worried:
+  player "You seem worried, what's up?"
+  npc "Traveller, Can I speak to you in strictest confidence?"
+  player "Of course sire."
+  npc "Not here, follow me."
+  player "So what is this place?"
+  npc "These, my friend, are the foundations of the stronghold."
+  player "They look like roots to me."
+  npc "Not just any roots Traveller! These were created by gnome mages eons ago, since then they have grown to become a mighty stronghold!"
+  player "Impressive. What exactly is the problem?"
+  npc "In the last two months our tree guardians have reported continuing deterioration of the Grand Tree's health. I've never seen this before! It could be the end for us all!"
+  player "You mean the tree is ill?"
+  npc "In effect yes. Would you be willing to help us discover what is happening to the tree?"
+  menu
+    "I'm sorry, I don't want to get involved." -> gt_narnode_decline
+    "I'd be happy to help!" -> gt_narnode_help
+
+gt_narnode_decline:
+  player "I'm sorry, I don't want to get involved."
+  npc "I understand Traveller. Please keep this to yourself."
+  player "Of course."
+  end
+
+gt_narnode_help:
+  player "I'd be happy to help!"
+  npc "Thank Guthix for your arrival!"
+  npc "The first task is to find out what's killing the tree."
+  player "Do you have an idea?"
+  npc "My top tree guardian, Glough, believes it's human sabotage. I'm not so sure! The only way to know for sure is to talk to Hazelmere."
+  player "Who's Hazelmere?"
+  npc "Hazelmere is one of the mages that created the Grand Tree! He is the only one that has survived from that time. Take this bark sample to him, he will be able to help!"
+  ifnot slots >= 2 -> gt_narnode_space
+  objbox grandtree_barksample "The king has given you a sample of bark."
+  npc "The mage only talks in the old tongue, you'll need this."
+  objbox grandtree_translationbook "The king has given you a translation book."
+  player "What is it?"
+  npc "It's a translation book, you'll need it to translate what Hazelmere says. Do that carefully! His words are our only hope! You'll find his dwellings high upon a towering hill, on an island east of Yanille."
+  set progress 10
+  give grandtree_barksample 1
+  give grandtree_translationbook 1
+  end
+
+gt_narnode_space:
+  npc "Hmm. Looks like you can't carry anymore. Put a couple of things down and come back to me."
+  end
+
+gt_narnode_10:
+  npc "Traveler, any word from Hazelmere?"
+  player "Not yet."
+  npc "Hazelmere lives on an island just south of the Khazard Fight Arena. Give him the sample and translate his reply."
+  npc "I just hope he can help us in our hour of need!"
+  end
+
+gt_narnode_20:
+  player "Hello again, your highness."
+  npc "Hello Traveller, did you speak to Hazelmere?"
+  player "Yes! I managed to find him."
+  npc "Do you understand what he said?"
+  menu
+    "I think so!" -> gt_answer
+    "No, I need to go back." -> gt_answer_back
+
+gt_answer_back:
+  player "No, I need to go back."
+  npc "Time is of the essence Traveller!"
+  end
+
+gt_answer:
+  player "I think so!"
+  npc "So what did he say?"
+  menu
+    "King Narnode must be stopped, he is a madman!" -> gt_b2_wrong
+    "Praise be to the great Zamorak!" -> gt_b2_wrong
+    "Do you have any bread? I do like bread." -> gt_b2_wrong
+    "The time has come to attack!" -> gt_b2_wrong
+    "None of the above." -> gt_b2_right
+
+gt_b2_right:
+  menu
+    "The tree is fine, you have nothing to fear." -> gt_b3_wrong
+    "You must come and see me!" -> gt_b3_wrong
+    "The tree needs watering as there has been drought." -> gt_b3_wrong
+    "Grave danger lies ahead, only the bravest will linger." -> gt_b3_wrong
+    "None of the above." -> gt_b3_right
+
+gt_b2_wrong:
+  menu
+    "The tree is fine, you have nothing to fear." -> gt_b3_wrong
+    "You must come and see me!" -> gt_b3_wrong
+    "The tree needs watering as there has been drought." -> gt_b3_wrong
+    "Grave danger lies ahead, only the bravest will linger." -> gt_b3_wrong
+    "None of the above." -> gt_b3_wrong
+
+gt_b3_right:
+  menu
+    "Time is of the essence! We must move quickly." -> gt_b4_wrong
+    "A man came to me with the King's seal." -> gt_b4_right
+    "There is no need for haste, just send a runner." -> gt_b4_wrong
+    "You must act now or we will all die!" -> gt_b4_wrong
+    "None of the above." -> gt_b4_wrong
+
+gt_b3_wrong:
+  menu
+    "Time is of the essence! We must move quickly." -> gt_b4_wrong
+    "There is no need for haste, just send a runner." -> gt_b4_wrong
+    "You must act now or we will all die!" -> gt_b4_wrong
+    "Time passes us by." -> gt_b4_wrong
+    "None of the above." -> gt_b4_wrong
+
+gt_b4_right:
+  menu
+    "I gave the man Daconia rocks." -> gt_b5_right
+    "You must use force!" -> gt_b5_wrong
+    "Use a bucket of milk from a scared cow." -> gt_b5_wrong
+    "Take this banana to him, he will understand." -> gt_b5_wrong
+    "None of the above." -> gt_b5_wrong
+
+gt_b4_wrong:
+  menu
+    "You must use force!" -> gt_b5_wrong
+    "Use a bucket of milk from a scared cow." -> gt_b5_wrong
+    "Take this banana to him, he will understand." -> gt_b5_wrong
+    "Only Adamantite is any use." -> gt_b5_wrong
+    "None of the above." -> gt_b5_wrong
+
+gt_b5_right:
+  menu
+    "All with be fine on the third night." -> gt_final_wrong
+    "You must wait till the second night." -> gt_final_wrong
+    "Nothing will help us now!" -> gt_final_wrong
+    "And Daconia rocks will kill the tree!" -> gt_final_right
+
+gt_b5_wrong:
+  menu
+    "All with be fine on the third night." -> gt_final_wrong
+    "You must wait till the second night." -> gt_final_wrong
+    "Nothing will help us now!" -> gt_final_wrong
+    "The tree will die in five days!" -> gt_final_wrong
+
+gt_final_wrong:
+  npc grandtree_narnode_1op "Wait a minute, that doesn't sound like Hazelmere! Are you sure you translated correctly?"
+  player "Erm...I think so."
+  npc grandtree_narnode_1op "I'm sorry Traveller but this is no good. The translation must be perfect or the infomation's no use. Please come back when you know exactly what Hazelmere said."
+  end
+
+gt_final_right:
+  npc grandtree_narnode_1op "Of course! I should've known! Someone must've forged my royal seal. Hazelmere thought I sent him for the Daconia stones!"
+  player "What are Daconia stones?"
+  npc grandtree_narnode_1op "Hazelmere created the Daconia stones. They are a safety measure, in case the tree grew out of control. They're the only thing that can kill the tree."
+  npc grandtree_narnode_1op "This is terrible! The stones must be recovered!"
+  player "Can I help?"
+  set progress 30
+  npc grandtree_narnode_1op "First I must warn the tree guardians. Please, could you tell the chief tree guardian Glough. He lives in a tree house just in front of the Grand Tree."
+  npc grandtree_narnode_1op "If he's not there he will be at his girlfriend Anita's place. Meet me back here once you've told him."
+  player "OK! I'll be back soon."
+  end
+
+gt_narnode_30:
+  npc "Hello Traveller, did you speak to Glough?"
+  player "Not yet."
+  npc "OK. He lives just in front of the Grand Tree. Let me know when you've talked to him."
+  end
+
+gt_narnode_40:
+  player "Hello, your highness. Have you any news on the Daconia stones?"
+  npc "It's OK Traveller, thanks to Glough! He found a human sneaking around! He had three Daconia rocks on him!"
+  player "Wow! That was quick!"
+  npc "Yes Glough really knows what he's doing. The human has been detained until we know who else is involved."
+  npc "Maybe Glough was right, maybe humans are invading!"
+  player "I doubt it, can I speak to the prisoner?"
+  set progress 50
+  npc "Certainly. He's on the top level of the tree. Be careful, it's a long way down!"
+  end
+
+gt_narnode_50:
+  npc "Hello Traveller. If you wish to talk to the prisoner go to the top of the tree, you'll find him there."
+  player "Thanks."
+  end
+
+gt_narnode_60:
+  npc "Hello Traveller. So, did you speak to the culprit?"
+  player "Yes I did and something's not right!"
+  npc "What do you mean?"
+  player "The prisoner said he was paid by Glough to get the Daconia stones!"
+  npc "That's absurd! He's just trying to save himself!"
+  npc "Since Glough's wife died he's been a little strange. He would never wrongly imprison someone though! Now that the culprit is locked up we can relax. It's sad but I think Glough was right."
+  npc "Humans are planning to invade and wipe out the tree gnomes!"
+  player "But why?"
+  npc "Who knows? You may have to leave soon Traveller! I trust you but the local gnomes are getting paranoid."
+  end
+
+gt_narnode_70:
+  player "Your highness! I'm concerned about Glough!"
+  npc "Why? Don't worry about him now the culprit has been caught. I'm sure Glough's resentment of humans will pass with time."
+  player "I'm not so sure."
+  npc "If you're really concerned speak to him."
+  end
+
+gt_narnode_80:
+  npc "Glough is looking for you! Leave on the glider now before it's too late!"
+  end
+
+gt_narnode_90:
+  player "King Narnode, I need to talk!"
+  npc "Traveller, what are you doing here? The stronghold has been put on full alert! It's not safe for you here!"
+  player "Your highness, I believe Glough is killing the trees in order to make a mass fleet of warships!"
+  npc "That's an absurd accusation!"
+  player "His hatred for humanity is stronger than you know!"
+  npc "That's enough Traveller, you sound as paranoid as him! Traveller please leave! It's bad enough having one human locked up."
+  end
+
+gt_narnode_100:
+  player "Hello, your highness."
+  npc "Please Traveller, if the gnomes see me talking to you they'll revolt against me."
+  player "That's crazy!"
+  npc "Glough's scared the whole town, he expects the humans to attack any day. He's even begun to recruit hundreds of gnome soldiers."
+  player "Don't you understand he's creating his own army?!"
+  npc "Please Traveller, leave before it's too late!"
+  end
+
+gt_narnode_plans:
+  player "Hi, your highness, did you think about what I said?"
+  npc "Look, if you're right about Glough I would have him arrested but there's no reason for me to think he's lying."
+  ifnot has grandtree_invasionplans -> end
+  player "Look, I found this at Glough's home!"
+  objbox grandtree_invasionplans "You give the King the invasion plans."
+  npc "If these are to be believed then this is terrible!"
+  npc "But it's not proof, any one could have made these. Traveller, I understand your concern, I had guards search Glough's house but they found nothing suspicious, just these odd twigs."
+  ifnot slots >= 4 -> gt_narnode_twig_space
+  objbox grandtree_twigt "The King has given you some twigs lashed together."
+  npc "On the other hand, if Glough's right about the humans we will need an army of gnomes to protect ourselves. So I've decided to allow Glough to raise a mighty gnome army."
+  npc "The Grand Tree's still slowly dying, if it is human sabotage we must respond!"
+  set progress 120
+  take grandtree_invasionplans 1
+  give grandtree_twigt 1
+  give grandtree_twigu 1
+  give grandtree_twigz 1
+  give grandtree_twigo 1
+  end
+
+gt_narnode_twig_space:
+  npc "Hmm. Looks like you can't carry anymore. Put 4 things down and come back to me."
+  end
+
+gt_narnode_120:
+  npc "Please Traveller, take my advice and leave!"
+  end
+
+gt_narnode_130:
+  player "Your highness, it's true about Glough I tell you! He's planning to take over RuneScape!"
+  npc "I'm sorry Traveller but it's just not realistic. How could Glough, even with a gnome army, take over?"
+  player "He plans to make a fleet of warships from the Grand Tree's wood!"
+  npc "That's enough Traveller! I've no time for make believe. The tree's still dying, I must get to the truth of this!"
+  end
+
+gt_narnode_demon:
+  npc "Traveller you're wounded! What happened?"
+  player "It's Glough! He set a demon on me!"
+  npc "What?! Glough?! With a demon?!"
+  player "Glough has a store of Daconia rocks further up the passage! He's been accessing the roots from a secret passage at his home."
+  npc "Never! Not Glough! He's a good gnome at heart!"
+  npc "Guard!"
+  delay 7
+  npc gnomekingsguard "Sire!"
+  npc grandtree_narnode_1op "Go and check out that passage!"
+  delay 5
+  npc gnomekingsguard "We found Glough hiding under a horde of Daconia rocks!"
+  player "That's what I've been trying to tell you! Glough's been fooling you!"
+  npc grandtree_narnode_1op "I..I don't know what to say! How could I have been so blind?!"
+  npc grandtree_narnode_1op "Guard! Call off the military training!"
+  npc grandtree_narnode_1op "The humans are not attacking!"
+  npc gnomekingsguard "Yes sir!"
+  npc grandtree_narnode_1op "You have my full apologies Traveller!"
+  npc grandtree_narnode_1op "And my gratitude!"
+  set progress 150
+  roll gt_root 15
+  npc grandtree_narnode_1op "A reward will have to wait though, the tree is still dying! The guards are clearing Glough's rock supply now but there must be more Daconia hidden somewhere in the roots! Help us search, we have little time!"
+  end
+
+gt_narnode_daconia:
+  npc "Traveller, have you managed to find the Daconia?"
+  ifnot has grandtree_daconiarock -> gt_narnode_nodaconia
+  player "Is this it?"
+  npc "Yes! Excellent, well done!"
+  objbox grandtree_daconiarock "You give the King the Daconia rock."
+  npc "It's incredible, the tree's health is improving already! I don't know what to say, we owe you so much!"
+  npc "To think Glough had me fooled all along!"
+  player "All that matters now is that humans and gnomes can live together in peace!"
+  npc "I'll drink to that!"
+  npc "From now on I vow to make this stronghold a welcoming place for all! I'll grant you access to all our facilities."
+  player "Thanks!"
+  player "I think!"
+  npc "It should make your stay here easier. You can use the spirit tree to transport yourself, as well as the gnome glider. I also give you access to our mine."
+  player "Mine?"
+  npc "Very few know of the secret mine under the Grand Tree. If you push on the roots just to my north they will seperate and let you pass."
+  player "Strange!"
+  npc "That's magic trees for you!"
+  npc "All the best Traveller and thanks again!"
+  player "You too, your highness!"
+  take grandtree_daconiarock 1
+  set gt_root 0
+  complete
+  end
+
+gt_narnode_nodaconia:
+  player "No sign of it so far."
+  npc "The tree will still die if we don't find it! It could be anywhere!"
+  player "Don't worry your highness! We'll find it!"
+  end
+
+gt_narnode_done:
+  if var eyeglo_quest == 50 -> eog_narnode
+  if var eyeglo_quest == 55 -> eog_narnode
+  if status quest_monkeymadness1 done -> mm2_narnode
+  if status quest_treegnomevillage done -> mm1_narnode
+  player "Hello your highness!"
+  npc "Well, hello again Traveller! How are you?"
+  player "I'm good thanks, how's the tree?"
+  npc "Better than ever, thanks to you!"
+  end
+
+gt_hazelmere:
+  if var progress == 20 -> gt_hazelmere_scroll
+  mesbox "The mage starts to speak but all you hear is:"
+  npc "Blah. Blah, blah, blah, blah...blah!"
+  ifnot var progress == 10 -> end
+  ifnot has grandtree_barksample -> gt_hazelmere_nobark
+  objbox grandtree_barksample "You give the bark sample to Hazelmere."
+  mesbox "The mage carefully examines the sample."
+  take grandtree_barksample 1
+  set progress 20
+  goto gt_hazelmere_scroll
+
+gt_hazelmere_nobark:
+  mesbox "You still can't understand the mage. King Narnode said to give him the bark sample."
+  end
+
+gt_hazelmere_scroll:
+  npc "Blah, blah...Daconia...blah, blah."
+  if has grandtree_scroll -> gt_hazelmere_written
+  player "Can you write this down and I'll try and translate it?"
+  npc "Blah, blah?"
+  mesbox "You make a writing motion. The mage scribbles something down on a scroll."
+  objbox grandtree_scroll "Hazelmere has given you the scroll."
+  give grandtree_scroll 1
+  end
+
+gt_hazelmere_written:
+  mesbox "You still can't understand Hazelmere. The mage wrote it down for you on a scroll."
+  end
+
+gt_glough:
+  if status quest_grandtree done & var mm_main == 3 -> mm1_glough
+  if var progress == 30 -> gt_glough_30
+  if var progress == 70 -> gt_glough_70
+  if var progress == 90 -> gt_glough_90
+  if var progress == 100 -> gt_glough_100
+  if var progress >= 40 & var progress != 50 & var progress != 60 & var progress != 80 & var progress != 110 & var progress != 120 -> gt_glough_warn
+  player "Hello there!"
+  npc "You shouldn't be here human!"
+  player "What do you mean?"
+  npc "The Gnome Stronghold is for gnomes alone!"
+  player "Surely not!"
+  npc "We don't need your sort round here!"
+  mesbox "He doesn't seem very nice!"
+  end
+
+gt_glough_warn:
+  player "Hello?"
+  npc "I warn you now, human: stay out of my affairs!"
+  player "I've stopped you before, Glough, and I'll stop you again!"
+  end
+
+gt_glough_30:
+  player "Hello."
+  mesbox "The gnome is munching on a worm hole."
+  npc "Can I help human? Can't you see I'm eating?!"
+  mesbox "The gnome continues to eat."
+  player "The King asked me to inform you that the Daconia rocks have been taken!"
+  npc "Surely not!"
+  player "Apparently a human took them from Hazelmere. Hazelmere believed him; he had the King's seal!"
+  npc "I should've known! The humans are going to invade!"
+  player "Never!"
+  set progress 40
+  npc "Your type can't be trusted! I'll take care of this! Go back to the King."
+  end
+
+gt_glough_70:
+  player "Glough! I don't know what you're up to but I know you paid Charlie to get those rocks!"
+  npc "You're a fool human! You have no idea what's going on."
+  player "I know the Grand Tree's dying! And I think you're part of the reason."
+  npc "How dare you accuse me! I'm the head tree guardian!"
+  npc "Guards! Guards!"
+  npc "Come with me!"
+  delay 4
+  tele 2464 3496 3
+  delay 2
+  npc grandtree_charlie "So they got you as well?"
+  player "It's Glough! He's trying to cover something up."
+  goto gt_charlie_tell
+
+gt_glough_90:
+  player "I know what you're up to Glough!"
+  npc "You have no idea human!"
+  player "You may be able to make a fleet but the tree gnomes will never follow you into battle against humans."
+  npc "So, you know more than I thought! The gnomes fear humanity more than any other race. I just need to give them a push in the right direction. There's nothing you can do traveller! Leave before it's too late!"
+  player "King Narnode won't allow it!"
+  npc "The King's a fool and a coward! He'll bow to me! You'll soon be back in that cage!"
+  end
+
+gt_glough_100:
+  player "I'm going to stop you, Glough!"
+  npc "You're becoming quite annoying traveller!"
+  mesbox "Glough is searching his pockets."
+  npc "Where are that darn key?"
+  npc "Leave human, before I have you put in the cage!"
+  end
+
+gt_charlie:
+  if var progress == 50 -> gt_charlie_50
+  if var progress == 60 -> gt_charlie_60
+  if var progress == 70 -> gt_charlie_70
+  if var progress == 80 -> gt_charlie_80
+  if var progress == 90 -> gt_charlie_90
+  if var progress == 110 -> gt_charlie_110
+  mes "The prisoner is in no mood to talk."
+  end
+
+gt_charlie_50:
+  player "Tell me. Why would you want to kill the Grand Tree?"
+  npc "What do you mean?!"
+  player "Don't tell me, you just happened to be caught carrying Daconia rocks!"
+  npc "All I know is that I did what I was asked."
+  player "I don't understand."
+  npc "Glough paid me to go to this gnome on a hill. I gave the gnome a seal and he gave me some rocks to give to Glough."
+  npc "I've been doing it for weeks, this time though Glough locked me up here! I just don't understand it."
+  player "Sounds like Glough is hiding something!"
+  set progress 60
+  npc "I don't know what he's up to. If you want to find out you'd better search his home."
+  player "OK. Thanks Charlie."
+  npc "Good luck!"
+  end
+
+gt_charlie_60:
+  player "Hello Charlie."
+  npc "Hello adventurer. Have you figured out what's going on?"
+  player "No idea."
+  npc "To get to the bottom of this you'll need to search Glough's home."
+  end
+
+gt_charlie_70:
+  player "I think Glough is trying to cover something up!"
+  goto gt_charlie_tell
+
+gt_charlie_tell:
+  npc grandtree_charlie "I shouldn't tell you this adventurer."
+  npc grandtree_charlie "But if you want to get to the bottom of this you should go and talk to the Karamja Shipyard foreman."
+  player "Why?"
+  npc grandtree_charlie "Glough sent me to Karamja to meet him. I delivered a large amount of gold. For what? I don't know. He may be able to tell you what Glough's up to. That's if you can get out of here. You'll find him in the"
+  npc grandtree_charlie "Karamja Shipyard, east of Shilo village. Be careful! If he discovers you're not working for Glough there'll be trouble! The sea men use the password Ka-Lu-Min."
+  player "Thanks Charlie!"
+  ifnot var progress == 70 -> end
+  ifnot in gt_jail -> end
+  delay 3
+  npc grandtree_narnode_1op "Traveller please accept my apologies! Glough had no right to arrest you! I just think he's scared of humans. Let me get you out of there."
+  tele_rel 1 0
+  delay 3
+  player "I don't think you can trust Glough, your highness. He seems to have an unnatural hatred for humans."
+  npc grandtree_narnode_1op "I know he can be a bit extreme at times. But he's the best tree guardian I have, he has made the gnomes paranoid about humans though."
+  set progress 80
+  npc grandtree_narnode_1op "I'm afraid Glough has placed guards on the front gate to stop you escaping! Let my glider pilot fly you away until things calm down around here."
+  player "Well, OK."
+  npc grandtree_narnode_1op "I'm sorry again Traveller!"
+  end
+
+gt_charlie_80:
+  player "I can't figure this out Charlie!"
+  npc "Go and see the foreman in the Karamja jungle, there's a shipyard there, you might find some clues. Don't forget the password is Ka-Lu-Min; if they realise that you're not working for Glough there'll be trouble!"
+  end
+
+gt_charlie_90:
+  player "How are you doing Charlie?"
+  npc "I've been better."
+  player "Glough has some plan to rule RuneScape!"
+  npc "I wouldn't put it past him, the Gnome's crazy!"
+  player "I need some proof to convince the King."
+  npc "Hmm...you could be in luck! Before Glough had me locked up I heard him mention that he'd left his chest keys at his girlfriend's."
+  player "Where does she live?"
+  npc "Just west of the toad swamp."
+  player "OK, I'll see what I can find."
+  set progress 100
+  end
+
+gt_charlie_110:
+  player "You were right! I searched Glough's chest and found some invasion plans!"
+  npc "Go to the King and tell him! Finally you have proof. Surely King Narnode will belive you now and set me free!"
+  player "Hold tight Charlie!"
+  npc "I'm not going anywhere!"
+  end
+
+gt_cupboard:
+  ifnot var progress == 60 -> gt_cupboard_nothing
+  if has grandtree_journal -> gt_cupboard_nothing
+  ifnot slots >= 1 -> gt_cupboard_full
+  objbox grandtree_journal "You've found Glough's Journal!"
+  give grandtree_journal 1
+  set progress 70
+  end
+
+gt_cupboard_nothing:
+  mes "You search the cupboard but you find nothing."
+  end
+
+gt_cupboard_full:
+  mesbox "You don't have enough space to hold the journal."
+  end
+
+gt_pilot:
+  ifnot var progress == 80 -> gt_pilot_plain
+  npc "Hi, the King said that you need to leave?"
+  player "Apparently humans are invading!"
+  npc "I find that hard to believe! I have lots of human friends."
+  player "I don't understand it either!"
+  npc "So where to?"
+  menu
+    "Take me to Karamja please!" -> gt_pilot_karamja
+    "Not anywhere for now!" -> gt_pilot_stay
+
+gt_pilot_plain:
+  mes "The pilot is busy."
+  end
+
+gt_pilot_stay:
+  player "Not anywhere for now!"
+  end
+
+gt_pilot_karamja:
+  player "Take me to Karamja please!"
+  npc "OK! You're the boss! Hold on tight, it'll be a rough ride!"
+  tele 2917 3058 0
+  delay 4
+  end
+
+gt_shipyard_gate:
+  ifnot side west -> gt_gate_pass
+  if status quest_grandtree done -> gt_gate_pass
+  if var progress < 80 -> gt_gate_locked
+  if var gt_pass == 1 -> gt_gate_pass
+  npc grandtree_shipyardguard "Hey you! What are you up to?"
+  player "I'm trying to open the gate!"
+  npc grandtree_shipyardguard "I can see that! Why?"
+  menu
+    "I'm from the Ministry of Health and Safety." -> gt_gate_ministry
+    "Glough sent me." -> gt_gate_glough
+    "I'm just looking around." -> gt_gate_looking
+
+gt_gate_locked:
+  mesbox "The gate is locked."
+  end
+
+gt_gate_pass:
+  pass
+  end
+
+gt_gate_ministry:
+  player "I'm from the Ministry of Health and Safety."
+  npc grandtree_shipyardguard "Never 'erd of 'em."
+  player "You will respect my authority!"
+  npc grandtree_shipyardguard "Get out of here before I give you a beating!"
+  end
+
+gt_gate_looking:
+  player "I'm just looking around."
+  npc grandtree_shipyardguard "This ain't a museum! Leave now!"
+  player "I'll leave when I choose!"
+  npc grandtree_shipyardguard "Well you're not on the list so you're not coming in. Go away."
+  end
+
+gt_gate_glough:
+  player "Glough sent me."
+  npc grandtree_shipyardguard "Hmm...really? What for?"
+  player "You're wasting my time! Take me to your superior!"
+  npc grandtree_shipyardguard "OK. Password."
+  menu
+    "Ka." -> gt_pw2_right
+    "Ko." -> gt_pw2_wrong
+    "Ke." -> gt_pw2_wrong
+
+gt_pw2_right:
+  menu
+    "Lo." -> gt_pw3_wrong
+    "Lu." -> gt_pw3_right
+    "Le." -> gt_pw3_wrong
+
+gt_pw2_wrong:
+  menu
+    "Lo." -> gt_pw3_wrong
+    "Lu." -> gt_pw3_wrong
+    "Le." -> gt_pw3_wrong
+
+gt_pw3_right:
+  menu
+    "Mon." -> gt_pw_wrong
+    "Min." -> gt_pw_right
+    "Men." -> gt_pw_wrong
+
+gt_pw3_wrong:
+  menu
+    "Mon." -> gt_pw_wrong
+    "Min." -> gt_pw_wrong
+    "Men." -> gt_pw_wrong
+
+gt_pw_wrong:
+  npc grandtree_shipyardguard "You have no idea!"
+  end
+
+gt_pw_right:
+  npc grandtree_shipyardguard "Sorry to have kept you."
+  delay 3
+  set gt_pass 1
+  pass
+  end
+
+gt_foreman:
+  if has grandtree_order -> gt_foreman_busy
+  ifnot var progress == 80 -> gt_foreman_busy
+  player "Hello, are you in charge?"
+  npc "That's right, and you are...?"
+  player "Glough sent me to check on how you are doing."
+  npc "Right. Glough sent a human?"
+  player "His gnomes are busy."
+  npc "Hmm...in that case we'd better go to my office."
+  npc "Follow me."
+  delay 2
+  tele 2955 3033 0
+  npc grandtree_foreman "Tell me again why you're here."
+  player "Er...Glough sent me?"
+  npc grandtree_foreman "By the way how is Glough? Still with his wife?"
+  menu
+    "Yes, they're getting on great." -> gt_fm1_wrong
+    "Always arguing as usual!" -> gt_fm1_wrong
+    "Sadly his wife is no longer with us!" -> gt_fm1_right
+
+gt_foreman_busy:
+  mesbox "The foreman is too busy to talk."
+  end
+
+gt_fm1_wrong:
+  npc grandtree_foreman "Really? That's odd, considering she died last year."
+  goto gt_fm_attack
+
+gt_fm_attack:
+  mes "Die imposter!"
+  end
+
+gt_fm1_right:
+  player "Sadly his wife is no longer with us!"
+  npc grandtree_foreman "Right answer. I have to watch for imposters."
+  npc grandtree_foreman "What's Glough's favourite dish?"
+  menu
+    "He loves tangled toads legs." -> gt_fm2_wrong
+    "He loves worm holes." -> gt_fm2_right
+    "He loves choc bombs." -> gt_fm2_wrong
+
+gt_fm2_wrong:
+  npc grandtree_foreman "Our survey said.... Bzzzzzz! Wrong answer!"
+  goto gt_fm_attack
+
+gt_fm2_right:
+  player "He loves worm holes."
+  npc grandtree_foreman "OK. Just one more. What's the name of his new girlfriend?"
+  menu
+    "Anita." -> gt_fm3_right
+    "Alia." -> gt_fm3_wrong
+    "Elena." -> gt_fm3_wrong
+
+gt_fm3_wrong:
+  npc grandtree_foreman "You almost had me fooled!"
+  goto gt_fm_attack
+
+gt_fm3_right:
+  player "Anita."
+  npc grandtree_foreman "Well, well, you do know Glough. Sorry for the interrogation but I'm sure you understand."
+  player "Of course, security is paramount."
+  npc grandtree_foreman "As you can see things are going well."
+  player "Indeed."
+  npc grandtree_foreman "When I was asked to build a fleet large enough to invade Port Sarim and carry 300 gnome troops I said: 'If anyone can, I can.'"
+  player "That's a lot of troops!"
+  npc grandtree_foreman "True but if the gnomes are really going to take over RuneScape they'll need at least that."
+  player "Take over?"
+  npc grandtree_foreman "Of course, why else would Glough want 30 battleships? Between you and me I don't think he stands a chance."
+  player "No?"
+  npc grandtree_foreman "I mean, for the kind of battleships Glough's ordered I'll need tons and tons of lumber! Still, if he says he can supply the wood I'm sure he can! Anyway, here's the order for the lumber."
+  ifnot slots >= 1 -> gt_fm_full
+  set progress 90
+  give grandtree_order 1
+  objbox grandtree_order "The foreman has given you the lumber order."
+  player "OK. I'll head off and give this order to Glough."
+  end
+
+gt_fm_full:
+  npc grandtree_foreman "It seems you can't carry anymore. Come back when you have some space."
+  end
+
+gt_anita:
+  if var mm2_progress == 5 -> mm2_anita
+  if var mm2_progress >= 10 & var mm2_progress < 195 -> mm2_anita_remind
+  ifnot var progress == 100 -> gt_anita_busy
+  if has grandtree_gloughskey -> gt_anita_busy
+  player "Hello there."
+  npc "Oh hello, I've seen you with the King."
+  player "Yes, I'm helping him with a problem."
+  npc "You must know my boyfriend Glough then?"
+  player "Indeed!"
+  npc "Could you do me a favour?"
+  player "I suppose so."
+  npc "Please give this key to Glough, he left it here last night."
+  ifnot slots >= 1 -> gt_anita_full
+  objbox grandtree_gloughskey "Anita gives you a key."
+  give grandtree_gloughskey 1
+  npc "Thanks a lot."
+  player "No...thank you!"
+  end
+
+gt_anita_busy:
+  mesbox "Anita is busy cleaning."
+  end
+
+gt_anita_full:
+  npc "You can't carry anymore. Come back when you have some space."
+  end
+
+gt_chest_locked:
+  mesbox "The chest is locked."
+  end
+
+gt_chest:
+  ifnot var progress == 100 -> gt_chest_nothing
+  if has grandtree_invasionplans -> gt_chest_nothing
+  objbox grandtree_invasionplans "You have found a scroll!"
+  ifnot slots >= 1 -> gt_chest_full
+  give grandtree_invasionplans 1
+  set progress 110
+  end
+
+gt_chest_nothing:
+  mes "You search the chest but find nothing."
+  end
+
+gt_chest_full:
+  mesbox "You don't have enough space to hold the scroll."
+  end
+
+gt_twig_t:
+  ifnot in gt_pillar_t -> gt_twig_drop
+  ifnot var progress == 120 -> gt_twig_drop
+  take grandtree_twigt 1
+  set gt_tw_t 1
+  goto gt_twig_check
+
+gt_twig_u:
+  ifnot in gt_pillar_u -> gt_twig_drop
+  ifnot var progress == 120 -> gt_twig_drop
+  take grandtree_twigu 1
+  set gt_tw_u 1
+  goto gt_twig_check
+
+gt_twig_z:
+  ifnot in gt_pillar_z -> gt_twig_drop
+  ifnot var progress == 120 -> gt_twig_drop
+  take grandtree_twigz 1
+  set gt_tw_z 1
+  goto gt_twig_check
+
+gt_twig_o:
+  ifnot in gt_pillar_o -> gt_twig_drop
+  ifnot var progress == 120 -> gt_twig_drop
+  take grandtree_twigo 1
+  set gt_tw_o 1
+  goto gt_twig_check
+
+gt_twig_drop:
+  discard
+  end
+
+gt_twig_check:
+  ifnot var gt_tw_t == 1 & var gt_tw_u == 1 & var gt_tw_z == 1 & var gt_tw_o == 1 -> end
+  set progress 130
+  mesbox "You hear the grinding of an ancient pulley system."
+  end
+
+gt_trapdoor_shut:
+  mesbox "The trapdoor won't open."
+  end
+
+gt_trapdoor:
+  delay 1
+  tele 2491 9864 0
+  ifnot var progress == 130 -> end
+  mes "You can hear footsteps approaching."
+  delay 2
+  npc grandtree_glough_visible "You really are becoming a headache! Well, at least now you can die knowing you were right, it will save me having to hunt you down like all the other human filth of RuneScape!"
+  player "You're crazy Glough!"
+  npc grandtree_glough_visible "Bah! Well, soon you'll see, the gnomes are ready to fight, in three weeks this tree will be dead wood, in ten weeks it will be 30 battleships! Finally we will rid the world of the disease called humanity!"
+  player "What makes you think I'll let you get away with it?"
+  npc grandtree_glough_visible "Fool...meet my little friend!"
+  delay 2
+  spawn grandtree_blackdemon 2479 9867 0
+  end
+
+gt_demon_dead:
+  ifnot var progress == 130 -> end
+  set progress 140
+  end
+
+gt_root_none:
+  mes "You search the root but don't find anything."
+  end
+
+gt_root_found:
+  if has grandtree_daconiarock -> gt_root_none
+  objbox grandtree_daconiarock "You've found a Daconia Rock!"
+  ifnot slots >= 1 -> gt_root_full
+  give grandtree_daconiarock 1
+  end
+
+gt_root_full:
+  mesbox "You don't have enough space to hold the rock."
+  end
+
+gt_root_1:
+  if var progress == 150 & var gt_root == 1 -> gt_root_found
+  goto gt_root_none
+
+gt_root_2:
+  if var progress == 150 & var gt_root == 2 -> gt_root_found
+  goto gt_root_none
+
+gt_root_3:
+  if var progress == 150 & var gt_root == 3 -> gt_root_found
+  goto gt_root_none
+
+gt_root_4:
+  if var progress == 150 & var gt_root == 4 -> gt_root_found
+  goto gt_root_none
+
+gt_root_5:
+  if var progress == 150 & var gt_root == 5 -> gt_root_found
+  goto gt_root_none
+
+gt_root_6:
+  if var progress == 150 & var gt_root == 6 -> gt_root_found
+  goto gt_root_none
+
+gt_root_7:
+  if var progress == 150 & var gt_root == 7 -> gt_root_found
+  goto gt_root_none
+
+gt_root_8:
+  if var progress == 150 & var gt_root == 8 -> gt_root_found
+  goto gt_root_none
+
+gt_root_9:
+  if var progress == 150 & var gt_root == 9 -> gt_root_found
+  goto gt_root_none
+
+gt_root_10:
+  if var progress == 150 & var gt_root == 10 -> gt_root_found
+  goto gt_root_none
+
+gt_root_11:
+  if var progress == 150 & var gt_root == 11 -> gt_root_found
+  goto gt_root_none
+
+gt_root_12:
+  if var progress == 150 & var gt_root == 12 -> gt_root_found
+  goto gt_root_none
+
+gt_root_13:
+  if var progress == 150 & var gt_root == 13 -> gt_root_found
+  goto gt_root_none
+
+gt_root_14:
+  if var progress == 150 & var gt_root == 14 -> gt_root_found
+  goto gt_root_none
+
+gt_root_15:
+  if var progress == 150 & var gt_root == 15 -> gt_root_found
+  goto gt_root_none
+
+# The roots under the Grand Tree (lostcity quest_grandtree.rs2 [oploc1,grandtree_rootdoor]): they push back until the quest is done, then
+# part (p_delay(2), then two tiles through).
+on oploc grandtree_rootdoor "Push" -> gt_rootdoor
+
+gt_rootdoor:
+  ifnot status quest_grandtree done -> gt_rootdoor_shut
+  delay 2
+  pass
+  end
+
+gt_rootdoor_shut:
+  mesbox "You push against the roots but they push back at you!"
+  end
+
+gt_climbtree:
+  ifnot stat agility >= 25 -> gt_climbtree_level
+  traverse
+  end
+
+gt_climbtree_level:
+  mesbox "You need at least 25 Agility to climb the tree."
+  end

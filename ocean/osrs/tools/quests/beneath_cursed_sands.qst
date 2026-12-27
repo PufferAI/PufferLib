@@ -1,0 +1,871 @@
+# Beneath Cursed Sands. Cache dbrow quest_beneathcursedsands (varbit bcs = 13841, endstate 108, 2 QP,
+# 50,000 Agility XP, Keris partisan, Circlet of water (uncharged), Tombs of Amascut access via toa_entrance_open = 1).
+# Prereqs: Contact!, Agility 62, Firemaking 55, Crafting 55.
+# Sources: OSRS Wiki Beneath Cursed Sands / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_beneathcursedsands
+reward keris_partisan 1
+reward water_circlet 1
+
+world coal tinderbox spade iron_bar raw_beef cooked_meat
+
+var bcs_mages_killed 2
+
+area bcs_camp_area 3365 2782 3390 2808 0
+area bcs_necro_area 3318 2710 3365 2758 0
+area bcs_nardah_area 3415 2898 3435 2918 0
+area bcs_sophanem_area 3272 2750 3322 2809 0
+area bcs_dig_spot 3406 2782 3420 2796 0
+area bcs_upper_entry 3433 9241 3444 9256 2
+area bcs_champ_arena 3421 9240 3431 9256 2
+area bcs_south_lever 3435 9222 3443 9229 0
+area bcs_north_lever 3435 9268 3443 9275 0
+
+on talk contact_market_craft -> bcs_jamila
+on opheld bcs_maisa_message "Read" -> bcs_read_message
+on talk bcs_maisa_vis -> bcs_maisa
+on oploc toa_entrance_blocked "Inspect" -> bcs_inspect_entry
+on talk bcs_necropolis_guard_1_vis -> bcs_necro_guard
+on talk bcs_necropolis_guard_2_vis -> bcs_necro_guard
+on talk bcs_necropolis_guard_3_vis -> bcs_necro_guard
+on talk bcs_necropolis_guard_4_vis -> bcs_necro_guard
+on kill bcs_necropolis_headguard_combat -> bcs_headguard_kill
+on oploc bcs_camping_equipment "Search" -> bcs_camp_equip
+on oploc bcs_spade "Take" -> bcs_take_spade
+on oploc bcs_furnace_unlit_inspect "Inspect" -> bcs_furnace_inspect
+on oploc bcs_furnace_unlit_refuel "Refuel" -> bcs_furnace_refuel
+on oploc bcs_furnace_unlit_light "Light" -> bcs_furnace_light
+on oploc bcs_furnace_lit "Smelt" -> bcs_furnace_smelt
+on useloc coal bcs_furnace_unlit_inspect -> bcs_furnace_refuel
+on useloc coal bcs_furnace_unlit_refuel -> bcs_furnace_refuel
+on useloc tinderbox bcs_furnace_unlit_light -> bcs_furnace_light
+on useloc iron_bar bcs_furnace_lit -> bcs_furnace_smelt
+on oploc bcs_well_op "Search" -> bcs_search_well
+on opheld bcs_tablet "Read" -> bcs_read_tablet
+on opheld bcs_chest "Open" -> bcs_open_chest
+on oploc bcs_pillar_op "Inspect" -> bcs_pillar_insert
+on useloc bcs_emblem bcs_pillar_op -> bcs_pillar_insert
+on oploc bcs_pillar_emblem_op "Inspect" -> bcs_pillar_rotate
+on oploc bcs_tomb_entrance_closed "Inspect" -> bcs_tomb_closed
+on oploc bcs_tomb_entrance_open "Enter" -> bcs_tomb_enter
+on enter bcs_upper_entry -> bcs_enter_upper
+on kill bcs_scarab_mage -> bcs_mage_kill
+on enter bcs_south_lever -> bcs_pull_south
+on enter bcs_north_lever -> bcs_pull_north
+on oploc bcs_emblem_plaque_op "Inspect" -> bcs_emblem_plaque
+on oploc bcs_riddle_plaque_op "Inspect" -> bcs_riddle_plaque
+on oploc bcs_tomb_urn_op "Inspect" at 3394 9245 0 -> bcs_urn1
+on oploc bcs_tomb_urn_op "Inspect" at 3394 9247 0 -> bcs_urn2
+on oploc bcs_tomb_urn_op "Inspect" at 3394 9249 0 -> bcs_urn3
+on oploc bcs_tomb_urn_op "Inspect" at 3394 9251 0 -> bcs_urn4
+on useloc bcs_riddle_emblem_scarab bcs_tomb_urn_op at 3394 9245 0 -> bcs_urn1_place
+on useloc bcs_riddle_emblem_human bcs_tomb_urn_op at 3394 9247 0 -> bcs_urn2_place
+on useloc bcs_riddle_emblem_crocodile bcs_tomb_urn_op at 3394 9249 0 -> bcs_urn3_place
+on useloc bcs_riddle_emblem_baboon bcs_tomb_urn_op at 3394 9251 0 -> bcs_urn4_place
+on oploc bcs_tomb_wall_lever_off "Pull" -> bcs_wall_lever
+on talk bcs_mehhar_noname -> bcs_mehhar_talk
+on talk bcs_mehhar_name -> bcs_mehhar_after
+on oploc bcs_key_urn_op "Search" -> bcs_search_key_urn
+on oploc bcs_tomb_door_upper_outer "Open" -> bcs_upper_door
+on useloc bcs_tomb_key bcs_tomb_door_upper_outer -> bcs_upper_door
+on kill bcs_champion_combat -> bcs_champion_kill
+on oploc bcs_tomb_door_normal "Open" -> bcs_priest_door
+on talk bcs_scabaras_high_priest -> bcs_scabaras_priest
+on talk elid_herbalist -> bcs_zahur
+on oploc bcs_stepping_stone "Cross" ap -> bcs_step_stone
+on usenpc raw_beef bcs_crocodile ap -> bcs_feed_croc_raw
+on usenpc cooked_meat bcs_crocodile ap -> bcs_feed_croc_cooked
+on oploc bcs_lily_op "Pick" -> bcs_pick_lily
+on oploc bcs_chemisty_table_op "Use" -> bcs_chem_table
+on talk bcs_osman_vis -> bcs_osman_camp_talk
+on kill bcs_menaphite_akh_combat -> bcs_akh_kill
+on talk bcs_selim_vis -> bcs_selim_talk
+
+# ---------- Part 1: Jamila, Maisa's camp, Entranced Menaphites ----------
+
+bcs_jamila:
+  if status quest_beneathcursedsands done -> bcs_jamila_done
+  if var progress >= 2 -> bcs_jamila_started
+  ifnot status quest_contact done -> bcs_jamila_reqs
+  ifnot stat agility >= 62 & stat firemaking >= 55 & stat crafting >= 55 -> bcs_jamila_reqs
+  npc "Ah, welcome! As thanks for everything you have done for Sophanem, I have a very special item tucked away for you."
+  menu
+    "Maybe another time." -> end
+    "What's this special item?" -> bcs_jamila_offer
+
+bcs_jamila_reqs:
+  npc "Welcome to Jamila's Craft Stall! Come back when you have completed Contact! and trained 62 Agility, 55 Firemaking and 55 Crafting."
+  end
+
+bcs_jamila_offer:
+  player "What's this special item?"
+  npc "Let me fit this gold ring onto your finger... are you interested?"
+  menu "Start Beneath Cursed Sands?"
+    "Yes." -> bcs_jamila_accept
+    "No." -> end
+
+bcs_jamila_accept:
+  ifnot slots >= 1 -> bcs_inv_full
+  player "Yes."
+  give bcs_maisa_message 1
+  set progress 2
+  npc "Oh dear, it seems too small! Never mind then."
+  mes "Jamila discreetly slips a folded message into your palm."
+  end
+
+bcs_jamila_started:
+  if owns bcs_maisa_message -> bcs_jamila_read
+  if var progress >= 4 -> bcs_jamila_done
+  ifnot slots >= 1 -> bcs_inv_full
+  give bcs_maisa_message 1
+  npc "You dropped this note earlier. Read it somewhere quiet."
+  end
+
+bcs_jamila_read:
+  npc "Read the message I gave you."
+  end
+
+bcs_jamila_done:
+  npc "Welcome to Jamila's Craft Stall! Feel free to browse my moulds and tools."
+  end
+
+bcs_read_message:
+  mesbox "Meet me at the campsite by the cliffs east of Sophanem, north of the mining site. Come prepared for trouble."
+  ifnot var progress == 2 -> end
+  set progress 4
+  end
+
+bcs_maisa:
+  if in bcs_sophanem_area -> bcs_maisa_finish
+  if in bcs_nardah_area -> bcs_maisa_nardah_talk
+  if in bcs_necro_area -> bcs_maisa_necro_talk
+  if in bcs_camp_area -> bcs_maisa_camp_talk
+  npc "Stay alert out here in the desert."
+  end
+
+bcs_maisa_camp_talk:
+  if var progress == 22 -> bcs_maisa_ullek
+  if var progress >= 26 -> bcs_maisa_ullek_remind
+  ifnot var progress == 4 -> bcs_maisa_camp_wait
+  npc "Good, you made it. Menaphite citizens and guards have been sneaking out of quarantine to excavate the ancient necropolis south of Sophanem, and they are acting like they're in a trance."
+  npc "I need backup to investigate. Ready to head down to the necropolis?"
+  menu
+    "Let's go." -> bcs_maisa_to_necro
+    "Give me a moment." -> end
+
+bcs_maisa_camp_wait:
+  npc "Let's focus on the necropolis."
+  end
+
+bcs_maisa_to_necro:
+  player "Let's go."
+  set bcs_excavation_status 1
+  set progress 12
+  tele 3326 2742 0
+  mesbox "You and Maisa slip over the cliffs into the old necropolis. Entranced Menaphite workers are digging around the Jaltevas Pyramid."
+  npc "Inspect the blocked pyramid entry to the south-east, then try speaking to one of the guards."
+  end
+
+bcs_inspect_entry:
+  ifnot var progress >= 12 -> bcs_entry_plain
+  if var progress >= 14 -> bcs_entry_already
+  set bcs_investigated_entry 1
+  set progress 14
+  mesbox "Heavy stones block the entrance to the Jaltevas Pyramid, though the entranced Menaphites have nearly cleared it. Speak to one of the Menaphite Guards nearby."
+  end
+
+bcs_entry_plain:
+  mes "The ancient pyramid entrance is sealed shut with rubble."
+  end
+
+bcs_entry_already:
+  mes "The entrance to the Jaltevas Pyramid is still blocked."
+  end
+
+bcs_necro_guard:
+  if var progress == 16 -> bcs_necro_guard_fight
+  if var progress >= 20 -> bcs_necro_guard_after
+  ifnot var progress == 14 -> bcs_necro_guard_idle
+  set bcs_investigated_citizens 1
+  set progress 16
+  npc "Intruders! The Devourer commands that none interfere with the excavation! Head Guard, stop them!"
+  goto bcs_necro_guard_fight
+
+bcs_necro_guard_fight:
+  if npc_near bcs_necropolis_headguard_combat 30 -> end
+  spawn bcs_necropolis_headguard_combat 3338 2734 0
+  mes "The Head Menaphite Guard charges at you! Do not rely on protection prayers against him."
+  end
+
+bcs_necro_guard_idle:
+  npc "Move along. The excavation must not be disturbed."
+  end
+
+bcs_necro_guard_after:
+  npc "Ugh... my head... what were we doing out here?"
+  end
+
+bcs_headguard_kill:
+  ifnot var progress == 16 -> end
+  set progress 20
+  mesbox "The Head Menaphite Guard collapses and snaps out of Amascut's trance! He whispers that Amascut is inside the Jaltevas Pyramid, aided by scabarites from the ruins to the north-east. Speak to Maisa."
+  end
+
+bcs_maisa_necro_talk:
+  if var progress == 92 -> bcs_maisa_akh_start
+  if var progress == 20 -> bcs_maisa_return_camp
+  if var progress >= 12 & var progress < 20 -> bcs_maisa_necro_remind
+  npc "Watch your back around these ruins."
+  end
+
+bcs_maisa_necro_remind:
+  npc "Inspect the blocked pyramid entry to the south-east, then question one of the Menaphite Guards."
+  end
+
+bcs_maisa_return_camp:
+  npc "Amascut is using scabarites from the north-eastern ruins! Meet me back at my campsite so we can plan our next move."
+  set progress 22
+  end
+
+bcs_maisa_ullek:
+  player "What do we do about the scabarites?"
+  npc "Head east around the cliffs and climb the steps up into the Ruins of Ullek. Find where those scabarites came from, while I investigate how to cure Sophanem's plague."
+  set progress 26
+  end
+
+bcs_maisa_ullek_remind:
+  npc "Explore the Ruins of Ullek to the east of this camp and find the scabarite tomb."
+  end
+
+bcs_camp_equip:
+  if owns tinderbox -> bcs_camp_have
+  ifnot slots >= 1 -> bcs_inv_full
+  give tinderbox 1
+  mes "You find a tinderbox among Maisa's camping equipment."
+  end
+
+bcs_camp_have:
+  mes "You search the camping equipment but don't need anything else."
+  end
+
+bcs_take_spade:
+  if owns spade -> bcs_spade_have
+  ifnot slots >= 1 -> bcs_inv_full
+  give spade 1
+  mes "You take a spade from the campsite."
+  end
+
+bcs_spade_have:
+  mes "You already have a spade."
+  end
+
+# ---------- Part 2: Ruins of Ullek ----------
+
+bcs_furnace_inspect:
+  ifnot var progress == 26 -> end
+  set progress 28
+  mes "The ancient furnace is cold and empty. Refuel it with coal, then light it with a tinderbox."
+  end
+
+bcs_furnace_refuel:
+  ifnot var progress >= 26 -> end
+  if var progress >= 30 -> bcs_furnace_need_light
+  ifnot has coal 1 -> bcs_furnace_need_coal
+  take coal 1
+  set progress 30
+  mes "You load coal into the furnace. Now light it with a tinderbox."
+  end
+
+bcs_furnace_need_coal:
+  mes "You need a piece of coal to refuel the furnace."
+  end
+
+bcs_furnace_light:
+  ifnot var progress == 30 -> end
+  ifnot has tinderbox 1 -> bcs_furnace_need_tinderbox
+  set progress 32
+  mes "You ignite the coal with your tinderbox. The furnace roars to life!"
+  end
+
+bcs_furnace_need_light:
+  mes "The furnace already has coal in it. Light it with a tinderbox."
+  end
+
+bcs_furnace_need_tinderbox:
+  mes "You need a tinderbox to light the furnace."
+  end
+
+bcs_search_well:
+  ifnot var progress >= 26 -> end
+  if owns bcs_tablet -> bcs_well_already
+  if var bcs_found_pillar == 1 -> bcs_well_already
+  ifnot slots >= 1 -> bcs_inv_full
+  give bcs_tablet 1
+  mes "You search the well and pull out an inscribed stone tablet."
+  end
+
+bcs_well_already:
+  mes "You search the well but find nothing else."
+  end
+
+bcs_read_tablet:
+  mesbox "The tablet reads: 'Beneath the sands north of the southernmost ritual pillar lies the chest of Akhem. His name opens the lock.'"
+  set bcs_found_pillar 1
+  end
+
+# Chained from ld_dig in lunar_diplomacy.qst
+bcs_dig:
+  ifnot in bcs_dig_spot -> mh_dig
+  ifnot var progress >= 26 -> end
+  ifnot var bcs_found_pillar == 1 -> end
+  if owns bcs_chest -> end
+  if owns bcs_emblem_mould -> end
+  if var bcs_found_mould >= 1 -> end
+  ifnot slots >= 1 -> bcs_inv_full
+  delay 2
+  give bcs_chest 1
+  objbox bcs_chest "You dig north of the southernmost ritual pillar and unearth a locked chest!"
+  end
+
+bcs_open_chest:
+  ifnot has bcs_chest 1 -> end
+  mesbox "A numerical lock guards Akhem's chest. Convert the letters of AKHEM to their positions in the alphabet."
+  menu "Enter passcode for Akhem's chest"
+    "1118513" -> bcs_chest_unlock
+    "1234567" -> bcs_chest_wrong
+    "Cancel" -> end
+
+bcs_chest_wrong:
+  mes "The lock doesn't budge. Try A=1, K=11, H=8, E=5, M=13."
+  end
+
+bcs_chest_unlock:
+  take bcs_chest 1
+  give bcs_emblem_mould 1
+  set bcs_found_mould 1
+  objbox bcs_emblem_mould "The chest clicks open! Inside you find a scarab mould."
+  end
+
+bcs_furnace_smelt:
+  ifnot var progress >= 32 -> end
+  if var progress >= 38 -> bcs_furnace_done
+  if owns bcs_emblem -> bcs_furnace_have
+  ifnot has bcs_emblem_mould 1 -> bcs_furnace_need_mould
+  ifnot has iron_bar 1 -> bcs_furnace_need_bar
+  ifnot slots >= 1 -> bcs_inv_full
+  take iron_bar 1
+  give bcs_emblem 1
+  set progress 34
+  objbox bcs_emblem "You smelt the iron bar into the scarab mould and cast an iron scarab emblem!"
+  end
+
+bcs_furnace_need_mould:
+  mes "You need the scarab mould from Akhem's chest to cast an emblem."
+  end
+
+bcs_furnace_need_bar:
+  mes "You need an iron bar to cast the scarab emblem."
+  end
+
+bcs_furnace_have:
+  mes "You already have an iron scarab emblem."
+  end
+
+bcs_furnace_done:
+  mes "The ancient furnace burns brightly."
+  end
+
+bcs_pillar_insert:
+  ifnot var progress >= 34 -> bcs_pillar_empty
+  if var progress >= 38 -> end
+  ifnot has bcs_emblem 1 -> bcs_pillar_empty
+  take bcs_emblem 1
+  take bcs_emblem_mould all
+  take bcs_tablet all
+  set progress 38
+  mes "You slot the iron scarab emblem into the pillar. Inspect it again to rotate the scarab into position."
+  end
+
+bcs_pillar_empty:
+  mes "There is a scarab-shaped recess in the pillar."
+  end
+
+bcs_pillar_rotate:
+  ifnot var progress == 38 -> end
+  mesbox "The scarab emblem sits in the pillar, currently facing upward."
+  menu "Rotate the scarab emblem"
+    "Rotate so the scarab faces downward." -> bcs_pillar_solved
+    "Leave it alone." -> end
+
+bcs_pillar_solved:
+  set progress 40
+  mesbox "With a deep rumble, the ancient tomb entrance beside the pillar slides open!"
+  end
+
+bcs_tomb_closed:
+  mes "The tomb entrance is sealed. Perhaps the nearby pillar opens it."
+  end
+
+bcs_tomb_enter:
+  ifnot var progress >= 40 -> bcs_tomb_need_rotate
+  if var progress == 40 -> bcs_tomb_enter_mages
+  traverse
+  end
+
+bcs_tomb_enter_mages:
+  tele 3445 9248 2
+  goto bcs_enter_upper
+
+bcs_tomb_need_rotate:
+  mes "Rotate the scarab emblem on the pillar first."
+  end
+
+# ---------- Part 3: Scabaras Dungeon, Riddle of the Tomb, Champion of Scabaras ----------
+
+bcs_enter_upper:
+  ifnot var progress == 40 -> end
+  if npc_near bcs_scarab_mage 25 -> end
+  spawn bcs_scarab_mage 3438 9245 2
+  spawn bcs_scarab_mage 3438 9251 2
+  mes "Two Scarab Mages ambush you as you descend into the tomb!"
+  end
+
+bcs_mage_kill:
+  ifnot var progress == 40 -> end
+  add bcs_mages_killed 1
+  if var bcs_mages_killed >= 2 -> bcs_mages_done
+  mes "One Scarab Mage defeated; one remains."
+  end
+
+bcs_mages_done:
+  set progress 42
+  mes "Both Scarab Mages fall! Descend the stairs to the lower level."
+  end
+
+bcs_pull_south:
+  ifnot var progress == 42 -> end
+  set progress 44
+  mes "You pull the southern corridor lever! Hurry to the northern lever to disable the traps."
+  end
+
+bcs_pull_north:
+  ifnot var progress == 44 -> end
+  set progress 46
+  mes "You pull the northern lever! The corridor traps power down and the western door unlocks."
+  end
+
+bcs_emblem_plaque:
+  ifnot var progress == 46 -> end
+  if owns bcs_riddle_emblem_scarab -> bcs_emblems_have
+  if var bcs_urn_1 >= 1 -> bcs_emblems_have
+  ifnot slots >= 4 -> bcs_inv_full_4
+  give bcs_riddle_emblem_scarab 1
+  give bcs_riddle_emblem_human 1
+  give bcs_riddle_emblem_crocodile 1
+  give bcs_riddle_emblem_baboon 1
+  mesbox "You pry four stone emblems from the plaque: a Scarab, a Human, a Crocodile, and a Baboon."
+  end
+
+bcs_emblems_have:
+  mes "You have already taken the four emblems from this plaque."
+  end
+
+bcs_riddle_plaque:
+  mesbox "The riddle reads: 'To the one that arrived first, he offered Wine (centre-south). The one offered a Carving came from just south (southernmost). Companionship arrived just before Resourcefulness (north, then centre-north).'"
+  end
+
+bcs_urn1:
+  if var bcs_urn_1 == 1 -> bcs_urn_placed
+  if has bcs_riddle_emblem_scarab 1 -> bcs_urn1_place
+  mes "This southernmost urn awaits the Scarab emblem."
+  end
+
+bcs_urn1_place:
+  ifnot var progress == 46 -> end
+  ifnot has bcs_riddle_emblem_scarab 1 -> end
+  take bcs_riddle_emblem_scarab 1
+  set bcs_urn_1 1
+  mes "You place the Scarab emblem into the southernmost urn."
+  end
+
+bcs_urn2:
+  if var bcs_urn_2 == 2 -> bcs_urn_placed
+  if has bcs_riddle_emblem_human 1 -> bcs_urn2_place
+  mes "This centre-south urn awaits the Human emblem."
+  end
+
+bcs_urn2_place:
+  ifnot var progress == 46 -> end
+  ifnot has bcs_riddle_emblem_human 1 -> end
+  take bcs_riddle_emblem_human 1
+  set bcs_urn_2 2
+  mes "You place the Human emblem into the centre-south urn."
+  end
+
+bcs_urn3:
+  if var bcs_urn_3 == 3 -> bcs_urn_placed
+  if has bcs_riddle_emblem_crocodile 1 -> bcs_urn3_place
+  mes "This centre-north urn awaits the Crocodile emblem."
+  end
+
+bcs_urn3_place:
+  ifnot var progress == 46 -> end
+  ifnot has bcs_riddle_emblem_crocodile 1 -> end
+  take bcs_riddle_emblem_crocodile 1
+  set bcs_urn_3 3
+  mes "You place the Crocodile emblem into the centre-north urn."
+  end
+
+bcs_urn4:
+  if var bcs_urn_4 == 4 -> bcs_urn_placed
+  if has bcs_riddle_emblem_baboon 1 -> bcs_urn4_place
+  mes "This northernmost urn awaits the Baboon emblem."
+  end
+
+bcs_urn4_place:
+  ifnot var progress == 46 -> end
+  ifnot has bcs_riddle_emblem_baboon 1 -> end
+  take bcs_riddle_emblem_baboon 1
+  set bcs_urn_4 4
+  mes "You place the Baboon emblem into the northernmost urn."
+  end
+
+bcs_urn_placed:
+  mes "An emblem already rests securely in this urn."
+  end
+
+bcs_wall_lever:
+  ifnot var progress == 46 -> end
+  if var bcs_urn_1 == 1 & var bcs_urn_2 == 2 & var bcs_urn_3 == 3 & var bcs_urn_4 == 4 -> bcs_riddle_solved
+  damage 5
+  mes "Nothing happens except a dart from the wall! Place all four emblems in the correct urns first."
+  end
+
+bcs_riddle_solved:
+  set progress 48
+  mesbox "You pull the lever and the western door unlocks!"
+  end
+
+bcs_mehhar_talk:
+  ifnot var progress == 48 -> bcs_mehhar_after
+  npc "At last, a living soul enters my tomb. I am Mehhar, son of Pharaoh Osmumten."
+  player "Amascut has broken into your father's pyramid with the aid of the scabarites."
+  npc "She seeks the divine weapons sealed within! Take this ancient incantation to break her hold over the High Priest of Scabaras upstairs, and take the rusty key from the urn behind me."
+  set progress 54
+  end
+
+bcs_mehhar_after:
+  npc "Search the urn at the back of this chamber for the rusty key, then free the High Priest of Scabaras upstairs."
+  end
+
+bcs_search_key_urn:
+  ifnot var progress >= 54 -> end
+  if var progress >= 58 -> bcs_key_already
+  if owns bcs_tomb_key -> bcs_key_already
+  ifnot slots >= 1 -> bcs_inv_full
+  give bcs_tomb_key 1
+  set progress 58
+  objbox bcs_tomb_key "You reach into the urn and retrieve a rusty key!"
+  end
+
+bcs_key_already:
+  mes "The urn is empty."
+  end
+
+bcs_upper_door:
+  if in bcs_champ_arena -> bcs_upper_door_east
+  if var progress >= 62 -> bcs_upper_door_open
+  if var progress == 60 -> bcs_upper_door_fight
+  if var progress == 58 & has bcs_tomb_key 1 -> bcs_upper_door_unlock
+  mes "This heavy tomb door is locked. You need a rusty key from the lower chamber."
+  end
+
+bcs_upper_door_east:
+  tele 3433 9248 2
+  end
+
+bcs_upper_door_open:
+  tele 3431 9248 2
+  end
+
+bcs_upper_door_unlock:
+  take bcs_tomb_key 1
+  set progress 60
+  mes "You unlock the door with the rusty key and step inside."
+  goto bcs_upper_door_fight
+
+bcs_upper_door_fight:
+  tele 3431 9248 2
+  if npc_near bcs_champion_combat 25 -> end
+  spawn bcs_champion_combat 3425 9248 2
+  mes "The Champion of Scabaras rises to block your path!"
+  end
+
+bcs_champion_kill:
+  ifnot var progress == 60 -> end
+  set progress 62
+  mes "The Champion of Scabaras falls! Open the western door and speak to the High Priest of Scabaras."
+  end
+
+bcs_priest_door:
+  if in bcs_champ_arena -> bcs_priest_door_west
+  tele 3422 9248 2
+  end
+
+bcs_priest_door_west:
+  ifnot var progress >= 62 -> bcs_priest_door_locked
+  tele 3420 9248 2
+  end
+
+bcs_priest_door_locked:
+  mes "Defeat the Champion of Scabaras before entering the inner sanctum."
+  end
+
+bcs_scabaras_priest:
+  if var progress >= 68 -> bcs_scabaras_after
+  ifnot var progress == 62 -> bcs_scabaras_idle
+  player "By Mehhar's word and the light of Tumeken, break Amascut's chains!"
+  npc "Gah! The fog clears from my mind! Amascut forced us to aid her and unleashed the plague on Sophanem."
+  npc "To cure Sophanem's plague, seek the herbalist Zahur in Nardah and brew a tonic with a Lily of the Elid from the river island west of Nardah."
+  set progress 68
+  end
+
+bcs_scabaras_idle:
+  npc "Leave this sanctum, intruder."
+  end
+
+bcs_scabaras_after:
+  npc "Hurry to Nardah and work with Zahur to cure Sophanem's plague."
+  end
+
+# ---------- Part 4: Cure Me Pox (Nardah, River Elid Lily, Chemistry Table) ----------
+
+bcs_maisa_nardah_talk:
+  if var progress == 68 -> bcs_nardah_start
+  if var progress >= 86 -> bcs_nardah_go_sophanem
+  npc "Speak with Zahur here in Nardah to finish preparing the plague cure."
+  end
+
+bcs_zahur:
+  if var progress == 68 -> bcs_nardah_start
+  if var progress == 72 -> bcs_zahur_need_lily
+  if var progress == 76 -> bcs_zahur_need_lily
+  if var progress == 78 -> bcs_zahur_give_lily
+  if var progress == 82 -> bcs_zahur_heat
+  if var progress == 84 -> bcs_zahur_crate
+  if var progress == 86 -> bcs_zahur_reclaim_crate
+  npc "Hello! I am Zahur, the herbalist of Nardah."
+  end
+
+bcs_nardah_start:
+  player "The High Priest of Scabaras said a Lily of the Elid can cure Sophanem's plague."
+  npc elid_herbalist "A Lily of the Elid! They grow on the small island in the River Elid just west of Nardah, though a hungry crocodile guards the stepping stones. Bring some raw beef or cooked meat to distract it!"
+  set bcs_lily_type 1
+  set progress 72
+  end
+
+bcs_zahur_need_lily:
+  npc "Bring me a Lily of the Elid from the island west of Nardah. Toss raw beef or cooked meat to the crocodile by the stepping stones."
+  end
+
+bcs_step_ap:
+  aprange 3
+  end
+
+bcs_step_stone:
+  ifnot near 3 -> bcs_step_ap
+  if var progress >= 76 -> bcs_step_cross
+  if var progress == 72 & has raw_beef 1 -> bcs_feed_croc_raw
+  if var progress == 72 & has cooked_meat 1 -> bcs_feed_croc_cooked
+  mes "A snapping crocodile guards the stepping stones! Bring raw beef or cooked meat to distract it."
+  end
+
+bcs_step_cross:
+  if side north -> bcs_step_south
+  tele 3353 2925 0
+  end
+
+bcs_step_south:
+  tele 3353 2921 0
+  end
+
+bcs_croc_ap:
+  aprange 5
+  end
+
+bcs_feed_croc_raw:
+  ifnot near 5 -> bcs_croc_ap
+  ifnot var progress == 72 -> end
+  ifnot has raw_beef 1 -> end
+  take raw_beef 1
+  set progress 76
+  mes "You toss the raw beef to the crocodile! While it eats, the stepping stones are clear to cross."
+  end
+
+bcs_feed_croc_cooked:
+  ifnot near 5 -> bcs_croc_ap
+  ifnot var progress == 72 -> end
+  ifnot has cooked_meat 1 -> end
+  take cooked_meat 1
+  set progress 76
+  mes "You toss the cooked meat to the crocodile! While it eats, the stepping stones are clear to cross."
+  end
+
+bcs_pick_lily:
+  ifnot var progress == 76 -> end
+  if owns bcs_lily -> bcs_lily_have
+  ifnot slots >= 1 -> bcs_inv_full
+  give bcs_lily 1
+  set bcs_lily_type 2
+  set progress 78
+  objbox bcs_lily "You pick a radiant Lily of the Elid."
+  end
+
+bcs_lily_have:
+  mes "You already have a Lily of the Elid."
+  end
+
+bcs_zahur_give_lily:
+  ifnot has bcs_lily 1 -> bcs_zahur_need_lily
+  take bcs_lily 1
+  set progress 82
+  npc "Splendid! Now use my chemistry table right beside me to bring the burners up to the exact brewing temperature."
+  end
+
+bcs_zahur_heat:
+  npc "Use my chemistry table beside me to calibrate the brewing temperature."
+  end
+
+bcs_chem_table:
+  ifnot var progress == 82 -> end
+  mesbox "Zahur's chemistry apparatus has three burners. Balance the middle and right burners to reach the marked temperature."
+  menu "Calibrate the chemistry burners"
+    "Raise middle and right to max, lower right to half, then tune middle to the mark." -> bcs_chem_ok
+    "Turn all burners to maximum." -> bcs_chem_hot
+    "Step back." -> end
+
+bcs_chem_hot:
+  mes "Too hot! The flask sputters. Try balancing the middle and right burners carefully."
+  end
+
+bcs_chem_ok:
+  set progress 84
+  mesbox "The temperature settles right on the mark and the cure distills cleanly! Speak to Zahur for the cure crate."
+  end
+
+bcs_zahur_crate:
+  ifnot slots >= 1 -> bcs_inv_full
+  give bcs_cure_crate 1
+  set progress 86
+  npc "Here is the cure crate! Bring it straight to the High Priest in Sophanem."
+  end
+
+bcs_zahur_reclaim_crate:
+  if owns bcs_cure_crate -> bcs_nardah_go_sophanem
+  ifnot slots >= 1 -> bcs_inv_full
+  give bcs_cure_crate 1
+  npc "Here is another cure crate. Deliver it to the High Priest in Sophanem."
+  end
+
+bcs_nardah_go_sophanem:
+  npc "Bring the cure crate to the High Priest in Sophanem."
+  end
+
+# ---------- Part 5: Cure Sophanem, Menaphite Akh fight, Completion ----------
+
+bcs_high_priest:
+  if status quest_beneathcursedsands done -> bcs_hp_done
+  if var progress == 102 -> bcs_complete
+  if var progress == 86 -> bcs_hp_cure
+  if var progress >= 92 -> bcs_hp_necro_remind
+  npc "Sophanem is thriving once again, thanks to your bravery."
+  end
+
+bcs_hp_cure:
+  ifnot has bcs_cure_crate 1 -> bcs_hp_need_crate
+  player "Zahur brewed this cure for Sophanem's plague from the Lily of the Elid!"
+  take bcs_cure_crate 1
+  set progress 92
+  npc "Praise Icthlarin! Our healers will distribute this cure immediately. Maisa sent word that she is waiting for you in the necropolis south of the south-eastern gate."
+  end
+
+bcs_hp_need_crate:
+  npc "Did Zahur give you the cure crate?"
+  end
+
+bcs_hp_necro_remind:
+  npc "Maisa awaits you in the necropolis south of the south-eastern gate. Be ready for battle!"
+  end
+
+bcs_maisa_akh_start:
+  npc "You're just in time! Amascut's Menaphite Akh has emerged from the pyramid to stop us! Watch out for her lightning attacks and shadow clone!"
+  set progress 98
+  if npc_near bcs_menaphite_akh_combat 30 -> end
+  spawn bcs_menaphite_akh_combat 3328 2742 0
+  mes "The Menaphite Akh lunges forward to strike!"
+  end
+
+bcs_osman_camp_talk:
+  ifnot var progress == 98 -> bcs_osman_camp_idle
+  npc "Need to get back into the fight with the Menaphite Akh? I'll lead you straight back to the necropolis."
+  tele 3326 2742 0
+  if npc_near bcs_menaphite_akh_combat 30 -> end
+  spawn bcs_menaphite_akh_combat 3328 2742 0
+  end
+
+bcs_osman_camp_idle:
+  npc "Keep watch over the necropolis."
+  end
+
+bcs_akh_kill:
+  ifnot var progress == 98 -> end
+  set progress 102
+  set bcs_excavation_status 2
+  set toa_entrance_open 1
+  mesbox "The Menaphite Akh shatters into cursed sand! The seal on the Tombs of Amascut is broken. Return to Sophanem and speak to Maisa or the High Priest."
+  end
+
+bcs_maisa_finish:
+  ifnot var progress == 102 -> bcs_hp_done
+  goto bcs_complete
+
+bcs_complete:
+  npc "You have cured Sophanem, defeated the Menaphite Akh, and opened the way into the Tombs of Amascut! Accept this Keris partisan and Circlet of water as your reward."
+  complete
+  end
+
+bcs_hp_done:
+  if owns water_circlet -> bcs_hp_done_ok
+  if owns water_circlet_charged -> bcs_hp_done_ok
+  ifnot slots >= 1 -> bcs_inv_full
+  give water_circlet 1
+  npc "Lost your Circlet of water? Take another, hero of Sophanem."
+  end
+
+bcs_hp_done_ok:
+  npc "Sophanem is free of plague and the Tombs of Amascut lie open before you."
+  end
+
+bcs_selim_talk:
+  ifnot status quest_beneathcursedsands done -> bcs_selim_idle
+  if owns keris_partisan -> bcs_selim_done
+  ifnot slots >= 1 -> bcs_inv_full
+  give keris_partisan 1
+  npc "Osman asked me to keep a spare Keris partisan ready for you. Here you go."
+  end
+
+bcs_selim_idle:
+  npc "Osman is away on urgent business in the southern desert."
+  end
+
+bcs_selim_done:
+  npc "May the Keris partisan serve you well inside the Tombs of Amascut."
+  end
+
+bcs_inv_full:
+  mes "You don't have enough inventory space."
+  end
+
+bcs_inv_full_4:
+  mes "You need at least 4 free inventory spaces."
+  end

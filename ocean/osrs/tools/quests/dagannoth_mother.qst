@@ -1,0 +1,41 @@
+# The Dagannoth mother, Horror from the Deep's boss (lostcity quest_horror horror_dagannoth.rs2 ai_timer, skill_combat npc_combat.rs2
+# npc_max_dealt): every 30 ticks (her npc timer=30) she shows the next colour, white air, blue water, orange melee, brown earth, red fire,
+# green ranged, then air again; a hit deals nothing unless it is a Strike, Bolt, Blast or Wave of her colour's element, or a melee or
+# ranged hit while she is orange or green.
+# Not built: her random op/ap mode switch at each change and its overhead say.
+cycle 30 horror_dagganoth_air horror_dagganoth_water horror_dagganoth_melee horror_dagganoth_earth horror_dagganoth_fire horror_dagganoth_ranged
+
+on hitnpc horror_dagganoth_air -> dm_air
+on hitnpc horror_dagganoth_water -> dm_water
+on hitnpc horror_dagganoth_earth -> dm_earth
+on hitnpc horror_dagganoth_fire -> dm_fire
+on hitnpc horror_dagganoth_melee -> dm_melee
+on hitnpc horror_dagganoth_ranged -> dm_ranged
+
+dm_air:
+  if hitspell wind -> end
+  goto dm_nothing
+
+dm_water:
+  if hitspell water -> end
+  goto dm_nothing
+
+dm_earth:
+  if hitspell earth -> end
+  goto dm_nothing
+
+dm_fire:
+  if hitspell fire -> end
+  goto dm_nothing
+
+dm_melee:
+  if hitstyle melee -> end
+  goto dm_nothing
+
+dm_ranged:
+  if hitstyle ranged -> end
+  goto dm_nothing
+
+dm_nothing:
+  nohit
+  end

@@ -1,0 +1,387 @@
+# Troll Stronghold. Ported from lostcity-content quest_troll (quest_troll.rs2, troll_champion.rs2, troll_stronghold_camp_guard.rs2,
+# troll_godric.rs2, troll_eadgar.rs2, quest_troll.varp/.varbit/.constant, drop tables/scripts/troll_commander.rs2) and the troll quest branches
+# of death_ig_commander.rs2 and death_smithy.rs2 (Denulth and Dunstan labels below, their triggers are in death_plateau.qst), checked
+# against wiki Troll Stronghold and its Quick guide. Stages (troll_quest): 10 started, 20 Dad defeated, 30 prison door unlocked,
+# 40 Godric freed, 50 done. Varbits troll_freed_eadgar, troll_opened_back_exit, troll_accepted_challenge.
+# Rewards: wiki Troll Stronghold Rewards: a law talisman and, since 3 November 2026 (Quest Month Kick Off), 2,000 Agility XP, which the
+# pinned 2026-11-01 cache row does not carry, so the hand-in awards it.
+# Climbing rocks: troll_climbingrocks is lostcity's rockslide obstacle (upass_obstacles.rs2: stat_random(agility, 160, 300), a slip costs 3
+# hitpoints); the live transport rows (Skretzo/shortest-path) need 15 Agility and climbing boots from the west of 2821,3635 and from the
+# south of 2856,3612. troll_climbingrocks_top/bottom move 3 tiles (stat_random(agility, 170, 253), a fall costs 5% + 1 hitpoints, 1 xp
+# either way).
+quest quest_trollstronghold
+world coins
+reward law_talisman 1
+objset ts_boots death_climbingboots
+area ts_prison 2816 10048 2879 10111 0
+
+on talk troll_champion -> ts_dad
+on kill troll_champion -> ts_dad_dead
+on oploc troll_stronghold_arena_exit_left "Open" -> ts_arena_exit
+on oploc troll_stronghold_arena_exit_right "Open" -> ts_arena_exit
+on oploc troll_climbingrocks "Climb" at 2821 3635 0 -> ts_rock_boots_west
+on oploc troll_climbingrocks "Climb" at 2856 3612 0 -> ts_rock_boots_south
+on oploc troll_climbingrocks "Climb" at 2857 3612 0 -> ts_rock_boots_south
+on oploc troll_climbingrocks "Climb" -> ts_rock
+on oploc troll_climbingrocks_top "Climb" -> ts_rocks3
+on oploc troll_climbingrocks_bottom "Climb" -> ts_rocks3
+on oploc troll_stronghold_entrance "Open" -> ts_secret_door
+on oploc troll_stronghold_exit "Open" -> ts_exit
+on kill troll_general -> ts_general_dead
+on kill troll_general2 -> ts_general_dead
+on kill troll_general3 -> ts_general_dead
+on oploc troll_stronghold_prison_door_closed "Unlock" -> ts_prison_door
+on useloc troll_key_prison troll_stronghold_prison_door_closed -> ts_prison_door
+on opnpc troll_prison_guard1 "Pickpocket" -> ts_pick_twig
+on opnpc troll_prison_guard2 "Pickpocket" -> ts_pick_berry
+on kill troll_prison_guard1 -> ts_twig_dead
+on kill troll_prison_guard2 -> ts_berry_dead
+on oploc troll_celldoor_godric "Unlock" -> ts_cell_godric
+on useloc troll_key_godric troll_celldoor_godric -> ts_cell_godric
+on oploc troll_celldoor_eadgar "Unlock" -> ts_cell_eadgar
+on useloc troll_key_eadgar troll_celldoor_eadgar -> ts_cell_eadgar
+on talk troll_godric ap -> ts_godric
+on talk troll_eadgar ap -> ts_eadgar
+
+# ---- Denulth (trigger in death_plateau.qst) ----
+
+ts_dn_troll:
+  player "How goes your fight with the trolls?"
+  if status quest_trollstronghold done -> ts_dn_won
+  npc "I'm afraid I have bad news. We made our attack as planned, but we met unexpected resistance."
+  player "What happened?"
+  npc "We were ambushed by trolls coming from the north. They captured Dunstan's son, Godric, who we enlisted at your request; we tried to follow but we were repelled at the foot of their stronghold."
+  menu
+    "I'm sorry to hear that." -> ts_dn_sorry
+    "Is there anything I can do to help?" -> ts_dn_help
+
+ts_dn_won:
+  npc "We are busy preparing for an attack by night. Godric knows of a secret entrance to the stronghold. Once we destroy the stronghold Burthorpe will be safe! Friend, we are indebted to you!"
+  player "Good luck!"
+  end
+
+ts_dn_sorry:
+  player "I'm sorry to hear that."
+  end
+
+ts_dn_help:
+  player "Is there anything I can do to help?"
+  npc "The way to the stronghold is treacherous, friend. Even if you manage to climb your way up, there will be many trolls defending the stronghold."
+  menu
+    "I'll get Godric back!" -> ts_dn_start
+    "I'm sorry, there's nothing I can do." -> ts_dn_nothing
+
+ts_dn_start:
+  set progress 10
+  player "I'll get Godric back!"
+  npc "God speed friend! I would send some of my men with you, but none of them are brave enough to follow."
+  end
+
+ts_dn_nothing:
+  player "I'm sorry, there's nothing I can do."
+  end
+
+ts_denulth:
+  if var progress == 40 -> ts_dn_freed
+  if var progress == 30 -> ts_dn_prison
+  if var progress == 20 -> ts_dn_dad
+  npc "How are you getting on with rescuing Godric?"
+  if carries_none ts_boots -> ts_dn_noboots
+  player "I've got some climbing boots."
+  npc "Then hurry, friend! What are you still doing here?"
+  end
+
+ts_dn_noboots:
+  player "I haven't found a way to climb up yet."
+  npc "Hurry, friend! Who knows what they'll do with Godric?"
+  end
+
+ts_dn_freed:
+  player "I have freed Godric!"
+  npc "Oh, what great news! You should hurry to tell Dunstan, he will be overjoyed!"
+  end
+
+ts_dn_prison:
+  player "I've found my way into the prison."
+  npc "...and?"
+  player "That's all."
+  npc "Hurry, friend! Find a way to free Godric!"
+  end
+
+ts_dn_dad:
+  player "I've defeated the troll champion!"
+  npc "Hurry, friend! What are you still doing here?"
+  end
+
+# ---- Dunstan (trigger in death_plateau.qst) ----
+
+ts_dunstan:
+  player "Has Godric returned home?"
+  npc "He is safe and sound, thanks to you my friend!"
+  player "I'm glad to hear it."
+  npc "I have very little to offer you in way of thanks, but perhaps you will accept this family heirloom. It was found by my great-great-grandfather, but we still don't have any idea what it does."
+  xp agility 2000
+  complete
+  end
+
+ts_dunstan_waiting:
+  npc "Have you managed to rescue Godric yet?"
+  player "Not yet."
+  npc "Please hurry! Who knows what they will do to him? Is there anything I can do in the meantime?"
+  goto du_ops
+
+# ---- Dad and the arena ----
+
+ts_dad:
+  if var troll_accepted_challenge == 1 -> ts_dad_busy
+  npc "What tiny human do in troll arena? Dad challenge human to fight!"
+  menu
+    "Why are you called Dad?" -> ts_dad_why
+    "I accept your challenge!" -> ts_dad_accept
+    "Eek! No thanks." -> ts_dad_no
+
+ts_dad_busy:
+  mes "He doesn't seem interested in talking right now."
+  end
+
+ts_dad_why:
+  player "Why are you called Dad?"
+  npc "Troll named after first thing try to eat!"
+  end
+
+ts_dad_accept:
+  set troll_accepted_challenge 1
+  player "I accept your challenge!"
+  npc "Tiny human brave. Dad squish!"
+  engage
+  end
+
+ts_dad_no:
+  player "Eek! No thanks."
+  npc "Coward. Dad wait for braver fighter."
+  end
+
+ts_dad_dead:
+  ifnot var progress == 10 -> end
+  set progress 20
+  end
+
+ts_arena_exit:
+  if var progress < 20 -> ts_arena_blocked
+  pass
+  end
+
+ts_arena_blocked:
+  npc troll_champion "No human pass through arena without defeating Dad!"
+  end
+
+# ---- climbing ----
+
+ts_rock_boots_west:
+  ifnot side west -> ts_rock
+  goto ts_rock_boots
+
+ts_rock_boots_south:
+  ifnot side south -> ts_rock
+  goto ts_rock_boots
+
+ts_rock_boots:
+  ifnot worn death_climbingboots -> ts_rock_need_boots
+  goto ts_rock
+
+ts_rock_need_boots:
+  mes "You'll need some climbing boots to go that way."
+  end
+
+ts_rock:
+  if status quest_trollstronghold unstarted -> ts_rock_reason
+  if stat agility < 15 -> ts_climb_level
+  mes "You climb onto the rock..."
+  ifnot chance agility 160 300 -> ts_rock_slip
+  mes "...and step down the other side."
+  delay 1
+  pass
+  end
+
+ts_rock_slip:
+  delay 1
+  mes "...but you slip back down."
+  damage 3
+  end
+
+ts_rock_reason:
+  mes "That looks dangerous. I'll need a good reason before I venture that way."
+  end
+
+ts_climb_level:
+  mes "You need an Agility level of at least 15 to attempt this."
+  end
+
+ts_rocks3:
+  if stat agility < 15 -> ts_climb_level
+  ifnot chance agility 170 253 -> ts_rocks3_fall
+  delay 1
+  xp agility 1
+  if side west -> ts_rocks3_east
+  tele_rel -3 0
+  end
+
+ts_rocks3_east:
+  tele_rel 3 0
+  end
+
+ts_rocks3_fall:
+  delay 1
+  mes "You fall and hurt yourself."
+  xp agility 1
+  damage 1 5
+  end
+
+# ---- the stronghold ----
+
+ts_secret_door:
+  if var progress >= 40 -> ts_secret_open
+  ifnot var troll_opened_back_exit == 1 -> ts_secret_unknown
+  goto ts_secret_open
+
+ts_secret_open:
+  tele 2823 10050 0
+  mes "You open the secret door."
+  end
+
+ts_secret_unknown:
+  mes "You don't know how to open the secret door."
+  end
+
+ts_exit:
+  set troll_opened_back_exit 1
+  tele 2827 3646 0
+  mes "You open the door."
+  end
+
+ts_general_dead:
+  if var progress >= 30 -> end
+  if has troll_key_prison -> end
+  drop troll_key_prison 1
+  end
+
+ts_prison_door:
+  if var progress >= 30 -> ts_prison_pass
+  ifnot has troll_key_prison -> ts_prison_key
+  mes "You unlock the prison door."
+  take troll_key_prison 1
+  set progress 30
+  goto ts_prison_pass
+
+ts_prison_pass:
+  pass
+  end
+
+ts_prison_key:
+  mes "You need a key."
+  end
+
+# ---- the prison ----
+
+ts_pick_twig:
+  if stat thieving < 30 -> ts_pick_level
+  mes "You attempt to pick the guard's pocket."
+  delay 1
+  ifnot chance thieving 60 300 -> ts_pick_fail
+  if has troll_key_godric -> ts_pick_nothing
+  if var progress >= 40 -> ts_pick_nothing
+  give troll_key_godric 1
+  mes "You pick the guard's pocket and find a key."
+  end
+
+ts_pick_berry:
+  if stat thieving < 30 -> ts_pick_level
+  mes "You attempt to pick the guard's pocket."
+  delay 1
+  ifnot chance thieving 60 300 -> ts_pick_fail
+  if has troll_key_eadgar -> ts_pick_nothing
+  if var troll_freed_eadgar == 1 -> ts_pick_nothing
+  give troll_key_eadgar 1
+  mes "You pick the guard's pocket and find a key."
+  end
+
+ts_pick_level:
+  mes "You need to be a level 30 thief to pick the guard's pocket."
+  end
+
+ts_pick_fail:
+  npc "What do you think you're doing?"
+  mes "You fail to pick the guard's pocket."
+  engage
+  end
+
+ts_pick_nothing:
+  mes "You pick the guard's pocket but find nothing."
+  end
+
+ts_twig_dead:
+  if var progress >= 40 -> end
+  if has troll_key_godric -> end
+  drop troll_key_godric 1
+  end
+
+ts_berry_dead:
+  if var troll_freed_eadgar == 1 -> end
+  if has troll_key_eadgar -> end
+  drop troll_key_eadgar 1
+  end
+
+ts_cell_godric:
+  ifnot has troll_key_godric -> ts_cell_key
+  if var progress >= 40 -> ts_cell_no_need
+  take troll_key_godric 1
+  set progress 40
+  mes "You unlock the cell door."
+  npc troll_godric "Thank you, my friend."
+  end
+
+ts_cell_eadgar:
+  ifnot has troll_key_eadgar -> ts_cell_key
+  if var troll_freed_eadgar == 1 -> ts_cell_no_need
+  take troll_key_eadgar 1
+  set troll_freed_eadgar 1
+  mes "You unlock the cell door."
+  npc troll_eadgar "Thanks! I'm off back home!"
+  end
+
+ts_cell_key:
+  mes "You need a key to unlock the door."
+  end
+
+ts_cell_no_need:
+  mes "You have no need to do this."
+  end
+
+ts_godric:
+  if var progress >= 40 -> ts_godric_freed
+  player "How are you doing in there?"
+  npc "I'm a little weakened by my stay, but nothing serious. How soon can you get me out of here?"
+  player "I haven't found the key yet."
+  npc "One of the guards is bound to have it. Find a way to get it off them!"
+  end
+
+ts_godric_freed:
+  npc "Don't worry about me, I'll be out again soon enough."
+  end
+
+ts_eadgar:
+  ifnot in ts_prison -> ts_eadgar_home
+  if var troll_freed_eadgar == 1 -> ts_eadgar_freed
+  player "How are you doing in there?"
+  npc "I'm fine! Just dandy! A bit cold, I keep asking them to install a fireplace but they don't listen."
+  player "I haven't found the key."
+  npc "It's on the guard's belt, silly. Free me and I can cook you something good!"
+  end
+
+ts_eadgar_freed:
+  npc "Don't worry about me, I'll be out in a jiffy. Talk to me at my home."
+  end
+
+ts_eadgar_home:
+  if var eadgar_quest > 10 & var eadgar_quest < 110 -> er_eadgar
+  goto er_eadgar_greeting

@@ -1,0 +1,2453 @@
+# Tai Bwo Wannai Trio. Dialogue and mechanics: lostcity-content quest_tbwt (quest_tbwt.rs2, tbwt_lubufu.rs2, the constants and varps) and
+# areas/area_karamja tbwt_timfraku.rs2. Progress is the cache's tbwt varp (lostcity tbwt_main): 1 spoken to Timfraku, 2 asked for help,
+# 3 started, 4 all brothers back, 5 gold given, then the cache endstate. tb_title is lostcity's tbwt_flags title bits, tb_lubufu its
+# tbwt_lubufu (5 fetch karambwanji, one more per karambwanji handed over to 25, then 26..28 the questions after, 29 apprentice offered,
+# 30 became apprentice, 31 taught), tb_tiadeche its tbwt_tiadeche (1 intro, 2 back once he catches a karambwan, 3 caught one, 4 sent to
+# Tinsay with a vessel, 5 the manual from Tinsay, 6 complete), tb_tia_karambwan the tbwt_flags bit of his first catch given. Built so far:
+# Timfraku's start and his talk while started, Lubufu to the karambwan vessel, his fishing spot (Fish and the loaded vessel on it) refused
+# until he has taught the agent and once the quest is done, the vessel loaded with a karambwanji, Tiadeche to Tinsay's errand, the
+# poisonous karambwan paste smeared on a spear, Tamayu to the Shaikahan slain. tb_tamayu is lostcity's tbwt_tamayu (1 intro, 2 slay the
+# Shaikahan, 3 watched a hunt, 4 complete), tb_tam_agility its agility count (doses given, to 4), tb_tam_ok/psn/kp its spear bits.
+# Lubufu's 10-tick "go away" queue is tb_shooed. Not built: his forcewalk of up to 4 tiles west after "I said go away!", the counts in his
+# hand-over lines (the amount handed over, up to what is still needed, and what is left), Tiadeche's net anim while he tries the bait
+# and the vessel, the hunt's cutscene (its camera, the cutscene npcs and the teleports: the hunt is a delay and its outcome), Tamayu
+# skinning a monkey corpse and the monkeys' quest drops (with Tinsay), Tinsay, the completion. Each part lands as its own stage.
+quest quest_taibwowannaitrio
+world tbwt_raw_karambwanji tbwt_karambwan_vessel tbwt_raw_karambwan tbwt_poorly_cooked_karambwan tbwt_poisonous_karambwan_paste adamant_spear 4dose1agility banana karamja_rum knife seaweed tbwt_monkey_corpse tbwt_jogre_bones tbwt_burnt_jogre_bones tbwt_raw_karambwanji_paste tbwt_burnt_jogre_bones_marinated_in_karambwanji coins tbwt_karambwan_vessel_loaded_with_karambwanji tbwt_crafting_manual tbwt_sliced_banana tbwt_banana_in_karamja_rum tbwt_sliced_banana_in_karamja_rum tbwt_monkey_skin tbwt_seaweed_in_monkey_corpse tbwt_seaweed_in_monkey_skin_sandwich
+world tbwt_cooked_karambwanji_paste tbwt_jogre_bones_in_raw_karambwanji_paste tbwt_jogre_bones_in_cooked_karambwanji_paste tbwt_jogre_bones_marinated_in_karambwanji tbwt_burnt_jogre_bones_in_raw_karambwanji_paste tbwt_burnt_jogre_bones_in_cooked_karambwanji_paste tbwt_cooked_karambwan 1dose1agility 2dose1agility 3dose1agility silk tbwt_bronze_spear_kp bronze_spear bronze_spear_p bronze_spear_p+ bronze_spear_p++ tbwt_iron_spear_kp iron_spear iron_spear_p iron_spear_p+ iron_spear_p++ tbwt_steel_spear_kp steel_spear steel_spear_p steel_spear_p+
+world steel_spear_p++ tbwt_black_spear_kp black_spear black_spear_p black_spear_p+ black_spear_p++ tbwt_mithril_spear_kp mithril_spear mithril_spear_p mithril_spear_p+ mithril_spear_p++ tbwt_rune_spear_kp rune_spear rune_spear_p rune_spear_p+ rune_spear_p++ tbwt_dragon_spear_kp dragon_spear dragon_spear_p dragon_spear_p+ dragon_spear_p++ tbwt_adamant_spear_kp adamant_spear_p adamant_spear_p+ adamant_spear_p++
+var tb_title 2
+var tb_lubufu 5
+var tb_shooed 32
+var tb_tiadeche 3
+var tb_tia_karambwan 1
+var tb_roll 2
+var tb_tamayu 3
+var tb_tam_agility 3
+var tb_tam_ok 1
+var tb_tam_psn 1
+var tb_tam_kp 1
+var tb_tinsay 4
+var tb_tin_roll 4
+export tb_tamayu tb_tamayu
+export tb_tinsay tb_tinsay
+export tb_tiadeche tb_tiadeche
+unlock karambwan_cooking var tb_tinsay >= 8
+objset tb_halberds bronze_halberd iron_halberd steel_halberd black_halberd mithril_halberd adamant_halberd rune_halberd dragon_halberd white_halberd crystal_halberd crystal_halberd_new crystal_halberd_1000 crystal_halberd_900 crystal_halberd_800 crystal_halberd_700 crystal_halberd_600 crystal_halberd_500 crystal_halberd_400 crystal_halberd_300 crystal_halberd_200 crystal_halberd_100 noxious_halberd
+
+on talk tbwt_timfraku -> tb_timfraku
+on talk tbwt_lubufu -> tb_lubufu
+on usenpc tbwt_raw_karambwanji tbwt_lubufu -> tb_lub_use
+on opnpc lubufu_karambwan "Fish" -> tb_spot
+on usenpc tbwt_karambwan_vessel_loaded_with_karambwanji lubufu_karambwan -> tb_spot_use
+on usenpc tbwt_karambwan_vessel lubufu_karambwan -> tb_spot_empty
+on useheld tbwt_raw_karambwanji tbwt_karambwan_vessel -> tb_load_vessel
+on talk tbwt_tiadeche -> tb_tiadeche
+on usenpc tbwt_raw_karambwan tbwt_tiadeche -> tb_tia_offering
+on usenpc tbwt_cooked_karambwan tbwt_tiadeche -> tb_tia_offering
+on usenpc tbwt_poorly_cooked_karambwan tbwt_tiadeche -> tb_tia_offering
+on usenpc tbwt_raw_karambwanji tbwt_tiadeche -> tb_tia_karambwanji
+on usenpc tbwt_karambwan_vessel tbwt_tiadeche -> tb_tia_vessel
+on usenpc tbwt_karambwan_vessel_loaded_with_karambwanji tbwt_tiadeche -> tb_tia_loaded
+on talk tbwt_tamayu -> tb_tamayu
+on talk tbwt_tinsay -> tb_tinsay
+on usenpc tbwt_karambwan_vessel tbwt_tinsay -> tb_tin_vessel
+on usenpc tbwt_karambwan_vessel_loaded_with_karambwanji tbwt_tinsay -> tb_tin_vessel
+on usenpc tbwt_sliced_banana_in_karamja_rum tbwt_tinsay -> tb_tin_use_rum
+on usenpc tbwt_banana_in_karamja_rum tbwt_tinsay -> tb_tin_use_rum_blocked
+on usenpc tbwt_seaweed_in_monkey_skin_sandwich tbwt_tinsay -> tb_tin_use_sandwich
+on usenpc tbwt_seaweed_in_monkey_corpse tbwt_tinsay -> tb_tin_use_corpse
+on usenpc tbwt_burnt_jogre_bones_marinated_in_karambwanji tbwt_tinsay -> tb_tin_use_marinated
+on usenpc tbwt_jogre_bones tbwt_tinsay -> tb_tin_use_jb
+on usenpc tbwt_burnt_jogre_bones tbwt_tinsay -> tb_tin_use_bjb
+on usenpc tbwt_jogre_bones_in_raw_karambwanji_paste tbwt_tinsay -> tb_tin_use_jb_raw
+on usenpc tbwt_jogre_bones_in_cooked_karambwanji_paste tbwt_tinsay -> tb_tin_use_jb_cooked
+on usenpc tbwt_jogre_bones_marinated_in_karambwanji tbwt_tinsay -> tb_tin_use_jb_marinated
+on usenpc tbwt_burnt_jogre_bones_in_raw_karambwanji_paste tbwt_tinsay -> tb_tin_use_bjb_raw
+on usenpc tbwt_burnt_jogre_bones_in_cooked_karambwanji_paste tbwt_tinsay -> tb_tin_use_bjb_cooked
+on usenpc tbwt_crafting_manual tbwt_tiadeche -> tb_tia_use_manual
+on usenpc tbwt_monkey_corpse tbwt_tamayu -> tb_tam_skin
+on usenpc tbwt_seaweed_in_monkey_corpse tbwt_tamayu -> tb_tam_skin_stuffed
+on useheld knife banana -> tb_slice_banana
+on useheld banana karamja_rum -> tb_banana_rum
+on useheld tbwt_sliced_banana karamja_rum -> tb_sliced_rum
+on useheld silk karamja_rum -> tb_cleaning_cloth
+on useheld tbwt_monkey_corpse seaweed -> tb_stuff_monkey
+on useheld tbwt_monkey_skin seaweed -> tb_sandwich
+on useheld tbwt_raw_karambwanji_paste tbwt_jogre_bones -> tb_paste_jb_raw
+on useheld tbwt_raw_karambwanji_paste tbwt_burnt_jogre_bones -> tb_paste_bjb_raw
+on useheld tbwt_cooked_karambwanji_paste tbwt_jogre_bones -> tb_paste_jb_cooked
+on useheld tbwt_cooked_karambwanji_paste tbwt_burnt_jogre_bones -> tb_paste_bjb_cooked
+on talk tbwt_tinsay_final -> tb_tinsay_final
+on talk tbwt_tiadeche_final -> tb_tiadeche_final
+on opnpc tbwt_tiadeche_final "Trade" -> tb_tiadeche_trade
+on oploc tbwt_bamboo_door "Open" -> tb_bamboo_door
+on hitnpc monkey -> tb_monkey_hit
+on oploc tbwt_tribal_statue "Pray-at" -> tb_statue
+on usenpc bronze_spear tbwt_tamayu -> tb_tam_spear
+on usenpc bronze_spear_p tbwt_tamayu -> tb_tam_spear
+on usenpc bronze_spear_p+ tbwt_tamayu -> tb_tam_spear
+on usenpc bronze_spear_p++ tbwt_tamayu -> tb_tam_spear
+on usenpc tbwt_bronze_spear_kp tbwt_tamayu -> tb_tam_spear
+on usenpc iron_spear tbwt_tamayu -> tb_tam_spear
+on usenpc iron_spear_p tbwt_tamayu -> tb_tam_spear
+on usenpc iron_spear_p+ tbwt_tamayu -> tb_tam_spear
+on usenpc iron_spear_p++ tbwt_tamayu -> tb_tam_spear
+on usenpc tbwt_iron_spear_kp tbwt_tamayu -> tb_tam_spear
+on usenpc steel_spear tbwt_tamayu -> tb_tam_spear
+on usenpc steel_spear_p tbwt_tamayu -> tb_tam_spear
+on usenpc steel_spear_p+ tbwt_tamayu -> tb_tam_spear
+on usenpc steel_spear_p++ tbwt_tamayu -> tb_tam_spear
+on usenpc tbwt_steel_spear_kp tbwt_tamayu -> tb_tam_spear
+on usenpc black_spear tbwt_tamayu -> tb_tam_spear
+on usenpc black_spear_p tbwt_tamayu -> tb_tam_spear
+on usenpc black_spear_p+ tbwt_tamayu -> tb_tam_spear
+on usenpc black_spear_p++ tbwt_tamayu -> tb_tam_spear
+on usenpc tbwt_black_spear_kp tbwt_tamayu -> tb_tam_spear
+on usenpc mithril_spear tbwt_tamayu -> tb_tam_spear
+on usenpc mithril_spear_p tbwt_tamayu -> tb_tam_spear
+on usenpc mithril_spear_p+ tbwt_tamayu -> tb_tam_spear
+on usenpc mithril_spear_p++ tbwt_tamayu -> tb_tam_spear
+on usenpc tbwt_mithril_spear_kp tbwt_tamayu -> tb_tam_spear
+on usenpc adamant_spear tbwt_tamayu -> tb_tam_spear
+on usenpc adamant_spear_p tbwt_tamayu -> tb_tam_spear
+on usenpc adamant_spear_p+ tbwt_tamayu -> tb_tam_spear
+on usenpc adamant_spear_p++ tbwt_tamayu -> tb_tam_spear
+on usenpc tbwt_adamant_spear_kp tbwt_tamayu -> tb_tam_spear
+on usenpc rune_spear tbwt_tamayu -> tb_tam_spear
+on usenpc rune_spear_p tbwt_tamayu -> tb_tam_spear
+on usenpc rune_spear_p+ tbwt_tamayu -> tb_tam_spear
+on usenpc rune_spear_p++ tbwt_tamayu -> tb_tam_spear
+on usenpc tbwt_rune_spear_kp tbwt_tamayu -> tb_tam_spear
+on usenpc dragon_spear tbwt_tamayu -> tb_tam_spear
+on usenpc dragon_spear_p tbwt_tamayu -> tb_tam_spear
+on usenpc dragon_spear_p+ tbwt_tamayu -> tb_tam_spear
+on usenpc dragon_spear_p++ tbwt_tamayu -> tb_tam_spear
+on usenpc tbwt_dragon_spear_kp tbwt_tamayu -> tb_tam_spear
+on usenpc 1dose1agility tbwt_tamayu -> tb_tam_potion1
+on usenpc 2dose1agility tbwt_tamayu -> tb_tam_potion2
+on usenpc 3dose1agility tbwt_tamayu -> tb_tam_potion3
+on usenpc 4dose1agility tbwt_tamayu -> tb_tam_potion4
+on useheld tbwt_poisonous_karambwan_paste bronze_spear -> tb_smear_bronze
+on useheld tbwt_poisonous_karambwan_paste iron_spear -> tb_smear_iron
+on useheld tbwt_poisonous_karambwan_paste steel_spear -> tb_smear_steel
+on useheld tbwt_poisonous_karambwan_paste black_spear -> tb_smear_black
+on useheld tbwt_poisonous_karambwan_paste mithril_spear -> tb_smear_mithril
+on useheld tbwt_poisonous_karambwan_paste adamant_spear -> tb_smear_adamant
+on useheld tbwt_poisonous_karambwan_paste rune_spear -> tb_smear_rune
+on useheld tbwt_poisonous_karambwan_paste dragon_spear -> tb_smear_dragon
+
+tb_timfraku:
+  if status quest_taibwowannaitrio done -> tb_tim_post
+  if var progress == 5 -> tb_tim_complete
+  if var progress == 4 -> tb_tim_brothers_done
+  if var progress >= 3 -> tb_tim_started
+  if var progress == 2 -> tb_tim_ready
+  if var progress == 1 -> tb_tim_again
+  npc "I am the Chief of Tai Bwo Wannai Village! Who dares set foot in my hut?"
+  menu
+    "I am a roving adventurer." -> tb_tim_roving
+    "I am a travelling explorer." -> tb_tim_explorer
+    "I am a wandering wayfarer." -> tb_tim_wayfarer
+    "Who me? Oh I'm just a nobody." -> tb_tim_nobody
+
+tb_tim_roving:
+  set tb_title 0
+  player "I am a roving adventurer."
+  npc "Well then adventurer, you would do better to rove elsewhere."
+  goto tb_tim_unstarted
+
+tb_tim_explorer:
+  set tb_title 1
+  player "I am a travelling explorer."
+  npc "Well then explorer, you would do better to travel elsewhere."
+  goto tb_tim_unstarted
+
+tb_tim_wayfarer:
+  set tb_title 2
+  player "I am a wandering wayfarer."
+  npc "Well then wayfarer, you would do better to wander elsewhere."
+  goto tb_tim_unstarted
+
+tb_tim_nobody:
+  set tb_title 3
+  player "Who me? Oh I'm just a nobody."
+  npc "Well then NoBody, you would do better to go elsewhere."
+  goto tb_tim_unstarted
+
+tb_tim_unstarted:
+  ifnot status quest_junglepotion done -> tb_tim_unstarted_short
+  menu
+    "Why should I leave?" -> tb_tim_why
+    "Right, I'm going then." -> tb_tim_going
+    "Trufitus sent me." -> tb_tim_again
+    "Ask about Village." -> tb_tim_village
+
+tb_tim_unstarted_short:
+  menu
+    "Why should I leave?" -> tb_tim_why
+    "Right, I'm going then." -> tb_tim_going
+
+tb_tim_spoke:
+  if var progress >= 1 -> tb_tim_spoke_again
+  set progress 1
+  end
+
+tb_tim_spoke_again:
+  if var progress >= 2 -> end
+  ifnot status quest_junglepotion done -> end
+  set progress 2
+  end
+
+tb_tim_why:
+  if var progress >= 2 -> tb_tim_why_said
+  if var progress == 1 -> tb_tim_why_again
+  set progress 1
+  goto tb_tim_why_said
+
+tb_tim_why_again:
+  ifnot status quest_junglepotion done -> tb_tim_why_said
+  set progress 2
+  goto tb_tim_why_said
+
+tb_tim_why_said:
+  player "Why should I leave?"
+  npc "This place has been cursed. Our people have angered the gods and have fled the village."
+  menu
+    "Where is this place?" -> tb_tim_where
+    "Who are the gods?" -> tb_tim_gods
+    "Where have your people fled to?" -> tb_tim_fled
+
+tb_tim_where:
+  player "Where is this place?"
+  npc "You ask too many questions. Now begone!"
+  end
+
+tb_tim_gods:
+  player "Who are the gods?"
+  npc "You ask too many questions. Now begone!"
+  end
+
+tb_tim_fled:
+  player "Where have your people fled to?"
+  npc "You ask too many questions. Now begone!"
+  end
+
+tb_tim_going:
+  player "Right, I'm going then."
+  goto tb_tim_spoke
+
+tb_tim_again:
+  if status quest_junglepotion done -> tb_tim_trufitus
+  npc "You again! Only a fool would ignore my instructions."
+  menu
+    "Well there's a simple explanation for that..." -> tb_tim_begone1
+    "Not so much ignore as disregard..." -> tb_tim_begone2
+    "What instructions??" -> tb_tim_begone3
+
+tb_tim_begone1:
+  player "Well there's a simple explanation for that..."
+  npc "I said: begone!"
+  end
+
+tb_tim_begone2:
+  player "Not so much ignore as disregard..."
+  npc "I said: begone!"
+  end
+
+tb_tim_begone3:
+  player "What instructions??"
+  npc "I said: begone!"
+  end
+
+tb_tim_trufitus:
+  if var progress >= 1 -> tb_tim_trufitus_set2
+  set progress 1
+  goto tb_tim_trufitus_said
+
+tb_tim_trufitus_set2:
+  if var progress >= 2 -> tb_tim_trufitus_said
+  set progress 2
+  goto tb_tim_trufitus_said
+
+tb_tim_trufitus_said:
+  player "Trufitus sent me."
+  npc "Trufitus Shakaya? What news does he send?"
+  player "Trufitus has communed with the gods. Your village was never cursed and your people are free to return."
+  npc "Bwana, do you speak the truth?"
+  player "Yes, I helped Trufitus gather ingredients for a commune potion."
+  npc "Then it must be true."
+  mes "Timfraku appears to concentrate very deeply."
+  delay 4
+  npc "I cannot thank you enough for what you have done so far."
+  menu
+    "Your gratitude is all I deserve." -> tb_tim_gratitude
+    "Well, some gold would be nice." -> tb_tim_gold
+    "So far??" -> tb_tim_sofar
+    "Ask about Village." -> tb_tim_village
+
+tb_tim_gratitude:
+  player "Your gratitude is all I deserve."
+  npc "No, Bwana, you deserve much more."
+  goto tb_tim_lastthing
+
+tb_tim_gold:
+  player "Well, some gold would be nice."
+  npc "No, Bwana, you deserve much more."
+  goto tb_tim_lastthing
+
+tb_tim_sofar:
+  player "So far??"
+  goto tb_tim_lastthing
+
+tb_tim_lastthing:
+  npc "I now ask you to do one last thing for our village."
+  player "And what is that?"
+  goto tb_tim_instructions
+
+tb_tim_instructions:
+  npc "I ask you to deliver the good news to my three sons Tamayu, Tinsay & Tiadeche, and then return them to the village."
+  menu "Start Tai Bwo Wannai Trio?"
+    "Yes" -> tb_tim_start
+    "No" -> tb_tim_decline
+
+tb_tim_start:
+  set progress 3
+  player "Ok, I'll do it."
+  npc "Thank you very much. I shall reward you greatly if you succeed."
+  player "If I succeed? How hard can it be?"
+  npc "We shall see, Bwana."
+  end
+
+tb_tim_decline:
+  player "No, I've had quite enough of the jungle already."
+  npc "Very well. Return when you are ready."
+  end
+
+tb_tim_ready:
+  npc "Are you ready to help me?"
+  player "What do I have to do?"
+  goto tb_tim_instructions
+
+tb_tim_village:
+  if var progress >= 2 -> tb_tim_village_said
+  if var progress == 1 -> tb_tim_village_again
+  set progress 1
+  goto tb_tim_village_said
+
+tb_tim_village_again:
+  ifnot status quest_junglepotion done -> tb_tim_village_said
+  set progress 2
+  goto tb_tim_village_said
+
+tb_tim_village_said:
+  menu
+    "What do you do here?" -> tb_tim_whatdo
+    "Ok, thanks." -> tb_tim_thanks
+
+tb_tim_whatdo:
+  player "What do you do here?"
+  npc "It should be clear to anyone that I am the chief of Tai Bwo Wannai. I ensure that things run smoothly in this village."
+  end
+
+tb_tim_thanks:
+  player "Ok, thanks."
+  end
+
+tb_tim_brothers_done:
+  npc "My sons have returned to the village!"
+  if var tb_title == 1 -> tb_tim_grat1
+  if var tb_title == 2 -> tb_tim_grat2
+  if var tb_title == 3 -> tb_tim_grat3
+  npc "Roving adventurer, please accept my eternal gratitude!"
+  goto tb_tim_grat_ops
+
+tb_tim_grat1:
+  npc "Travelling explorer, please accept my eternal gratitude!"
+  goto tb_tim_grat_ops
+
+tb_tim_grat2:
+  npc "Wandering wayfarer, please accept my eternal gratitude!"
+  goto tb_tim_grat_ops
+
+tb_tim_grat3:
+  npc "Nobody, please accept my eternal gratitude!"
+  goto tb_tim_grat_ops
+
+tb_tim_grat_ops:
+  menu
+    "Oh it was nothing really." -> tb_tim_nothing
+    "I'd rather have some gold please." -> tb_tim_rather_gold
+    "You know your sons have serious issues..." -> tb_tim_issues
+    "Eternal gratitude accepted." -> tb_tim_accepted
+    "Ask about Village." -> tb_tim_village
+
+tb_tim_nothing:
+  player "Oh it was nothing really."
+  npc "It was? Very well. I still would that you accept my reward."
+  player "Of course."
+  goto tb_tim_coins
+
+tb_tim_rather_gold:
+  player "I'd rather have some gold please."
+  npc "Of course. That is in your nature."
+  goto tb_tim_coins
+
+tb_tim_issues:
+  player "You know your sons have serious issues..."
+  npc "Of course. I sometimes wonder if they know they have issues. Anyway, please accept also my reward."
+  goto tb_tim_coins
+
+tb_tim_accepted:
+  player "Eternal gratitude accepted."
+  npc "Very good. The spirits of my family will watch over you. And now, I would that you also accept a small token of my appreciation."
+  goto tb_tim_coins
+
+tb_tim_coins:
+  set progress 5
+  give coins 2000
+  mesbox "Timfraku hands you a big stack of gold coins."
+  goto tb_tim_complete
+
+tb_tim_complete:
+  complete
+  goto tb_tim_see_sons
+
+tb_tim_post:
+  ifnot var tb_tinsay == 8 -> tb_tim_see_sons
+  ifnot var tb_tiadeche == 7 -> tb_tim_see_sons
+  ifnot var tb_tamayu == 5 -> tb_tim_see_sons
+  if var tb_title == 1 -> tb_tim_post1
+  if var tb_title == 2 -> tb_tim_post2
+  if var tb_title == 3 -> tb_tim_post3
+  npc "Ah, adventurer, welcome back to Tai Bwo Wannai."
+  goto tb_tim_post_ops
+
+tb_tim_post1:
+  npc "Ah, explorer, welcome back to Tai Bwo Wannai."
+  goto tb_tim_post_ops
+
+tb_tim_post2:
+  npc "Ah, wayfarer, welcome back to Tai Bwo Wannai."
+  goto tb_tim_post_ops
+
+tb_tim_post3:
+  npc "Ah, nobody, welcome back to Tai Bwo Wannai."
+  goto tb_tim_post_ops
+
+tb_tim_post_ops:
+  menu
+    "What do you do here?" -> tb_tim_whatdo
+    "I'm just passing through." -> tb_tim_passing
+
+tb_tim_passing:
+  player "I'm just passing through."
+  end
+
+tb_tim_see_sons:
+  npc "You should go and see my sons in the village. I think they have something for you."
+  menu
+    "What do you do here?" -> tb_tim_whatdo
+    "Ok, thanks." -> tb_tim_thanks
+
+tb_tim_started:
+  if var tb_title == 1 -> tb_tim_welcome_explorer
+  if var tb_title == 2 -> tb_tim_welcome_wayfarer
+  if var tb_title == 3 -> tb_tim_welcome_nobody
+  npc "Welcome back, adventurer."
+  goto tb_tim_startedops
+
+tb_tim_welcome_explorer:
+  npc "Welcome back, explorer."
+  goto tb_tim_startedops
+
+tb_tim_welcome_wayfarer:
+  npc "Welcome back, wayfarer."
+  goto tb_tim_startedops
+
+tb_tim_welcome_nobody:
+  npc "Welcome back, nobody."
+  goto tb_tim_startedops
+
+tb_tim_startedops:
+  menu
+    "Can you tell me more about your sons?" -> tb_tim_sons
+    "Where can I find your sons?" -> tb_tim_wheresons
+    "Is there something I need?" -> tb_tim_need
+    "I'll be back later." -> tb_tim_later
+    "Ask about Village." -> tb_tim_village
+
+tb_tim_sons:
+  player "Can you tell me more about your sons?"
+  npc "My first son is Tamayu. After him was born Tinsay. And after him was born Tiadeche."
+  goto tb_tim_sonops
+
+tb_tim_sonops:
+  menu
+    "Can you tell me more about Tamayu?" -> tb_tim_tamayu
+    "Can you tell me more about Tinsay?" -> tb_tim_tinsay
+    "Can you tell me more about Tiadeche?" -> tb_tim_tiadeche
+    "Return to previous menu" -> tb_tim_startedops
+
+tb_tim_tamayu:
+  player "Can you tell me more about Tamayu?"
+  npc "Tamayu was a natural born hunter. He killed his first monkey at the age of three!"
+  goto tb_tim_sonops
+
+tb_tim_tinsay:
+  player "Can you tell me more about Tinsay?"
+  npc "Tinsay was brought up to be a priest. Be careful with him - he has acted strange since the accident."
+  player "What accident?"
+  npc "It involved Jogres. We don't talk about it."
+  goto tb_tim_sonops
+
+tb_tim_tiadeche:
+  player "Can you tell me more about Tiadeche?"
+  npc "Tiadeche always wanted to hunt fish. However, he has not had much success."
+  player "How come?"
+  npc "He needs to improve his technique - but he does not heed my advice."
+  goto tb_tim_sonops
+
+tb_tim_wheresons:
+  player "Where can I find your sons?"
+  npc "On our island of Karamja. They will not have fled far."
+  goto tb_tim_startedops
+
+tb_tim_need:
+  player "Is there anything I need?"
+  npc "Patience, Bwana, patience."
+  npc "And good conversation skills."
+  goto tb_tim_startedops
+
+tb_tim_later:
+  player "I'll be back later."
+  end
+
+# ---- Lubufu ----
+
+tb_lubufu:
+  if var tb_lubufu == 31 -> tb_lub_apprentice
+  if var tb_lubufu == 30 -> tb_lub_learn
+  if var tb_lubufu == 29 -> tb_lub_offered
+  if var tb_lubufu >= 25 -> tb_lub_given_ops
+  if var tb_lubufu >= 5 -> tb_lub_retrieved
+  if var tb_lubufu == 4 -> tb_lub_offered_help
+  if var tb_lubufu == 1 -> tb_lub_again
+  if var tb_lubufu >= 2 -> tb_lub_initialops
+  if since tb_shooed < 10 -> tb_lub_goaway
+  npc "Watch where you're going, young whippersnapper!"
+  menu
+    "I wasn't going anywhere..." -> tb_lub_anywhere
+    "What's a whippersnapper?" -> tb_lub_whippersnapper
+    "Who are you?" -> tb_lub_whoareyou_first
+
+tb_lub_goaway:
+  npc "I said go away!"
+  player "Ok, I'm going..."
+  stamp tb_shooed
+  end
+
+tb_lub_intro:
+  stamp tb_shooed
+  ifnot var progress == 3 -> end
+  set tb_lubufu 1
+  end
+
+tb_lub_anywhere:
+  player "I wasn't going anywhere..."
+  npc "Well then go away from here!"
+  goto tb_lub_intro
+
+tb_lub_whippersnapper:
+  player "What's a whippersnapper?"
+  npc "It's a whip. Which snaps. Like me. Now leave!"
+  goto tb_lub_intro
+
+tb_lub_whoareyou_first:
+  player "Who are you?"
+  npc "I am Lubufu - the only fisherman who knows the secret of the Karambwan!"
+  player "What's a Karambwan?"
+  npc "What a foolish question! Now leave!"
+  goto tb_lub_intro
+
+tb_lub_again:
+  npc "You again! I thought I told you to go away!"
+  player "You did. I came back."
+  npc "So I see. What would a fool like you want with me?"
+  goto tb_lub_initialops
+
+tb_lub_initialops:
+  menu
+    "Talk about him..." -> tb_lub_him
+    "Talk about Karambwan..." -> tb_lub_karambwan
+    "Talk about something else..." -> tb_lub_else
+    "Leave..." -> tb_lub_leave
+
+tb_lub_him:
+  ifnot var tb_lubufu == 1 -> tb_lub_him_ops
+  set tb_lubufu 2
+  goto tb_lub_him_ops
+
+tb_lub_him_ops:
+  menu
+    "Who are you?" -> tb_lub_whoareyou
+    "Where are you from?" -> tb_lub_wherefrom
+    "What do you do?" -> tb_lub_whatdo
+    "How old are you?" -> tb_lub_howold
+
+tb_lub_whoareyou:
+  player "Who are you?"
+  npc "I am Lubufu, son of Kedoaba, brother of Kedenda and second cousin twice removed of Ibeli!"
+  menu
+    "Who is Kedoaba?" -> tb_lub_kedoaba
+    "Who is Kedenda?" -> tb_lub_kedenda
+    "Who is Ibeli?" -> tb_lub_ibeli
+    "Do you have any children?" -> tb_lub_children
+
+tb_lub_kedoaba:
+  player "Who is Kedoaba?"
+  npc "Kedoaba is my father, the father of Kedenda and second uncle twice removed of Ibeli!"
+  goto tb_lub_initialops
+
+tb_lub_kedenda:
+  player "Who is Kedenda?"
+  npc "Kedenda is the son of my father, my brother and second cousin twice removed of Ibeli!"
+  goto tb_lub_initialops
+
+tb_lub_ibeli:
+  player "Who is Ibeli?"
+  npc "Ibeli is the second nephew twice removed of my father, and the second cousin twice removed of myself and my brother!"
+  goto tb_lub_initialops
+
+tb_lub_children:
+  player "Do you have any children?"
+  npc "Alas, no. Focussed and determined in my trade as I was, I never found a suitable wife."
+  npc "It is a great shame that the secret of the Karambwan has to die with me."
+  player "You could tell me the secret..."
+  npc "Hah! What a stupid thought! The secret is mine and mine alone!"
+  goto tb_lub_initialops
+
+tb_lub_wherefrom:
+  player "Where are you from?"
+  npc "Our island of Karamja. Long ago, before you were even a thought in the back of a mind, I used to play on these beaches with the pebbles and stones."
+  player "So you didn't have many friends then?"
+  npc "Silence!"
+  npc "As I grew older the ways of the world became apparent to me, and my attention turned from the rocks of the land to the fish in the sea."
+  player "And ... ?"
+  npc "Despite what you might hear, there are plenty of fish in the sea! Especially when they can only be caught by me!"
+  goto tb_lub_initialops
+
+tb_lub_whatdo:
+  player "What do you do?"
+  npc "Nowadays I mostly fish for Karambwan and collect their bait. Collecting the bait has become increasingly tiresome, what with my age and health."
+  if var tb_lubufu == 3 -> tb_lub_whatdo_help
+  set tb_lubufu 3
+  menu
+    "What do you do with your Karambwan?" -> tb_lub_withkarambwan
+    "How old are you?" -> tb_lub_howold
+    "What do you use for bait?" -> tb_lub_bait
+
+tb_lub_whatdo_help:
+  menu
+    "What do you do with your Karambwan?" -> tb_lub_withkarambwan
+    "How old are you?" -> tb_lub_howold
+    "What do you use for bait?" -> tb_lub_bait
+    "I could help collect the bait." -> tb_lub_help
+
+tb_lub_karambwan:
+  ifnot var tb_lubufu == 1 -> tb_lub_karambwan_ops
+  set tb_lubufu 2
+  goto tb_lub_karambwan_ops
+
+tb_lub_karambwan_ops:
+  menu
+    "What is a Karambwan?" -> tb_lub_what
+    "What do you do with your Karambwan?" -> tb_lub_withkarambwan
+    "What do you use for bait?" -> tb_lub_bait
+    "What does Karambwan taste like?" -> tb_lub_taste
+
+tb_lub_else:
+  ifnot var tb_lubufu == 1 -> tb_lub_else_ops
+  set tb_lubufu 2
+  goto tb_lub_else_ops
+
+tb_lub_else_ops:
+  menu
+    "I have come for your soul." -> tb_lub_soul
+    "I'm with the Fishing Guild Anti-Monopoly Department." -> tb_lub_guild
+    "Do you have any spare monkey skin lying around?" -> tb_lub_monkey
+    "I've heard something about an accident." -> tb_lub_accident
+
+tb_lub_soul:
+  player "I have come for your soul."
+  npc "Well you've wasted your time. My soul is long gone, along with my compassion."
+  goto tb_lub_initialops
+
+tb_lub_guild:
+  player "I'm from the Fishing Guild Anti-Monopoly Department."
+  npc "And I'm from the Island Karamja. What do you want?"
+  player "We demand that you hand over the secret of the Karambwan."
+  npc "Erm ... no."
+  player "Oh, ok then. It was worth a try."
+  goto tb_lub_initialops
+
+tb_lub_monkey:
+  player "Do you have any spare monkey skin lying around?"
+  npc "Funny you should say that..."
+  player "Why's that? Do you have any?"
+  npc "Well, people have been asking me for monkey skins all day!"
+  npc "But no, I'm out of monkey skin."
+  goto tb_lub_initialops
+
+tb_lub_accident:
+  player "I've heard something about an accident."
+  npc "You will want to ask one of the tribesmen. I don't usually talk about it."
+  goto tb_lub_initialops
+
+tb_lub_leave:
+  ifnot var tb_lubufu == 1 -> tb_lub_leave_said
+  set tb_lubufu 2
+  goto tb_lub_leave_said
+
+tb_lub_leave_said:
+  player "I'll be back later."
+  npc "Don't hurry back!"
+  end
+
+tb_lub_what:
+  player "What is a Karambwan?"
+  npc "A species of octopus native to the island which I and I alone know how to catch."
+  ifnot var tb_lubufu >= 25 -> tb_lub_initialops
+  npc "You should really ought to know that by now."
+  goto tb_lub_asked
+
+tb_lub_withkarambwan:
+  player "What do you do with your Karambwan?"
+  npc "I eat what I need and sell the rest to the Shrimp and Parrot restaurant."
+  ifnot var tb_lubufu >= 25 -> tb_lub_withkarambwan_where
+  npc "Before you ask, the Shrimp and Parrot is just north of here, in Brimhaven."
+  goto tb_lub_asked
+
+tb_lub_withkarambwan_where:
+  player "Where is the Shrimp and Parrot?"
+  npc "You don't know anything do you? Just north of here, in Brimhaven!"
+  goto tb_lub_initialops
+
+tb_lub_bait:
+  player "What do you use for bait?"
+  npc "That is part of the secret! Why would I tell you?"
+  goto tb_lub_initialops
+
+tb_lub_taste:
+  player "What does Karambwan taste like?"
+  npc "That depends entirely on how it is cooked..."
+  player "What do you mean?"
+  npc "Novicely cooked Karambwan is often poisonous to large mammals such as humans. If you buy some and cook it, be careful."
+  ifnot var tb_lubufu >= 25 -> tb_lub_initialops
+  goto tb_lub_asked
+
+tb_lub_asked:
+  add tb_lubufu 1
+  if var tb_lubufu == 28 -> tb_lub_offer
+  end
+
+tb_lub_howold:
+  player "How old are you?"
+  npc "An order of magnitude older than you! What an impudent question! Collecting bait has become hard enough at this age as it is without having to endure the chiding of you young people!"
+  menu
+    "Which other young people come by here?" -> tb_lub_young
+    "What do you use for bait?" -> tb_lub_bait
+    "I could help collect the bait." -> tb_lub_help
+
+tb_lub_young:
+  npc "Hmm ... nobody I can recall right now."
+  goto tb_lub_initialops
+
+tb_lub_help:
+  player "I could help collect the bait."
+  npc "And why would you help me?"
+  menu
+    "You sound like you could do with the help." -> tb_lub_help_yes
+    "You sound like you need help." -> tb_lub_help_need
+    "I enjoy collecting meaningless items for people." -> tb_lub_help_meaningless
+    "You're right. I don't want to help" -> tb_lub_help_no
+
+tb_lub_help_yes:
+  set tb_lubufu 4
+  player "You sound like you could do with the help."
+  npc "Well perhaps you're right. It's nigh time I could do with some help after all."
+  goto tb_lub_offered_help
+
+tb_lub_help_need:
+  player "You sound like you need help."
+  npc "How dare you say such a thing! Be off with you!"
+  end
+
+tb_lub_help_meaningless:
+  player "I enjoy collecting meaningless items for people."
+  npc "Meaningless? You know nothing of the Karambwan! Now leave!"
+  end
+
+tb_lub_help_no:
+  player "You're right. I don't want to help."
+  npc "I didn't for one moment think you did."
+  goto tb_lub_initialops
+
+tb_lub_offered_help:
+  npc "I have a fair amount of bait left over since last time I collected some, but I will be needing more shortly."
+  player "Ok. Where can I find the bait? I don't even know what it is!"
+  npc "Patience. I have kept the nature of the Karambwan a closely guarded secret. There is nobody alive who knows more about them than I do. Furthermore, there is nobody alive who even knows how they feed."
+  npc "You must therefore understand that what I am about to tell you is given in complete trust, and that you are to tell nobody else."
+  player "I understand."
+  npc "Very well. The Karambwan are a form of octopus native to our island of Karamja. They feed solely on Karambwanji, a brightly coloured fish which also inhabits the coastal waters surrounding the island."
+  npc "Karambwanji congregate in coastal shoals near the Holy Lake. You will find it easiest to fish for them there."
+  player "Where is the Holy Lake?"
+  npc "Just to the south of Tai Bwo Wannai Village. I'm sure you've met the locals already."
+  player "And what do I use to fish for the bait?"
+  ifnot var tb_lubufu == 4 -> tb_lub_smallnet
+  set tb_lubufu 5
+  goto tb_lub_smallnet
+
+tb_lub_smallnet:
+  npc "Any small net will do. Return here as soon as you have caught 20 Karambwanji."
+  end
+
+tb_lub_retrieved:
+  npc "Have you retrieved the Karambwanji yet?"
+  ifnot has tbwt_raw_karambwanji -> tb_lub_still_fishing
+  player "Yes, I have some here."
+  goto tb_lub_give
+
+tb_lub_still_fishing:
+  player "No, I'm still fishing for them."
+  npc "Well hurry! My reserves are beginning to run low."
+  end
+
+tb_lub_use:
+  if var tb_lubufu >= 25 -> tb_nothing
+  if var tb_lubufu >= 5 -> tb_lub_give
+  goto tb_nothing
+
+tb_lub_give:
+  ifnot has tbwt_raw_karambwanji 16 -> tb_lub_give8
+  ifnot var tb_lubufu <= 9 -> tb_lub_give8
+  take tbwt_raw_karambwanji 16
+  add tb_lubufu 16
+  goto tb_lub_give8
+
+tb_lub_give8:
+  ifnot has tbwt_raw_karambwanji 8 -> tb_lub_give4
+  ifnot var tb_lubufu <= 17 -> tb_lub_give4
+  take tbwt_raw_karambwanji 8
+  add tb_lubufu 8
+  goto tb_lub_give4
+
+tb_lub_give4:
+  ifnot has tbwt_raw_karambwanji 4 -> tb_lub_give2
+  ifnot var tb_lubufu <= 21 -> tb_lub_give2
+  take tbwt_raw_karambwanji 4
+  add tb_lubufu 4
+  goto tb_lub_give2
+
+tb_lub_give2:
+  ifnot has tbwt_raw_karambwanji 2 -> tb_lub_give1
+  ifnot var tb_lubufu <= 23 -> tb_lub_give1
+  take tbwt_raw_karambwanji 2
+  add tb_lubufu 2
+  goto tb_lub_give1
+
+tb_lub_give1:
+  ifnot has tbwt_raw_karambwanji 1 -> tb_lub_received
+  ifnot var tb_lubufu <= 24 -> tb_lub_received
+  take tbwt_raw_karambwanji 1
+  add tb_lubufu 1
+  goto tb_lub_received
+
+tb_lub_received:
+  mesbox "You hand Lubufu the raw Karambwanji."
+  if var tb_lubufu >= 25 -> tb_lub_thanks
+  npc "Hurry along now. I still need more."
+  end
+
+tb_lub_thanks:
+  npc "Thank you! This should tide me over for the next month."
+  end
+
+tb_lub_given_ops:
+  menu
+    "What is a Karambwan?" -> tb_lub_what
+    "What do you do with your Karambwan?" -> tb_lub_withkarambwan
+    "What do you use to catch Karambwan?" -> tb_lub_catch
+    "What does Karambwan taste like?" -> tb_lub_taste
+
+tb_lub_catch:
+  player "What do you use to catch Karambwan?"
+  npc "Well ... since you ask, a specially constructed octopus pot. But don't tell anybody - that's part of the secret!"
+  goto tb_lub_asked
+
+tb_lub_offer:
+  npc "My, you're keen aren't you?"
+  mes "Lubufu appears to think for a moment."
+  delay 2
+  set tb_lubufu 29
+  npc "How would you feel about becoming my apprentice?"
+  player "That's a slight change in attitude..."
+  npc "As much as I need to protect the secret, I should not carry it to the grave."
+  npc "You seem a trustworthy type of person. Do you want to train as my apprentice?"
+  goto tb_lub_become
+
+tb_lub_become:
+  menu
+    "Yes!" -> tb_lub_yes
+    "No." -> tb_lub_no
+
+tb_lub_yes:
+  set tb_lubufu 30
+  player "Yes!"
+  npc "I'm glad to hear it. I'm sure the secrets of the Karambwan will be safe with you."
+  goto tb_lub_learn
+
+tb_lub_learn:
+  mesbox "Lubufu teaches you a new fishing technique."
+  npc "In our language, Karambwan literally means 'Friend of Karamja.' As a friend of mine I will now show you how to fish for them."
+  npc "There are two aspects to fishing for Karambwan. Firstly, you must have the correct bait. Secondly, you must have the correct equipment."
+  npc "You already know of the Karambwanji, which shoal in the Holy Lake to the south. As I have explained, the Karambwan feed only on the Karambwanji, which are therefore the perfect bait."
+  player "But what kind of equipment do you use?"
+  npc "It is futile to attempt to catch Karambwan with something as basic as a net. They are too strong and vicious to be caught in such a fashion."
+  npc "I have spent many years designing a specially shaped vessel, into which Karambwan may pass but from which they may not return."
+  npc "If this vessel is loaded with Karambwanji, and then repeatedly lowered into a Karambwan shoal, then you should shortly find a Karambwan octopus trapped inside."
+  npc "I will now give you a Karambwan fishing vessel with which you can practise. Make sure you do not lose it. Under no circumstance may you give or show this to anybody. Do you understand?"
+  player "Yes, I understand."
+  give tbwt_karambwan_vessel 1
+  xp fishing 1500
+  set tb_lubufu 31
+  mesbox "Lubufu hands you a Karambwan vessel."
+  npc "Feel free to practise on my fishing spot."
+  end
+
+tb_lub_offered:
+  npc "Ah ... you again. Have you changed your mind yet? Do you want to train as my apprentice?"
+  goto tb_lub_become
+
+tb_lub_no:
+  player "No."
+  npc "Well the offer remains open. You're the most trustworthy person I have met in a long time."
+  npc "Let me know if you change your mind."
+  end
+
+tb_lub_apprentice:
+  if status quest_taibwowannaitrio done -> tb_lub_deceived
+  npc "How fares my apprentice?"
+  if has tbwt_karambwan_vessel -> tb_lub_apprentice_has
+  if has tbwt_karambwan_vessel_loaded_with_karambwanji -> tb_lub_apprentice_has
+  menu
+    "I'm fine thanks." -> tb_lub_fine
+    "I've been catching a whole load of Karambwan!" -> tb_lub_catching
+    "Actually, I've lost my Karambwan vessel." -> tb_lub_lost
+    "Awful!" -> tb_lub_awful
+
+tb_lub_apprentice_has:
+  menu
+    "I'm fine thanks." -> tb_lub_fine
+    "I've been catching a whole load of Karambwan!" -> tb_lub_catching
+    "Awful!" -> tb_lub_awful
+
+tb_lub_deceived:
+  npc "You deceived me you confoundering dolt! Because of you, my entire business is ruined! Get out of my sight!"
+  end
+
+tb_lub_fine:
+  player "I'm fine thanks."
+  npc "And I'm glad to hear it!"
+  end
+
+tb_lub_catching:
+  player "I've been catching a whole load of Karambwan!"
+  npc "Look at you - outgrowing your boots already!"
+  end
+
+tb_lub_lost:
+  player "Actually, I've lost my Karambwan vessel."
+  npc "You did what!? I hope nobody else has seen it..."
+  player "Don't worry - nobody will find it..."
+  menu
+    "... a shark ate it!" -> tb_lub_shark
+    "... a Karambwan stole it!" -> tb_lub_stole
+    "... it floated away!" -> tb_lub_floated
+
+tb_lub_shark:
+  player "... a shark ate it!"
+  npc "Well you'd better hope for your sake that this shark is never caught!"
+  goto tb_lub_new_vessel
+
+tb_lub_stole:
+  player "... a Karambwan stole it!"
+  npc "Well you'd better hope for your sake that this Karambwan is never caught!"
+  goto tb_lub_new_vessel
+
+tb_lub_floated:
+  player "... it floated away!"
+  npc "Well you'd better hope for your sake that it never floats back!"
+  goto tb_lub_new_vessel
+
+tb_lub_new_vessel:
+  npc "In the meantime, you can practise with this."
+  give tbwt_karambwan_vessel 1
+  mesbox "Lubufu hands you a Karambwan vessel."
+  player "Thank you so much."
+  npc "Don't mention it. I mean that."
+  end
+
+tb_lub_awful:
+  player "Awful!"
+  npc "Why?"
+  player "Everybody keeps asking me to run around and do their errands!"
+  npc "Living the hard life of a fisherman now, eh."
+  end
+
+# ---- Lubufu's fishing spot (lostcity quest_tbwt.rs2 opnpc1/opnpcu lubufu_karambwan) ----
+
+tb_spot:
+  if status quest_taibwowannaitrio done -> tb_spot_deceived
+  ifnot var tb_lubufu == 31 -> tb_spot_keepoff
+  pass
+  end
+
+tb_spot_use:
+  if status quest_taibwowannaitrio done -> tb_spot_deceived
+  ifnot var tb_lubufu == 31 -> tb_spot_keepoff
+  pass
+  end
+
+tb_spot_empty:
+  if status quest_taibwowannaitrio done -> tb_spot_deceived
+  ifnot var tb_lubufu == 31 -> tb_spot_keepoff
+  npc tbwt_lubufu "You'll first have to bait that pot with Karambwanji."
+  end
+
+tb_spot_keepoff:
+  npc tbwt_lubufu "Keep off my fishing spot, whippersnapper!"
+  end
+
+tb_spot_deceived:
+  npc tbwt_lubufu "You deceived me you confoundering dolt! Because of you, my entire business is ruined! Don't you dare touch my fishing spot!"
+  end
+
+# ---- the karambwan vessel loaded (lostcity quest_tbwt.rs2 tbwt_load_karambwan_vessel) ----
+
+tb_load_vessel:
+  take tbwt_raw_karambwanji 1
+  take tbwt_karambwan_vessel 1
+  give tbwt_karambwan_vessel_loaded_with_karambwanji 1
+  mes "You load the Karambwan vessel with the raw Karambwanji."
+  end
+
+# ---- Tiadeche (lostcity tbwt_tiadeche.rs2) ----
+
+tb_tiadeche:
+  ifnot var progress >= 3 -> tb_tia_unstarted
+  if var tb_tiadeche >= 6 -> tb_tia_complete
+  if var tb_tiadeche >= 4 -> tb_tia_manual
+  if var tb_tiadeche == 3 -> tb_tia_return
+  if var tb_tiadeche == 2 -> tb_tia_ops
+  if var tb_tiadeche == 1 -> tb_tia_goodnews
+  set tb_tiadeche 1
+  player "Are you Tiadeche?"
+  npc "I am."
+  goto tb_tia_goodnews
+
+tb_tia_unstarted:
+  roll tb_roll 3
+  if var tb_roll == 2 -> tb_tia_unstarted2
+  if var tb_roll == 3 -> tb_tia_unstarted3
+  npc "Just leave a depressed fish hunter alone..."
+  end
+
+tb_tia_unstarted2:
+  npc "I'll never be able to catch a Karambwan..."
+  end
+
+tb_tia_unstarted3:
+  npc "Go away! Can't you see I'm concentrating?"
+  end
+
+tb_tia_goodnews:
+  set tb_tiadeche 1
+  player "Tiadeche, I bring good news. Trufitus has communed with the gods -  your village is once again safe."
+  player "Your father requests that you return to the village."
+  set tb_tiadeche 2
+  npc "I will return only when I have caught a Karambwan."
+  goto tb_tia_ops
+
+tb_tia_ops:
+  menu
+    "What is a Karambwan?" -> tb_tia_what
+    "When will you be finished?" -> tb_tia_when
+    "Is there anything I can do to help?" -> tb_tia_help
+    "How are you fishing for the Karambwan?" -> tb_tia_how
+
+tb_tia_what:
+  player "What is a Karambwan?"
+  npc "You don't know? The Karambwan is a species of octopus native to these waters."
+  npc "They have a monopoly on its sale in the pirate town of Brimhaven."
+  end
+
+tb_tia_when:
+  player "When will you be finished?"
+  npc "At this rate, it could take forever."
+  player "We don't have forever."
+  npc "Sometimes, oblivion is all I crave..."
+  end
+
+tb_tia_help:
+  player "Is there anything I can do to help?"
+  npc "I just don't know. You can try."
+  player "What would you have me do?"
+  npc "Something ... helpful?"
+  end
+
+tb_tia_how:
+  player "How are you fishing for the Karambwan?"
+  npc "I'm trying to catch them with a net as they swim by."
+  player "And ... ?"
+  npc "They keep fighting loose of the twining."
+  end
+
+tb_tia_offering:
+  ifnot var tb_tiadeche == 2 -> tb_nothing
+  npc "I refuse to take your offerings. I must catch this Karambwan myself."
+  end
+
+tb_nothing:
+  mes "Nothing interesting happens."
+  end
+
+tb_tia_karambwanji:
+  ifnot var tb_tiadeche == 2 -> tb_nothing
+  player "I've been told that the Karambwan feed only on the Karambwanji. This will make good bait."
+  take tbwt_raw_karambwanji 1
+  mesbox "You hand over a raw Karambwanji to Tiadeche."
+  npc "The Holy Friend? Bwana, it is sacrilege to feed these fish to Karambwan!"
+  player "Just try it."
+  mes "Tiadeche hesitates, then loads the Karambwanji in his net."
+  delay 10
+  npc "This attracts many more Karambwan, but they still break free of the net."
+  end
+
+tb_tia_vessel:
+  ifnot var tb_tiadeche == 2 -> tb_nothing
+  player "Tiadeche, instead of using your net, try using this vessel."
+  take tbwt_karambwan_vessel 1
+  mesbox "You hand over the Karambwan vessel to Tiadeche."
+  npc "What is it?"
+  player "It has been specially constructed to catch Karambwan. Once they enter it, they cannot return.."
+  npc "As you say, Bwana."
+  mes "Tiadeche attempts to use the Karambwan vessel."
+  delay 10
+  npc "This vessel is useless! The Karambwan are not even interested in entering it!"
+  give tbwt_karambwan_vessel 1
+  end
+
+tb_tia_loaded:
+  ifnot var tb_tiadeche == 2 -> tb_nothing
+  player "Tiadeche, instead of using your net, try using this vessel."
+  take tbwt_karambwan_vessel_loaded_with_karambwanji 1
+  set tb_tiadeche 3
+  mesbox "You hand over the Karambwan vessel to Tiadeche."
+  npc "What is it?"
+  player "It has been specially constructed to catch Karambwan. Once they enter it, they cannot return.."
+  player "Also, it has been loaded with Karambwanji. The Karambwan will not be able to resist this bait."
+  npc "As you say, Bwana."
+  mes "Tiadeche attempts to use the Karambwan vessel."
+  delay 10
+  npc "Bwana! I cannot believe my eyes!"
+  npc "I, Tiadeche, who would never amount to anything, have managed to trap a Karambwan!"
+  npc "Let me offer to you my first catch as a sign of gratitude."
+  menu "Accept Tiadeche's offer?"
+    "Yes" -> tb_tia_accept
+    "No" -> tb_tia_refuse
+
+tb_tia_accept:
+  give tbwt_raw_karambwan 1
+  set tb_tia_karambwan 1
+  mesbox "Tiadeche hands you his first catch!"
+  player "Your father would be proud."
+  npc "Hmph ... my father would not care."
+  player "Speaking of your father, can we make way to the village? He awaits your return."
+  goto tb_tia_favour
+
+tb_tia_refuse:
+  player "I have no need for it, Tiadeche."
+  player "We must return to the village now."
+  goto tb_tia_favour
+
+tb_tia_return:
+  player "Can we return to the village now?"
+  goto tb_tia_favour
+
+tb_tia_favour:
+  npc "I cannot return just yet. We witness the change of a turning tide. The secrets of the Karambwan are to be unlocked!"
+  player "..."
+  npc "Before I return, I must ask you to do one thing."
+  player "And that is?"
+  set tb_tiadeche 4
+  npc "Take a Karambwan vessel to my brother Tinsay. He is the academic amongst us. Tell him I have asked him to study it so that we may craft more of its type."
+  player "Can I have the vessel back then?"
+  npc "I need this to practice with. Why don't you craft another one?"
+  player "I ... never mind."
+  end
+
+tb_tia_manual:
+  if var tb_tia_karambwan == 1 -> tb_tia_manual_ask
+  if has tbwt_raw_karambwan -> tb_tia_manual_ask
+  npc "I have caught another Karambwan! I think I ought to give it to you."
+  give tbwt_raw_karambwan 1
+  set tb_tia_karambwan 1
+  goto tb_tia_manual_ask
+
+tb_tia_manual_ask:
+  npc "Have you taken the Karambwan vessel to Tinsay?"
+  if var tb_tiadeche == 5 -> tb_tia_manual_taken
+  player "No, not yet."
+  npc "Please hurry! Time is of the essence!"
+  end
+
+tb_tia_manual_taken:
+  player "Yes, I have."
+  npc "Did you ask for crafting instructions as I said?"
+  ifnot has tbwt_crafting_manual -> tb_tia_manual_lost
+  player "Yes. He gave me this."
+  goto tb_tia_manual_give
+
+tb_tia_manual_lost:
+  player "I did, but I think I've lost them..."
+  npc "Well go back and ask him to make another copy!"
+  end
+
+tb_tia_use_manual:
+  ifnot var tb_tiadeche == 5 -> tb_nothing
+  goto tb_tia_manual_give
+
+tb_tia_manual_give:
+  take tbwt_crafting_manual 1
+  set tb_tiadeche 6
+  mesbox "You hand over the crafting manual to Tiadeche."
+  npc "Thank you so much. You cannot understand what all of this means to me and our people."
+  goto tb_tia_complete
+
+tb_tia_complete:
+  player "Will you return to the village now?"
+  npc "Yes. I will do as I promised."
+  player "I am glad to hear this. Let us go."
+  npc "Not yet. I will stay here a while to catch more Karambwan."
+  npc "I will meet you in the village once you have helped my brothers and spoken to my father."
+  goto tb_brothers
+
+# ---- karambwan paste on a spear (lostcity weapon_poison.rs2 make_tbwt_poisoned_weapon, spears.obj tbwt_weapon_poisoned) ----
+
+tb_smear_bronze:
+  take tbwt_poisonous_karambwan_paste 1
+  take bronze_spear 1
+  give tbwt_bronze_spear_kp 1
+  mes "You smear the poisonous Karambwan paste over the spear."
+  end
+
+tb_smear_iron:
+  take tbwt_poisonous_karambwan_paste 1
+  take iron_spear 1
+  give tbwt_iron_spear_kp 1
+  mes "You smear the poisonous Karambwan paste over the spear."
+  end
+
+tb_smear_steel:
+  take tbwt_poisonous_karambwan_paste 1
+  take steel_spear 1
+  give tbwt_steel_spear_kp 1
+  mes "You smear the poisonous Karambwan paste over the spear."
+  end
+
+tb_smear_black:
+  take tbwt_poisonous_karambwan_paste 1
+  take black_spear 1
+  give tbwt_black_spear_kp 1
+  mes "You smear the poisonous Karambwan paste over the spear."
+  end
+
+tb_smear_mithril:
+  take tbwt_poisonous_karambwan_paste 1
+  take mithril_spear 1
+  give tbwt_mithril_spear_kp 1
+  mes "You smear the poisonous Karambwan paste over the spear."
+  end
+
+tb_smear_adamant:
+  take tbwt_poisonous_karambwan_paste 1
+  take adamant_spear 1
+  give tbwt_adamant_spear_kp 1
+  mes "You smear the poisonous Karambwan paste over the spear."
+  end
+
+tb_smear_rune:
+  take tbwt_poisonous_karambwan_paste 1
+  take rune_spear 1
+  give tbwt_rune_spear_kp 1
+  mes "You smear the poisonous Karambwan paste over the spear."
+  end
+
+tb_smear_dragon:
+  take tbwt_poisonous_karambwan_paste 1
+  take dragon_spear 1
+  give tbwt_dragon_spear_kp 1
+  mes "You smear the poisonous Karambwan paste over the spear."
+  end
+
+# ---- Tamayu (lostcity tbwt_tamayu.rs2) ----
+
+tb_tamayu:
+  if status quest_taibwowannaitrio done -> tb_tamayu_final
+  ifnot var progress >= 3 -> tb_tam_unstarted
+  if var tb_tamayu >= 4 -> tb_tam_slain
+  if var tb_tamayu >= 2 -> tb_tam_ops
+  if var tb_tamayu == 1 -> tb_tam_goodnews
+  set tb_tamayu 1
+  player "Tamayu, first son of Timfraku!"
+  npc "I am."
+  goto tb_tam_goodnews
+
+tb_tam_unstarted:
+  roll tb_roll 3
+  if var tb_roll == 2 -> tb_tam_unstarted2
+  if var tb_roll == 3 -> tb_tam_unstarted3
+  npc "Die! Die!!"
+  end
+
+tb_tam_unstarted2:
+  npc "Move, lest I slay not the beast but you!"
+  end
+
+tb_tam_unstarted3:
+  npc "Get out of my way! Argh! I'm hunting!"
+  end
+
+tb_tam_goodnews:
+  set tb_tamayu 1
+  player "Tamayu, I bring good news. Trufitus has communed with the gods -  your village is once again safe."
+  player "Your father requests that you return to the village."
+  npc "Then know this, stranger."
+  set tb_tamayu 2
+  npc "I vow upon the blood of my fallen kin that I shall not set foot in that godforsaken village till I have slain the Shaikahan."
+  player "You could slay it after we return to the village."
+  npc "No! Your pitiful whining tires me. Now let me prepare."
+  end
+
+tb_tam_ops:
+  if var tb_tamayu == 3 -> tb_tam_ops_watched
+  menu
+    "Tell me more of the Shaikahan." -> tb_tam_more
+    "How long have you been hunting the Shaikahan?" -> tb_tam_howlong
+    "When will you succeed?" -> tb_tam_when
+    "I could slay the Shaikahan for you." -> tb_tam_slay
+
+tb_tam_ops_watched:
+  menu
+    "Tell me more of the Shaikahan." -> tb_tam_more
+    "How long have you been hunting the Shaikahan?" -> tb_tam_howlong
+    "Take me on your next hunt for the Shaikahan" -> tb_tam_next
+    "I could slay the Shaikahan for you." -> tb_tam_slay
+
+tb_tam_more:
+  player "Tell me more of the Shaikahan."
+  roll tb_roll 2
+  if var tb_roll == 2 -> tb_tam_more2
+  npc "A source of indescribable evil. A beast more foul than your dreams could imagine. It hunts the jungle for anything foolish enough to cross its path."
+  end
+
+tb_tam_more2:
+  npc "It stands a full man's length in height. Its fore claws are sharp enough to rip through metal. In its eyes glow the embers of death."
+  end
+
+tb_tam_howlong:
+  player "How long have you been hunting the Shaikahan?"
+  npc "Since before I was born, stranger. It is my destiny."
+  end
+
+tb_tam_when:
+  player "When will you succeed?"
+  npc "When the gods bless me with success. You may join me on my next hunt, but you may not take part."
+  menu "Follow Tamayu on the next hunt?"
+    "Yes" -> tb_tam_follow
+    "No" -> tb_tam_later
+
+tb_tam_follow:
+  player "Lead the way."
+  goto tb_tam_hunt
+
+tb_tam_later:
+  player "Perhaps later, Tamayu, first son of Timfraku."
+  end
+
+tb_tam_next:
+  player "Take me on your next hunt for the Shaikahan."
+  npc "Very well, but you must not interfere."
+  goto tb_tam_hunt
+
+tb_tam_slay:
+  player "I could slay the Shaikahan for you."
+  npc "You offer to kill the beast for me? Stop this nonsense, lest I kill you first. It is I who must avenge the death of my kin."
+  end
+
+tb_tam_hunt:
+  set tb_tamayu 3
+  delay 20
+  ifnot var tb_tam_ok == 1 -> tb_tam_assess
+  ifnot var tb_tam_kp == 1 -> tb_tam_assess
+  ifnot var tb_tam_agility >= 4 -> tb_tam_assess
+  npc "The end approaches, Shaikahan!"
+  delay 4
+  npc "Gods! Witness this triumph!"
+  delay 4
+  set tb_tamayu 4
+  end
+
+tb_tam_assess:
+  if var tb_tam_agility >= 4 -> tb_tam_agile
+  if var tb_tam_agility >= 1 -> tb_tam_agile_some
+  npc "I simply cannot match the Shaikahan's agility!"
+  goto tb_tam_damage
+
+tb_tam_agile_some:
+  npc "I am beginning to match Shaikahan's agility!"
+  goto tb_tam_damage
+
+tb_tam_agile:
+  npc "I have matched the Shaikahan in agility! He can no longer avoid my strikes!"
+  goto tb_tam_damage
+
+tb_tam_damage:
+  ifnot var tb_tam_ok == 1 -> tb_tam_damage_low
+  npc "I can do enough damage..."
+  goto tb_tam_health
+
+tb_tam_damage_low:
+  npc "I cannot do enough damage with this spear..."
+  goto tb_tam_health
+
+tb_tam_health:
+  if var tb_tam_kp == 1 -> tb_tam_health_kp
+  if var tb_tam_psn == 1 -> tb_tam_health_psn
+  ifnot var tb_tam_ok == 1 -> tb_tam_healing_and
+  npc "... but  it seems to be healing too quickly!"
+  end
+
+tb_tam_healing_and:
+  npc "... and  it seems to be healing too quickly!"
+  end
+
+tb_tam_health_kp:
+  ifnot var tb_tam_ok == 1 -> tb_tam_health_kp_but
+  npc "... and it does seem extremely sick!"
+  end
+
+tb_tam_health_kp_but:
+  npc "... but it does seem extremely sick!"
+  end
+
+tb_tam_health_psn:
+  ifnot var tb_tam_ok == 1 -> tb_tam_health_psn_but
+  npc "... and  it does seem quite sick! Perhaps another poison would be more effective?"
+  end
+
+tb_tam_health_psn_but:
+  npc "... but  it does seem quite sick! Perhaps another poison would be more effective?"
+  end
+
+tb_tam_slain:
+  npc "I did it! I, Tamayu, first son of Timfraku, did slay the Shaikahan!"
+  npc "The deaths of my kin have been avenged. You are my witness."
+  player "Worry not - I am your witness. Shall we return to the village now?"
+  npc "Yes. Go on ahead without me. I have further matters to attend to here."
+  npc "I will meet you in the village once you have helped my brothers and spoken to my father."
+  goto tb_brothers
+
+tb_tam_spear:
+  ifnot var progress >= 3 -> tb_nothing
+  if var tb_tamayu >= 4 -> tb_tam_noneed
+  ifnot var tb_tamayu == 3 -> tb_tam_noweapons
+  set tb_tam_ok 0
+  set tb_tam_psn 0
+  set tb_tam_kp 0
+  if used bronze_spear -> tb_tam_spear_take
+  if used bronze_spear_p -> tb_tam_spear_psn
+  if used tbwt_bronze_spear_kp -> tb_tam_spear_kp
+  set tb_tam_ok 1
+  if used iron_spear_p -> tb_tam_spear_psn
+  if used iron_spear_p+ -> tb_tam_spear_psn
+  if used iron_spear_p++ -> tb_tam_spear_psn
+  if used steel_spear_p -> tb_tam_spear_psn
+  if used steel_spear_p+ -> tb_tam_spear_psn
+  if used steel_spear_p++ -> tb_tam_spear_psn
+  if used black_spear_p -> tb_tam_spear_psn
+  if used black_spear_p+ -> tb_tam_spear_psn
+  if used black_spear_p++ -> tb_tam_spear_psn
+  if used mithril_spear_p -> tb_tam_spear_psn
+  if used mithril_spear_p+ -> tb_tam_spear_psn
+  if used mithril_spear_p++ -> tb_tam_spear_psn
+  if used adamant_spear_p -> tb_tam_spear_psn
+  if used adamant_spear_p+ -> tb_tam_spear_psn
+  if used adamant_spear_p++ -> tb_tam_spear_psn
+  if used rune_spear_p -> tb_tam_spear_psn
+  if used rune_spear_p+ -> tb_tam_spear_psn
+  if used rune_spear_p++ -> tb_tam_spear_psn
+  if used dragon_spear_p -> tb_tam_spear_psn
+  if used dragon_spear_p+ -> tb_tam_spear_psn
+  if used dragon_spear_p++ -> tb_tam_spear_psn
+  if used tbwt_iron_spear_kp -> tb_tam_spear_kp
+  if used tbwt_steel_spear_kp -> tb_tam_spear_kp
+  if used tbwt_black_spear_kp -> tb_tam_spear_kp
+  if used tbwt_mithril_spear_kp -> tb_tam_spear_kp
+  if used tbwt_adamant_spear_kp -> tb_tam_spear_kp
+  if used tbwt_rune_spear_kp -> tb_tam_spear_kp
+  if used tbwt_dragon_spear_kp -> tb_tam_spear_kp
+  goto tb_tam_spear_take
+
+tb_tam_spear_psn:
+  set tb_tam_psn 1
+  goto tb_tam_spear_take
+
+tb_tam_spear_kp:
+  set tb_tam_kp 1
+  goto tb_tam_spear_take
+
+tb_tam_spear_take:
+  take used 1
+  player "Tamayu, try using this weapon."
+  mesbox "You hand the spear to Tamayu."
+  npc "Thank you Bwana. Now I must prepare for my next hunt."
+  end
+
+tb_tam_noweapons:
+  npc "I have no interest in your weapons right now. Only slaying the Shaikahan."
+  end
+
+tb_tam_noneed:
+  npc "I have no need for that now."
+  end
+
+tb_tam_potion1:
+  ifnot var progress >= 3 -> tb_nothing
+  if var tb_tamayu >= 4 -> tb_tam_noneed
+  ifnot var tb_tamayu == 3 -> tb_tam_nopotions
+  if var tb_tam_agility >= 4 -> tb_tam_agile_enough
+  if var tb_tam_agility >= 1 -> tb_tam_potion1_more
+  player "I've noticed you commenting on the Shaikahan's agility. Try drinking this potion."
+  goto tb_tam_potion1_drink
+
+tb_tam_potion1_more:
+  player "Tamayu, I have brought you more agility potion."
+  goto tb_tam_potion1_drink
+
+tb_tam_potion1_drink:
+  if var tb_tam_agility >= 3 -> tb_tam_potion1_full
+  add tb_tam_agility 1
+  goto tb_tam_potion1_given
+
+tb_tam_potion1_full:
+  set tb_tam_agility 4
+  goto tb_tam_potion1_given
+
+tb_tam_potion1_given:
+  take 1dose1agility 1
+  mesbox "You hand over the agility potion to Tamayu."
+  npc "Thank you Bwana. Now I must prepare for my next hunt."
+  delay 3
+  ifnot var tb_tam_agility >= 4 -> tb_tam_more_agile
+  npc "I feel agile enough to finally match the Shaikahan!"
+  end
+
+tb_tam_potion2:
+  ifnot var progress >= 3 -> tb_nothing
+  if var tb_tamayu >= 4 -> tb_tam_noneed
+  ifnot var tb_tamayu == 3 -> tb_tam_nopotions
+  if var tb_tam_agility >= 4 -> tb_tam_agile_enough
+  if var tb_tam_agility >= 1 -> tb_tam_potion2_more
+  player "I've noticed you commenting on the Shaikahan's agility. Try drinking this potion."
+  goto tb_tam_potion2_drink
+
+tb_tam_potion2_more:
+  player "Tamayu, I have brought you more agility potion."
+  goto tb_tam_potion2_drink
+
+tb_tam_potion2_drink:
+  if var tb_tam_agility >= 2 -> tb_tam_potion2_full
+  add tb_tam_agility 2
+  goto tb_tam_potion2_given
+
+tb_tam_potion2_full:
+  set tb_tam_agility 4
+  goto tb_tam_potion2_given
+
+tb_tam_potion2_given:
+  take 2dose1agility 1
+  mesbox "You hand over the agility potion to Tamayu."
+  npc "Thank you Bwana. Now I must prepare for my next hunt."
+  delay 3
+  ifnot var tb_tam_agility >= 4 -> tb_tam_more_agile
+  npc "I feel agile enough to finally match the Shaikahan!"
+  end
+
+tb_tam_potion3:
+  ifnot var progress >= 3 -> tb_nothing
+  if var tb_tamayu >= 4 -> tb_tam_noneed
+  ifnot var tb_tamayu == 3 -> tb_tam_nopotions
+  if var tb_tam_agility >= 4 -> tb_tam_agile_enough
+  if var tb_tam_agility >= 1 -> tb_tam_potion3_more
+  player "I've noticed you commenting on the Shaikahan's agility. Try drinking this potion."
+  goto tb_tam_potion3_drink
+
+tb_tam_potion3_more:
+  player "Tamayu, I have brought you more agility potion."
+  goto tb_tam_potion3_drink
+
+tb_tam_potion3_drink:
+  if var tb_tam_agility >= 1 -> tb_tam_potion3_full
+  add tb_tam_agility 3
+  goto tb_tam_potion3_given
+
+tb_tam_potion3_full:
+  set tb_tam_agility 4
+  goto tb_tam_potion3_given
+
+tb_tam_potion3_given:
+  take 3dose1agility 1
+  mesbox "You hand over the agility potion to Tamayu."
+  npc "Thank you Bwana. Now I must prepare for my next hunt."
+  delay 3
+  ifnot var tb_tam_agility >= 4 -> tb_tam_more_agile
+  npc "I feel agile enough to finally match the Shaikahan!"
+  end
+
+tb_tam_potion4:
+  ifnot var progress >= 3 -> tb_nothing
+  if var tb_tamayu >= 4 -> tb_tam_noneed
+  ifnot var tb_tamayu == 3 -> tb_tam_nopotions
+  if var tb_tam_agility >= 4 -> tb_tam_agile_enough
+  if var tb_tam_agility >= 1 -> tb_tam_potion4_more
+  player "I've noticed you commenting on the Shaikahan's agility. Try drinking this potion."
+  goto tb_tam_potion4_drink
+
+tb_tam_potion4_more:
+  player "Tamayu, I have brought you more agility potion."
+  goto tb_tam_potion4_drink
+
+tb_tam_potion4_drink:
+  set tb_tam_agility 4
+  take 4dose1agility 1
+  mesbox "You hand over the agility potion to Tamayu."
+  npc "Thank you Bwana. Now I must prepare for my next hunt."
+  delay 3
+  ifnot var tb_tam_agility >= 4 -> tb_tam_more_agile
+  npc "I feel agile enough to finally match the Shaikahan!"
+  end
+
+tb_tam_more_agile:
+  npc "I feel much more agile, but I am not sure whether I can match the Shaikahan..."
+  end
+
+tb_tam_nopotions:
+  npc "I have no interest in your potions right now. Only slaying the Shaikahan."
+  end
+
+tb_tam_agile_enough:
+  npc "Bwana, I feel more than agile enough to slay the Shaikahan."
+  end
+
+# ---- the quest's item combinations (lostcity quest_tbwt.rs2 opheldu) ----
+
+tb_slice_banana:
+  take banana 1
+  give tbwt_sliced_banana 1
+  mes "You deftly chop the bananas into slices."
+  end
+
+tb_banana_rum:
+  take banana 1
+  take karamja_rum 1
+  give tbwt_banana_in_karamja_rum 1
+  mes "You stuff the banana into the neck of the bottle. You begin to wonder why."
+  end
+
+tb_sliced_rum:
+  take tbwt_sliced_banana 1
+  take karamja_rum 1
+  give tbwt_sliced_banana_in_karamja_rum 1
+  mes "You add the banana slices to the Karamjan rum."
+  end
+
+tb_cleaning_cloth:
+  take silk 1
+  take karamja_rum 1
+  give tbwt_cleaning_cloth 1
+  mes "You pour some of the Karamjan rum over the silk."
+  end
+
+tb_stuff_monkey:
+  take tbwt_monkey_corpse 1
+  take seaweed 1
+  give tbwt_seaweed_in_monkey_corpse 1
+  mes "You stuff the seaweed into the monkey corpse, creating a stuffed monkey."
+  end
+
+tb_sandwich:
+  take tbwt_monkey_skin 1
+  take seaweed 1
+  give tbwt_seaweed_in_monkey_skin_sandwich 1
+  mes "You sandwich the seaweed into the monkey skin."
+  end
+
+tb_paste_jb_raw:
+  take tbwt_jogre_bones 1
+  take tbwt_raw_karambwanji_paste 1
+  give tbwt_jogre_bones_in_raw_karambwanji_paste 1
+  mes "You smother the raw Karambwanji paste over the Jogre bones."
+  end
+
+tb_paste_bjb_raw:
+  take tbwt_burnt_jogre_bones 1
+  take tbwt_raw_karambwanji_paste 1
+  give tbwt_burnt_jogre_bones_in_raw_karambwanji_paste 1
+  mes "You smother the raw Karambwanji paste over the burnt Jogre bones."
+  end
+
+tb_paste_jb_cooked:
+  take tbwt_jogre_bones 1
+  take tbwt_cooked_karambwanji_paste 1
+  give tbwt_jogre_bones_in_cooked_karambwanji_paste 1
+  mes "You smother the cooked Karambwanji paste over the Jogre bones."
+  end
+
+tb_paste_bjb_cooked:
+  take tbwt_burnt_jogre_bones 1
+  take tbwt_cooked_karambwanji_paste 1
+  give tbwt_burnt_jogre_bones_in_cooked_karambwanji_paste 1
+  mes "You smother the cooked Karambwanji paste over the burnt Jogre bones."
+  end
+
+# ---- Tamayu skins a monkey once his part is done (lostcity tbwt_tamayu.rs2 opnpcu) ----
+
+tb_tam_skin:
+  ifnot var progress >= 3 -> tb_nothing
+  ifnot var tb_tamayu >= 4 -> tb_tam_noskin
+  npc "Let me guess - you want me to skin that monkey. Very well: I shall, since you have assisted me."
+  take tbwt_monkey_corpse 1
+  mesbox "You hand over the monkey corpse to Tamayu."
+  delay 3
+  give tbwt_monkey_skin 1
+  give mm_normal_monkey_bones 1
+  mesbox "Tamayu hands you some monkey skin and bones."
+  end
+
+tb_tam_skin_stuffed:
+  ifnot var progress >= 3 -> tb_nothing
+  ifnot var tb_tamayu >= 4 -> tb_tam_noskin
+  npc "Let me guess - you want me to skin that monkey. Very well: I shall, since you have assisted me."
+  take tbwt_seaweed_in_monkey_corpse 1
+  mesbox "You hand over the stuffed monkey corpse to Tamayu."
+  delay 3
+  give tbwt_monkey_skin 1
+  give seaweed 1
+  give bones 1
+  mesbox "Tamayu hands you some monkey skin, seaweed and bones."
+  end
+
+tb_tam_noskin:
+  npc "I'm not going to skin that! In the jungle, we help only those who help us."
+  end
+
+# ---- Tinsay (lostcity tbwt_tinsay.rs2) ----
+
+tb_tinsay:
+  ifnot var progress >= 3 -> tb_tin_unstarted
+  if var tb_tinsay >= 7 -> tb_tin_complete
+  if var tb_tinsay == 5 -> tb_tin_given_sandwich
+  if var tb_tinsay == 3 -> tb_tin_given_rum
+  if var tb_tinsay >= 2 -> tb_tin_found
+  if var tb_tinsay == 1 -> tb_tin_goodnews
+  set tb_tinsay 1
+  npc "Braaar! Tinsay's the name!"
+  goto tb_tin_goodnews
+
+tb_tin_unstarted:
+  roll tb_roll 3
+  if var tb_roll == 2 -> tb_tin_unstarted2
+  if var tb_roll == 3 -> tb_tin_unstarted3
+  npc "Braaar! Jogres!"
+  end
+
+tb_tin_unstarted2:
+  npc "mmm ... Jogre bones ..."
+  end
+
+tb_tin_unstarted3:
+  npc "Leave me alone! Can't you see I'm a mad priest?"
+  end
+
+tb_tin_goodnews:
+  player "Tinsay, I bring good news. Trufitus has communed with the gods -  your village is once again safe."
+  player "Your father requests that you return to the village."
+  npc "I will return only once I have repaired the tribal statue. Bones!!"
+  player "Where is the tribal statue?"
+  npc "Just near my father's hut."
+  player "But that's in the village!"
+  npc "I know."
+  player "So what are you doing here?"
+  npc "I'm ... er ... collecting materials to repair the statue with."
+  player "And I suppose you want me to fetch them for you?"
+  npc "Good idea! Yes!"
+  player "You mean you were just sitting here waiting for people to bring you things you need?"
+  npc "Yes..."
+  player "And you don't see anything wrong with that?"
+  npc "No..."
+  player "Right ... what do you need?"
+  mes "Tinsay pauses and then mutters to himself."
+  delay 4
+  set tb_tinsay 2
+  npc "Hmm ... I think I need banana in Karamjan rum."
+  player "I see. And you're going to use this to repair the statue?"
+  npc "But of course! Bwahaha!"
+  player "... I'll be back later."
+  end
+
+tb_tin_noops:
+  menu
+    "How do I ..." -> tb_tin_howdo
+    "Just how insane are you?" -> tb_tin_insane
+    "I've heard something about an accident." -> tb_tin_accident
+    "I'll be back later." -> tb_tin_later
+
+tb_tin_howdo:
+  if var tb_tinsay == 4 -> tb_tin_howdo_sandwich
+  if var tb_tinsay == 6 -> tb_tin_howdo_bones
+  menu
+    "... find Karamjan rum?" -> tb_tin_how_rum
+    "... find bananas?" -> tb_tin_how_bananas
+    "... convince you to return to the village?" -> tb_tin_how_return
+
+tb_tin_how_rum:
+  player "How do I find Karamjan rum?"
+  npc "It's available in any respectable drinking establishment."
+  goto tb_tin_noops
+
+tb_tin_how_bananas:
+  player "How do I find bananas?"
+  npc "They grow everywhere!"
+  goto tb_tin_noops
+
+tb_tin_how_return:
+  player "How do I convince you to return to the village?"
+  npc "Oblige me by fetching my drink."
+  goto tb_tin_noops
+
+tb_tin_howdo_sandwich:
+  menu
+    "... find seaweed?" -> tb_tin_how_seaweed
+    "... skin a monkey?" -> tb_tin_how_skin
+    "... stuff a monkey with seaweed?" -> tb_tin_how_stuff
+
+tb_tin_how_seaweed:
+  player "How do I find seaweed?"
+  npc "Try weeding the sea!"
+  goto tb_tin_noops
+
+tb_tin_how_skin:
+  player "How do I skin a monkey?"
+  npc "Look for the zip."
+  player "I'm serious!"
+  npc "Well find somebody who knows how. I certainly don't."
+  goto tb_tin_noops
+
+tb_tin_how_stuff:
+  player "How do I stuff a monkey with seaweed?"
+  npc "You ask a monkey."
+  goto tb_tin_noops
+
+tb_tin_howdo_bones:
+  menu
+    "... burn Jogre bones?" -> tb_tin_how_burn
+    "... marinate something?" -> tb_tin_how_marinate
+    "... find Karambwanji?" -> tb_tin_how_karambwanji
+    "... end this silly quest?" -> tb_tin_how_end
+
+tb_tin_how_burn:
+  player "How do I burn Jogre bones?"
+  npc "You must either be very skilled or find a way to make them super hot."
+  goto tb_tin_noops
+
+tb_tin_how_marinate:
+  player "How do I marinate something?"
+  npc "You cook it in a sauce, obviously."
+  goto tb_tin_noops
+
+tb_tin_how_karambwanji:
+  player "How do I find Karambwanji?"
+  npc "They're fish. Do I look like a fisherman?"
+  goto tb_tin_noops
+
+tb_tin_how_end:
+  player "How do I end this silly quest?"
+  npc "Patience, Bwana, patience."
+  goto tb_tin_noops
+
+tb_tin_insane:
+  player "Just how insane are you?"
+  roll tb_tin_roll 11
+  if var tb_tin_roll == 1 -> tb_tin_insane1
+  if var tb_tin_roll == 2 -> tb_tin_insane2
+  if var tb_tin_roll == 3 -> tb_tin_insane3
+  if var tb_tin_roll == 4 -> tb_tin_insane4
+  if var tb_tin_roll == 5 -> tb_tin_insane5
+  if var tb_tin_roll == 6 -> tb_tin_insane6
+  if var tb_tin_roll == 7 -> tb_tin_insane7
+  if var tb_tin_roll == 8 -> tb_tin_insane8
+  if var tb_tin_roll == 9 -> tb_tin_insane9
+  if var tb_tin_roll == 10 -> tb_tin_insane10
+  if var tb_tin_roll == 11 -> tb_tin_insane11
+  goto tb_tin_noops
+
+tb_tin_insane1:
+  npc "On a scale of 1 to barmy , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane2:
+  npc "On a scale of 1 to kooky , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane3:
+  npc "On a scale of 1 to mad , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane4:
+  npc "On a scale of 1 to loopy , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane5:
+  npc "On a scale of 1 to demented , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane6:
+  npc "On a scale of 1 to nuts , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane7:
+  npc "On a scale of 1 to daft , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane8:
+  npc "On a scale of 1 to harebrained , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane9:
+  npc "On a scale of 1 to crackers , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane10:
+  npc "On a scale of 1 to bonkers , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_insane11:
+  npc "On a scale of 1 to loony , I'm about ..."
+  goto tb_tin_noops
+
+tb_tin_accident:
+  player "I've heard something about an accident."
+  npc "Maurhah!! Jooooogre bones!"
+  npc "Ahem. Sorry. We don't usually talk about it."
+  goto tb_tin_noops
+
+tb_tin_later:
+  player "I'll be back later."
+  end
+
+tb_tin_found:
+  if var tb_tinsay == 4 -> tb_tin_found_sandwich
+  if var tb_tinsay == 6 -> tb_tin_found_bones
+  npc "Have you found my banana in Karamjan rum yet?"
+  goto tb_tin_yesno
+
+tb_tin_found_sandwich:
+  npc "Have you found my seaweed in monkey skin sandwich yet?"
+  goto tb_tin_yesno
+
+tb_tin_found_bones:
+  npc "Have you found my burnt Jogre bones marinated in Karambwanji yet?"
+  goto tb_tin_yesno
+
+tb_tin_yesno:
+  menu
+    "Yes." -> tb_tin_yes
+    "No." -> tb_tin_no
+
+tb_tin_no:
+  player "No, I'm still looking."
+  goto tb_tin_noops
+
+tb_tin_yes:
+  if var tb_tinsay == 4 -> tb_tin_yes_sandwich
+  if var tb_tinsay == 6 -> tb_tin_yes_bones
+  if has tbwt_sliced_banana_in_karamja_rum -> tb_tin_yes_rum
+  if has tbwt_banana_in_karamja_rum -> tb_tin_yes_rum_blocked
+  goto tb_tin_excuse
+
+tb_tin_yes_rum:
+  player "Yes, I have it right here."
+  goto tb_tin_give_rum
+
+tb_tin_yes_rum_blocked:
+  player "Well, I have this."
+  goto tb_tin_rum_blocked
+
+tb_tin_yes_sandwich:
+  if has tbwt_seaweed_in_monkey_skin_sandwich -> tb_tin_yes_sandwich_have
+  if has tbwt_seaweed_in_monkey_corpse -> tb_tin_yes_corpse
+  goto tb_tin_excuse
+
+tb_tin_yes_sandwich_have:
+  player "Yes, I have it right here."
+  goto tb_tin_give_sandwich
+
+tb_tin_yes_corpse:
+  player "Well, I have this."
+  goto tb_tin_corpse
+
+tb_tin_yes_bones:
+  if has tbwt_burnt_jogre_bones_marinated_in_karambwanji -> tb_tin_yes_marinated
+  if has tbwt_jogre_bones -> tb_tin_yes_jb
+  if has tbwt_jogre_bones_in_cooked_karambwanji_paste -> tb_tin_yes_jb_cooked
+  if has tbwt_jogre_bones_in_raw_karambwanji_paste -> tb_tin_yes_jb_raw
+  if has tbwt_jogre_bones_marinated_in_karambwanji -> tb_tin_yes_jb_marinated
+  if has tbwt_burnt_jogre_bones -> tb_tin_yes_bjb
+  if has tbwt_burnt_jogre_bones_in_raw_karambwanji_paste -> tb_tin_yes_bjb_raw
+  if has tbwt_burnt_jogre_bones_in_cooked_karambwanji_paste -> tb_tin_yes_bjb_cooked
+  goto tb_tin_excuse
+
+tb_tin_yes_marinated:
+  player "Yes, I have it right here."
+  goto tb_tin_give_marinated
+
+tb_tin_yes_jb:
+  player "Well, I have this."
+  goto tb_tin_jb
+
+tb_tin_yes_jb_cooked:
+  player "Well, I have this."
+  goto tb_tin_jb_cooked
+
+tb_tin_yes_jb_raw:
+  player "Well, I have this."
+  goto tb_tin_jb_raw
+
+tb_tin_yes_jb_marinated:
+  player "Well, I have this."
+  goto tb_tin_jb_marinated
+
+tb_tin_yes_bjb:
+  player "Well, I have this."
+  goto tb_tin_bjb
+
+tb_tin_yes_bjb_raw:
+  player "Well, I have this."
+  goto tb_tin_bjb_raw
+
+tb_tin_yes_bjb_cooked:
+  player "Well, I have this."
+  goto tb_tin_bjb_cooked
+
+tb_tin_excuse:
+  roll tb_roll 3
+  if var tb_roll == 2 -> tb_tin_excuse2
+  if var tb_roll == 3 -> tb_tin_excuse3
+  player "Uh ... I think I left it in my other trousers."
+  goto tb_tin_noops
+
+tb_tin_excuse2:
+  player "Erm ... I think I lost it in the wash."
+  goto tb_tin_noops
+
+tb_tin_excuse3:
+  player "Actually, my pet monkey ate it."
+  goto tb_tin_noops
+
+tb_tin_use_rum:
+  ifnot var tb_tinsay == 2 -> tb_nothing
+  goto tb_tin_give_rum
+
+tb_tin_use_rum_blocked:
+  ifnot var tb_tinsay == 2 -> tb_nothing
+  goto tb_tin_rum_blocked
+
+tb_tin_use_sandwich:
+  ifnot var tb_tinsay == 4 -> tb_nothing
+  goto tb_tin_give_sandwich
+
+tb_tin_use_corpse:
+  ifnot var tb_tinsay == 4 -> tb_nothing
+  goto tb_tin_corpse
+
+tb_tin_use_marinated:
+  ifnot var tb_tinsay == 6 -> tb_nothing
+  goto tb_tin_give_marinated
+
+tb_tin_use_jb:
+  ifnot var tb_tinsay == 6 -> tb_nothing
+  goto tb_tin_jb
+
+tb_tin_use_jb_cooked:
+  ifnot var tb_tinsay == 6 -> tb_nothing
+  goto tb_tin_jb_cooked
+
+tb_tin_use_jb_raw:
+  ifnot var tb_tinsay == 6 -> tb_nothing
+  goto tb_tin_jb_raw
+
+tb_tin_use_jb_marinated:
+  ifnot var tb_tinsay == 6 -> tb_nothing
+  goto tb_tin_jb_marinated
+
+tb_tin_use_bjb:
+  ifnot var tb_tinsay == 6 -> tb_nothing
+  goto tb_tin_bjb
+
+tb_tin_use_bjb_raw:
+  ifnot var tb_tinsay == 6 -> tb_nothing
+  goto tb_tin_bjb_raw
+
+tb_tin_use_bjb_cooked:
+  ifnot var tb_tinsay == 6 -> tb_nothing
+  goto tb_tin_bjb_cooked
+
+tb_tin_rum_blocked:
+  take tbwt_banana_in_karamja_rum 1
+  mesbox "You hand Tinsay the banana stuffed into Karamjan rum."
+  npc "I can't use this - there is a banana blocking the bottle!"
+  npc "Find some way of actually getting the banana inside the bottle."
+  give tbwt_banana_in_karamja_rum 1
+  mes "Tinsay hands you back the Karamjan rum."
+  end
+
+tb_tin_corpse:
+  take tbwt_seaweed_in_monkey_corpse 1
+  mesbox "You hand Tinsay the stuffed monkey."
+  npc "I can't use this - there is far too much monkey flesh in it."
+  npc "Try to find some way of removing the monkey flesh."
+  give tbwt_seaweed_in_monkey_corpse 1
+  mes "Tinsay hands you back the stuffed monkey."
+  end
+
+tb_tin_give_rum:
+  set tb_tinsay 3
+  take tbwt_sliced_banana_in_karamja_rum 1
+  mesbox "You hand Tinsay the sliced bananas in Karamjan rum."
+  delay 3
+  npc "Yes ... that's it! Hits just the spot!"
+  player "What? I thought you needed that for tribal statue repair!"
+  npc "I did!"
+  goto tb_tin_given_rum
+
+tb_tin_given_rum:
+  player "Can we return to the village now?"
+  npc "Not yet. I need one more thing..."
+  player "What is it?"
+  npc "I'm thinking..."
+  delay 4
+  npc "Seaweed ... Yes - a seaweed sandwich will do the trick."
+  npc "Aha! A seaweed in monkey skin sandwich!"
+  set tb_tinsay 4
+  player "Is this really necessary?"
+  npc "Yes. Essential."
+  player "I'll be back later."
+  end
+
+tb_tin_give_sandwich:
+  set tb_tinsay 5
+  take tbwt_seaweed_in_monkey_skin_sandwich 1
+  mesbox "You hand Tinsay the seaweed in monkey skin sandwich."
+  delay 3
+  npc "Yes ... perfect! You really do not understand how necessary that was."
+  goto tb_tin_given_sandwich
+
+tb_tin_given_sandwich:
+  player "Can we go now?"
+  npc "Erm..."
+  player "..."
+  npc "..."
+  player "..."
+  npc "..."
+  player "Say something!"
+  npc "No!"
+  player "Does that mean you're not coming or not saying anything?"
+  npc "I'm not coming."
+  player "Why?"
+  npc "I need one more thing... I need ... Jogre bones ..."
+  player "Jogre bones? Why do you keep-"
+  npc "Yes ... burnt Jogre bones."
+  player "... burnt Jogre bones?? How am I-"
+  npc "Indeed. Burnt Jogre bones marinated in... Marinated in..."
+  player "Marinated???"
+  set tb_tinsay 6
+  npc "Marinated in Karambwanji!"
+  player "..."
+  npc "Mmm ... Yes ... That will be good ..."
+  player "You're just going to eat it, aren't you?"
+  npc "No! Burnt Jogre bones marinated in Karambwanji are in fact essential in the trade of tribal statue repair!"
+  player "I'll be back ... eventually."
+  end
+
+tb_tin_give_marinated:
+  set tb_tinsay 7
+  take tbwt_burnt_jogre_bones_marinated_in_karambwanji 1
+  mesbox "You hand Tinsay the burnt Jogre bones marinated in Karambwanji."
+  delay 7
+  npc "Finally! A near lifetime of craving satisfied!"
+  player "I assume you're now able to repair the statue..."
+  npc "Perfectly able, my friend, thanks to your ministrations!"
+  npc "Probably best you don't go cooking any more Karambwanji from now on, they can be a bit volatile!"
+  goto tb_tin_complete
+
+tb_tin_complete:
+  player "Will you return to the village now?"
+  npc "Must I ... ?"
+  player "I insist - and so does your father."
+  npc "He will not be pleased with me..."
+  player "Why?"
+  npc "It's complicated - we don't really talk about it."
+  npc "Very well. I will meet you in the village once you have helped my brothers and spoken to my father."
+  goto tb_brothers
+
+tb_tin_jb:
+  take tbwt_jogre_bones 1
+  mesbox "You hand Tinsay the Jogre Bones"
+  npc "I think this needs a bit of Karambwanji. They also don't seem quite burnt enough."
+  give tbwt_jogre_bones 1
+  mes "Tinsay hands you back the Jogre bones."
+  end
+
+tb_tin_jb_cooked:
+  take tbwt_jogre_bones_in_cooked_karambwanji_paste 1
+  mesbox "You hand Tinsay the Jogre Bones in cooked Karambwanji paste."
+  delay 3
+  npc "That was awful! The Jogre bones were not nearly burnt enough."
+  npc "And the Jogre bones were hardly even marinated!"
+  npc "You'll have to make it again. Remember to burn the Jogre bones!"
+  end
+
+tb_tin_jb_raw:
+  take tbwt_jogre_bones_in_raw_karambwanji_paste 1
+  mesbox "You hand Tinsay the Jogre Bones in raw Karambwanji paste."
+  delay 3
+  npc "That was awful! The Jogre bones were not nearly burnt enough."
+  npc "And the Jogre bones were hardly even marinated!"
+  npc "You'll have to make it again. Remember to burn the Jogre bones!"
+  end
+
+tb_tin_jb_marinated:
+  take tbwt_jogre_bones_marinated_in_karambwanji 1
+  mesbox "You hand Tinsay the Jogre Bones marinated in Karambwanji."
+  delay 3
+  npc "That was awful! The Jogre bones were not nearly burnt enough."
+  npc "You'll have to make it again. Remember to burn the Jogre bones!"
+  end
+
+tb_tin_bjb:
+  take tbwt_burnt_jogre_bones 1
+  mesbox "You hand Tinsay the burnt Jogre Bones"
+  npc "I think this needs a bit of Karambwanji."
+  give tbwt_burnt_jogre_bones 1
+  mes "Tinsay hands you back the burnt Jogre bones."
+  end
+
+tb_tin_bjb_raw:
+  take tbwt_burnt_jogre_bones_in_raw_karambwanji_paste 1
+  mesbox "You hand Tinsay the burnt Jogre Bones in raw Karambwanji paste."
+  delay 3
+  npc "That was awful! The Jogre bones were hardly even marinated!"
+  npc "You'll have to make it again. Remember to marinate the Jogre bones!"
+  end
+
+tb_tin_bjb_cooked:
+  take tbwt_burnt_jogre_bones_in_cooked_karambwanji_paste 1
+  mesbox "You hand Tinsay the Jogre Bones marinated in Karambwanji."
+  delay 3
+  npc "That was awful! The Jogre bones were not nearly burnt enough."
+  npc "You'll have to make it again. Remember to burn the Jogre bones!"
+  end
+
+tb_tin_vessel:
+  ifnot var tb_tinsay >= 7 -> tb_tin_help_first
+  if var tb_tiadeche == 5 -> tb_tin_vessel_again
+  ifnot var tb_tiadeche == 4 -> tb_nothing
+  player "Your brother Tiadeche has sent me. He asks you to study this vessel and produce crafting instructions."
+  goto tb_tin_vessel_study
+
+tb_tin_vessel_again:
+  player "I ... uh ... lost the crafting instructions. Could you write me another copy?"
+  goto tb_tin_vessel_study
+
+tb_tin_vessel_study:
+  npc "Very well - hand it over."
+  take used 1
+  mesbox "You hand over the Karambwan vessel to Tinsay."
+  mes "Tinsay studies it for a moment then quickly sketches some crafting instructions."
+  delay 3
+  give tbwt_crafting_manual 1
+  set tb_tiadeche 5
+  mesbox "Tinsay hands you a Karambwan vessel crafting manual."
+  npc "I hope that's what he wanted."
+  end
+
+tb_tin_help_first:
+  npc "You first help me, then I'll help you."
+  end
+
+# ---- the brothers back: progress 4 once all four are done (lostcity tbwt_get_brother_completion) ----
+
+tb_brothers:
+  ifnot var progress == 3 -> end
+  ifnot var tb_lubufu == 31 -> end
+  ifnot var tb_tiadeche >= 6 -> end
+  ifnot var tb_tamayu >= 4 -> end
+  ifnot var tb_tinsay >= 7 -> end
+  set progress 4
+  end
+
+# ---- the brothers in the village after the quest (lostcity area_karamja tbwt_*_final.rs2) ----
+
+tb_tinsay_final:
+  ifnot status quest_taibwowannaitrio done -> end
+  if var tb_tinsay == 8 -> tb_tinsay_final_talk
+  npc "Braaar! Your meals are truly excellent, Bwana..."
+  player "I'm glad to hear it."
+  npc "... but there are some areas which could use some ... improvement."
+  player "Such as?"
+  npc "Let me show you."
+  set tb_tinsay 8
+  xp cooking 5000
+  mesbox "Tinsay trains you in cooking technique."
+  player "Thanks."
+  npc "Oh, and before you go: I finally got around to repairing that statue. You might want to take a look. ... Jogre bones!"
+  player "Ok..."
+  end
+
+tb_tinsay_final_talk:
+  player "Hello, Tinsay."
+  npc "Why hello there! What are you doing back here?"
+  player "Just passing through."
+  end
+
+tb_tiadeche_final:
+  ifnot status quest_taibwowannaitrio done -> end
+  if var tb_tiadeche == 7 -> tb_tiadeche_final_talk
+  npc "Hello, Bwana! We three have finally returned to the village!"
+  player "So I see."
+  npc "I wish to reward you in return for helping me."
+  npc "I have been attempting to cook the Karambwan. As we all know, they are poisonous if not cooked properly."
+  player "Yes. It's how I, or rather Tamayu, killed the Shaikahan."
+  npc "Indeed. I have determined precisely how long to cook them for so that they are edible."
+  set tb_tiadeche 7
+  xp fishing 5000
+  mesbox "Tiadeche trains you in fishing technique."
+  mesbox "You gain knowledge of how to properly cook Karambwan."
+  npc "Thanks to you, Lubufu's Karambwan monopoly is over. If you ever need some, then come to me and not the store in Brimhaven."
+  player "Thanks."
+  end
+
+tb_tiadeche_final_talk:
+  player "Hello, Tiadeche."
+  npc "Hello, Bwana! Would you like to buy some Karambwan?"
+  menu
+    "Yes." -> tb_tiadeche_shop
+    "No." -> tb_tiadeche_noshop
+
+tb_tiadeche_shop:
+  player "Yes."
+  openshop 3
+  end
+
+tb_tiadeche_trade:
+  ifnot var tb_tiadeche == 7 -> tb_tiadeche_final
+  openshop 3
+  end
+
+tb_tiadeche_noshop:
+  player "No."
+  npc "Very well. Let me know if you change your mind."
+  end
+
+tb_tamayu_final:
+  ifnot status quest_taibwowannaitrio done -> end
+  if var tb_tamayu == 5 -> tb_tamayu_final_talk
+  npc "Welcome back to Tai Bwo Wannai, stranger."
+  player "I no longer feel a stranger here."
+  npc "And neither do we, thanks to you. My father has requested I give you something of value."
+  npc "I have not much of worth to give, apart from my fighting technique."
+  mesbox "Tamayu trains you in fighting technique."
+  player "Thanks."
+  npc "This is the one thing I can give. My family have honoured me with this spear. But the honour is truly yours."
+  set tb_tamayu 5
+  xp attack 2500
+  xp strength 2500
+  give tbwt_rune_spear_kp 1
+  mesbox "Tamayu hands you some kind of spear."
+  npc "Take care, Bwana."
+  end
+
+tb_tamayu_final_talk:
+  player "Hello, Tamayu, first son of Timfraku."
+  npc "Stranger, why you have returned?"
+  player "I'm just passing through."
+  npc "Using your new found poison I have been creating spears. Would you like to buy some?"
+  menu
+    "Yes." -> tb_tamayu_shop
+    "No." -> tb_tamayu_noshop
+
+tb_tamayu_shop:
+  player "Yes."
+  openshop
+  end
+
+tb_tamayu_noshop:
+  player "No."
+  npc "As you wish, stranger."
+  end
+
+# ---- the village's bamboo doors (lostcity quest_tbwt.rs2 oploc1 tbwt_bamboo_door) ----
+
+tb_bamboo_door:
+  if status quest_taibwowannaitrio done -> tb_bamboo_open
+  mes "You do not have permission to enter here"
+  end
+
+tb_bamboo_open:
+  pass
+  end
+
+# ---- the tribal statue (lostcity quest_tbwt.rs2 oploc1 tbwt_tribal_statue) ----
+
+tb_statue:
+  if var tb_tinsay == 8 -> tb_statue_pray
+  mes "You do not have permission to pray here."
+  end
+
+tb_statue_pray:
+  pass
+  end
+
+# ---- monkeys dodge melee while the quest runs (lostcity monkey.rs2 opnpc2: an attack range over 1, a halberd's, still hits) ----
+
+tb_monkey_hit:
+  ifnot var progress >= 3 -> end
+  if status quest_taibwowannaitrio done -> end
+  ifnot hitstyle melee -> end
+  if armed tb_halberds -> end
+  nohit
+  mes "The monkey deftly avoids your melee attack! You aren't going to score a hit in"
+  mes "hand-to-hand combat."
+  end

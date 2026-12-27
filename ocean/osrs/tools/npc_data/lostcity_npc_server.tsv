@@ -1,0 +1,471 @@
+# LostCity Content 65b754f768b79b941b21b2a1eb3b0d1ecae3cdfe (2004, rev 274): huntmode, huntrange, attackrange, maxrange of every scripts/**/*.npc config that sets one, by debugname.
+# Absent = Engine-TS NpcType default (huntrange 0, attackrange 0, maxrange wanderrange+2). Joined to OSRS npcs by gameval (2004 debugnames survive as OSRS gamevals).
+debugname	huntmode	huntrange	attackrange	maxrange
+aggressive_black_knight	cowardly	5		12
+alomone_hazeel_cultist				7
+ardougne_archer			10	12
+arena_bouncer	aggressive_melee	2		25
+arena_guard1				5
+arena_guard2				6
+arena_guard3				6
+arena_guard4				6
+arena_ogre	aggressive_melee	2		25
+arena_scorpion	aggressive_melee	2		25
+babybluedragon	cowardly	2		6
+babydragon	cowardly	2		6
+banker1				2
+banker2				2
+barbarian				12
+barbarian_woman				12
+bat	cowardly	2		10
+bearded_dark_wizard	ranged	5	5	5
+bedabin_fighter				22
+black_demon	cowardly	3		9
+black_dragon	cowardly	4		12
+black_knight				12
+black_knight_titan				0
+black_unicorn	cowardly	2		19
+black_unicorn_foal				19
+blessed_giantrat	cowardly			8
+blessed_spider	cowardly	1		12
+blue_dragon	cowardly	4		6
+brawling_bandit	cowardly	6		
+browclothedgnome			6	
+brownbear	cowardly	1		15
+brownbear_cub_1				14
+brownbear_cub_2				14
+canafis_man1				20
+canafis_man2				20
+canafis_man3				20
+canafis_werewolf_man1				20
+canafis_werewolf_man2				20
+canafis_werewolf_man3				20
+canafis_werewolf_woman1				20
+canafis_werewolf_woman2				20
+canafis_werewolf_woman3				20
+canafis_woman1				20
+canafis_woman2				20
+canafis_woman3				20
+chaos_druid	ranged	3	8	
+chaos_druid_warrior	cowardly	1		
+chaosmonk1	cowardly	1		14
+chaosmonk2	cowardly	1		14
+chaosmonk3	cowardly	1		14
+chompy_bird		7		
+chronozon	cowardly	3		8
+clocktower_rat				8
+colonel_radick				5
+cyclops	cowardly	2		5
+d_skingnomeknight			6	
+dark_warrior	cowardly	1		
+darkbear	cowardly	1		10
+darkskinned_gnome			6	
+deadly_red_spider	cowardly	1		12
+death_archer_trapped			10	12
+death_archer1			10	12
+death_archer2			10	12
+death_cook				7
+death_growncat_black				30000
+death_guard1				5
+death_guard2				5
+death_ig_solider_wander				7
+death_man_indoors1				7
+death_man_indoors2				7
+death_man_outdoors1				7
+death_man_outdoors2				7
+death_servant1				7
+death_troll_commander	cowardly	1		5
+death_troll_guard1	cowardly	1		5
+death_troll_guard2	cowardly	1		5
+death_troll_leuitanant	cowardly	1		5
+death_troll_melee1	cowardly	1		7
+death_troll_melee2	cowardly	1		7
+death_troll_melee3	cowardly	1		7
+death_troll_melee4	cowardly	1		7
+death_troll_melee5	cowardly	1		7
+death_troll_melee6	cowardly	1		7
+death_troll_melee7	cowardly	1		7
+death_troll_thrower1	aggressive_ranged	8	8	2
+death_troll_thrower2	aggressive_ranged	8	8	2
+death_troll_thrower3	aggressive_ranged	8	8	2
+death_troll_thrower4	aggressive_ranged	8	8	2
+death_troll_thrower5	aggressive_ranged	8	8	2
+death_white_knight				7
+death_woman_indoors1				7
+death_woman_outdoors1				7
+death_woman_outdoors2				7
+deathwing	cowardly	2		10
+delrith				4
+desert_wolf	cowardly	1		
+desertminingcaptain				5
+desertminingmercenary1				3
+desertminingmercenary2				1
+direwolf	aggressive_melee	10		22
+doomion	cowardly	3		9
+dragonslayer_demon	cowardly	2		8
+dragonslayer_ghost	cowardly	1		10
+dragonslayer_giantrat	cowardly	1		8
+dragonslayer_skeleton	cowardly	1		11
+dragonslayer_zombie	cowardly	1		11
+druid			8	
+duck				40
+duck_female				40
+duckling	duck_hunt	2		40
+dungeon_rat	cowardly	2		8
+dungeonspider	cowardly	1		12
+dwarf_chaos	cowardly	1		22
+dwarf_mountain				15
+dwarf_normal				15
+dwarf_tunnel				15
+earthwarrior	cowardly	5		6
+elvarg	elvarg_hunt	7	8	7
+enclave_guard				3
+entrana_monk				5
+fairy_banker				2
+falador_gardener				7
+falseogretrader				5
+farmer1				22
+fire_bird				17
+firegiant	cowardly	2		5
+flytrap	aggressive_melee	1		
+general_khazard				25
+ghast_invis	aggressive_melee	5		7
+ghast_vis				7
+ghost	cowardly	1		10
+ghoul	cowardly	3		5
+giant	cowardly	2		5
+giantrat				8
+giantrat1	cowardly	1		8
+giantskeleton	cowardly	1		11
+giantspider1	cowardly	1		12
+giantspider2	cowardly	1		12
+gnome			6	
+gnomeballer_orange	gnomeball_tackler	1	1	4
+gnomeballer_orange_tackled	gnomeball_tackler	1	1	4
+gnomeballer_orange_tackled2	gnomeball_tackler	1	1	4
+gnomeballer_orange_withball				4
+gnomeballer_red	gnomeball_tackler	1	1	4
+gnomeballer_red_tackled	gnomeball_tackler	1	1	4
+gnomeballer_red_tackled2	gnomeball_tackler	1	1	4
+gnomeballer_red_withball				4
+gnomeballer_yellow	gnomeball_tackler	1	1	4
+gnomeballer_yellow_tackled	gnomeball_tackler	1	1	4
+gnomeballer_yellow_tackled2	gnomeball_tackler	1	1	4
+gnomeballer_yellow_withball				4
+gnomefemale			1	
+gnomefemale_dskinned			1	
+gnomeknight			6	
+goblin				17
+goblin_armed				17
+goblin_greenarmour				17
+goblin_guard				15
+goblin_helmet				17
+goblin_redarmour				17
+gorad				5
+grandtree_blackdemon			19	21
+grandtree_foreman				10
+grave_scorpion				6
+greater_demon	cowardly	3		8
+green_dragon	cowardly	4		6
+guard_bandit	ranged	1	1	
+guard1				7
+guard2			5	4
+guarddog	cowardly	1		5
+guild_towerarcher1	aggressive_ranged	11	11	11
+guild_towerarcher2	aggressive_ranged	11	11	11
+guild_towerarcher3	aggressive_ranged	11	11	11
+guild_towerarcher4	aggressive_ranged	11	11	11
+gujuo	gujuo	3		
+guthix_mage	battle_mage_hunt	3	5	10
+hans				50
+headthief_blanket	cowardly	1		
+hellhound	cowardly	2		5
+highwayman	ranged	5	3	14
+hobgoblin_armed	cowardly	1		5
+hobgoblin_unarmed	cowardly	1		17
+holthion	cowardly	3		9
+horror_dagannoth_jr1				65
+horror_dagannoth_jr2				65
+horror_dagannoth_jr3				65
+horror_dagannoth_jr4				65
+horror_dagannoth_medium	cowardly	1		65
+horror_dagannoth_medium_darker	cowardly	1		65
+horror_dagannoth_medium_lighter	cowardly	1		65
+horror_dagganoth_air			10	65
+horror_dagganoth_aira			10	65
+horror_dagganoth_airb			10	65
+horror_dagganoth_airc			10	65
+horror_dagganoth_earth			10	65
+horror_dagganoth_fire			10	65
+horror_dagganoth_jr	cowardly	1	4	65
+horror_dagganoth_jr_darker	cowardly	1	4	65
+horror_dagganoth_jr_lighter	cowardly	1	4	65
+horror_dagganoth_melee			10	65
+horror_dagganoth_ranged			10	65
+horror_dagganoth_water			10	65
+horror_rockcrab				9
+horror_rockcrab_inactive	aggressive_ranged	1	1	9
+horror_rockcrab_small				9
+horror_rockcrab_small_inactive	aggressive_ranged	1	1	9
+ice_spider	cowardly	1		12
+icegiant	cowardly	2		
+icewarrior	cowardly	5		
+icewarrior_queen	cowardly	5		
+ikov_firewarrior			6	4
+imp				25
+irvig_senay	aggressive_melee	1		40
+jailguard	aggressive_melee	5		12
+jogre	cowardly	2		5
+jonny_the_beard				6
+jungle_savage				40
+jungle_spider	cowardly	1		12
+jungle_wolf	cowardly	2		8
+kalphite_flyingqueen	kalphite_queen	10	10	25
+kalphite_larva	kalphite_larva	5	5	25
+kalphite_lord	cowardly	5		25
+kalphite_lord_chamber	kalphite_worker	5		25
+kalphite_queen	kalphite_queen	15	15	25
+kalphite_soldier	cowardly	5		25
+kalphite_worker	cowardly	5		25
+kalphite_worker_chamber	kalphite_worker	5		
+kalrag	cowardly	5		10
+kharidbanker1				2
+kharidbanker2				2
+khazard_commander	cowardly	1		4
+khazard_troop				10
+khazard_troop_spearmen				10
+khazard_warlord				10
+king_dragon	king_dragon	20	15	20
+kingscorpion	cowardly	2		10
+knight_of_ardougne				17
+knight_of_ardougne2				17
+koldemon			5	10
+kolethereal			5	10
+kolhuman			3	7
+kologre			5	10
+kolspider			5	10
+lathastrainingogre	cowardly	2		
+lesser_demon	cowardly	2		16
+lizardman	cowardly	2		
+macro_dryhadguardian_1				5
+macro_dryhadguardian_2				5
+macro_dryhadguardian_3				5
+macro_dryhadguardian_4				5
+macro_dryhadguardian_5				5
+macro_dryhadguardian_6				5
+macro_dwarf				52
+macro_golemguardian_1				5
+macro_golemguardian_2				5
+macro_golemguardian_3				5
+macro_golemguardian_4				5
+macro_golemguardian_5				5
+macro_golemguardian_6				5
+macro_rivertrollguardian_1				5
+macro_rivertrollguardian_2				5
+macro_rivertrollguardian_3				5
+macro_rivertrollguardian_4				5
+macro_rivertrollguardian_5				5
+macro_rivertrollguardian_6				5
+macro_shade1				3
+macro_shade2				3
+macro_shade3				3
+macro_shade4				3
+macro_shade5				3
+macro_shade6				3
+macro_swarm				3
+macro_triffidseed				3
+macro_triffidseed_angry				3
+macro_watchman1				5
+macro_watchman2				5
+macro_watchman3				5
+macro_watchman4				5
+macro_watchman5				5
+macro_watchman6				5
+macro_zombie1				5
+macro_zombie2				5
+macro_zombie3				5
+macro_zombie4				5
+macro_zombie5				5
+macro_zombie6				5
+magicaxe	cowardly	1		12
+mammoth	cowardly	3		
+mcannonguard				12
+melzar_the_mad	aggressive_melee	1	8	
+mmsnailpoint_blue			3	37
+mmsnailpoint_red+black			3	42
+mmsnailpoint_swamp			3	12
+mmsnailpoint_yellow			3	27
+mmsnailround_blue			3	52
+mmsnailround_orange			3	32
+mmsnailround_red+black			3	62
+mmsnailround_swamp			3	22
+mmsnailround_yellow			3	17
+monk				5
+monkey				13
+mort_afflicted_man	cowardly	1		7
+mort_afflicted_man2	cowardly	1		7
+mort_afflicted_woman	cowardly	1		7
+mort_afflicted_woman2	cowardly	1		7
+mossgiant	cowardly	2		5
+mournerstew2				3
+mournertwb				10
+mugger	cowardly	5		14
+mummy	cowardly	1		
+nasty_tree	aggressive_melee	1		
+nasty_tree_swamp	aggressive_melee	1		
+newbiegiantrat				8
+nezikchened	nezikchened	5	10	40
+noobbanker				2
+nora_t_hagg				50
+ogre	cowardly	2		5
+ogre_chieftan	cowardly	2		5
+ogre_merchant				4
+ogre_trader1				4
+ogre_trader2				4
+ogre2	cowardly	2		5
+orc	cowardly	1		
+othainian	cowardly	3		9
+otherworldly_being				5
+pack_wolf	cowardly	2		22
+paladin				4
+penguin				5
+pirate_aggressive	cowardly	1		
+pirate_guard				3
+poison_scorpion	cowardly	2		14
+poisonspider	cowardly	1		12
+priestperilevilmonk1				14
+priestperilevilmonk2				14
+priestperilevilmonk3				14
+priestperilguarddog				5
+ranalph_devere	aggressive_melee	1		40
+ranging_guild_guard			10	20
+rat				17
+red_dragon	cowardly	4		12
+regicide_bunny1				7
+regicide_bunny2				7
+regicide_darkbear	cowardly			14
+regicide_darkbear_cub1	cowardly			14
+regicide_darkbear_cub2	cowardly			14
+regicide_darkelf			8	7
+regicide_darkelf2			2	7
+regicide_old_camp_guard				7
+regicide_rabbit				7
+regicide_tyras_camp_guard			2	7
+regicide_tyras_guard			2	7
+renegade_knight	cowardly	1		
+rowdymineguard	cowardly	1		40
+san_tojalon	aggressive_melee	1	10	15
+saradomin_mage	battle_mage_hunt	3	5	10
+scorpion	cowardly	2		14
+shade_level1				60
+shade_level2	cowardly			11
+shade_level3	cowardly			11
+shade_level4	cowardly			11
+shade_level5	cowardly			11
+shadeshadow_level1	shades	3		60
+shadeshadow_level2	shades	3		11
+shadeshadow_level3	shades	3		11
+shadeshadow_level4	shades	3		11
+shadeshadow_level5	shades	3		11
+shadow_spider	cowardly	1		12
+shadow_warrior	cowardly	1		6
+shantay_guard				5
+shilobanker				2
+sir_mordred				3
+skeleton_armed	cowardly	1		11
+skeleton_unagressive	cowardly	1		10
+skeleton_unarmed	cowardly	1		5
+skull_skeleton				5
+slave_rowdy	cowardly	1		40
+small_bat				32
+smallscorpion	cowardly	1		6
+snake	cowardly	1		
+souless	cowardly	1		5
+spider				10
+summonedzombie	cowardly	1		
+tbwt_beast	aggressive_melee	8		64
+terrorbird				14
+terrorbird2				14
+terrorbird3				14
+thief_blanket	cowardly	1		
+thief1				10
+thrantax				2
+thug	cowardly	3		
+tower_guard				11
+trail_hard			5	5
+trail_hard2			5	5
+tramp				22
+tribesman	cowardly	1		
+troll	cowardly	1		
+troll_champion				30
+troll_general	cowardly	1		10
+troll_general2	cowardly	1		10
+troll_general3	cowardly	1		10
+troll_melee1	cowardly	1		7
+troll_prison_guard1				7
+troll_prison_guard1_awake				7
+troll_prison_guard2				7
+troll_prison_guard2_awake				7
+troll_spectator1				50
+troll_spectator2				50
+troll_spectator3				50
+troll_spectator4				50
+troll_spectator5				50
+troll_spectator6				50
+troll_spectator7				50
+troll_thrower1	aggressive_ranged	8	8	2
+troll_thrower2	aggressive_ranged	8	8	2
+troll_thrower3	aggressive_ranged	8	8	2
+troll_thrower4	aggressive_ranged	8	8	2
+troll_thrower5	aggressive_ranged	8	8	2
+ugthanki	cowardly	2		
+ungadulu_bad				5
+ungadulu_good				40
+unicorn				19
+unicorn_foal_1				19
+upass_little_spider				10
+vampire_flyer	cowardly	2		7
+vampire_juve	cowardly	4		30
+vampire_leech	cowardly	3		10
+vampire_spider	aggressive_ranged	2	2	16
+viking_bunny_1				7
+viking_bunny_2				7
+viking_draugen				20
+viking_enemy1				20
+viking_enemy2				20
+viking_enemy3				20
+viking_enemy4				20
+viking_fox				7
+viking_guard				14
+viking_guard2				14
+viking_man				14
+viking_man2				14
+viking_man3				14
+viking_man4				14
+viking_man5				14
+viking_wolf	cowardly	1		8
+viking_woman				14
+viking_woman_indoors				14
+viking_woman2				14
+viking_woman3				14
+viking_woman4				14
+viyeldi				40
+werewolfbanker				2
+whitewolf	cowardly	2		5
+whitewolf_sentry	cowardly	2		5
+witch1			5	5
+witch2			5	5
+wizard			8	
+wolf	cowardly	2		8
+wolfpack_leader	cowardly	2		22
+wormbrain				4
+young_dark_wizard	ranged	3	5	5
+zamorak_mage	battle_mage_hunt	3	5	10
+zombie_armed	cowardly	1		11
+zombie_entranan	cowardly	1		11
+zombie_unarmed	cowardly	1		11
+zombie2	cowardly	1		11
+zqskeleton_armed	cowardly	1		20
+zqskeleton_unarmed	cowardly	1		20
+zqzombie_armed	cowardly	1		20
+zqzombie_unarmed	cowardly	1		

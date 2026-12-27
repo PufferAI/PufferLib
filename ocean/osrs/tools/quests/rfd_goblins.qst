@@ -1,0 +1,122 @@
+# Recipe for Disaster - Freeing the Goblin Generals (Wartface & Bentnoze).
+# Cache dbrow subquest_rfd_goblins (varbit 100goblin 9..14, endstate 40, 1 QP, 1,000 Cooking/Farming/Crafting XP).
+# Prereqs: subquest_rfd_intro, quest_goblindiplomacy.
+# Sources: OSRS Wiki Recipe for Disaster/Freeing the Goblin Generals, osrs-dumps rev 241.
+
+quest subquest_rfd_goblins
+
+world bread bucket_water orange knife bluedye spicespot fishing_bait charcoal orange_slices
+
+on oploc hundred_goblin1_base "Inspect" -> rfdg_inspect
+on oploc hundred_goblin2_base "Inspect" -> rfdg_inspect
+on useloc 100goblin_compromise_mush hundred_goblin1_base -> rfdg_feed
+on useloc 100goblin_compromise_mush hundred_goblin2_base -> rfdg_feed
+on talk goblin_cook -> rfdg_mudknuckles
+on talk goblin_cook_charred -> rfdg_mudknuckles
+on useheld bucket_water bread -> rfdg_soggy_bread
+on useheld bluedye orange_slices -> rfdg_dye_orange
+on useheld spicespot fishing_bait -> rfdg_spicy_maggots
+
+rfdg_inspect:
+  if status subquest_rfd_goblins done -> rfdg_done
+  if has 100goblin_compromise_mush -> rfdg_feed
+  ifnot status subquest_rfd_intro done -> rfdg_need_intro
+  ifnot status quest_goblindiplomacy done -> rfdg_need_gd
+  if var progress >= 10 -> rfdg_remind
+  npc hundred_aris_base "Generals Wartface and Bentnoze are frozen mid-argument! Seek out their goblin cook, Mudknuckles, in the cave beneath Goblin Village."
+  set progress 10
+  end
+
+rfdg_need_intro:
+  mes "Speak to the Lumbridge Cook first."
+  end
+
+rfdg_need_gd:
+  npc hundred_aris_base "You must complete Goblin Diplomacy before freeing the Goblin Generals."
+  end
+
+rfdg_remind:
+  npc hundred_aris_base "Visit Mudknuckles in the cave beneath Goblin Village to prepare a Slop of compromise for Wartface and Bentnoze."
+  end
+
+rfdg_mudknuckles:
+  if var progress >= 30 -> rfdg_mud_reclaim
+  if var progress == 20 -> rfdg_mud_check
+  if var progress == 10 -> rfdg_mud_boom
+  npc "Me busy cooking goblin feast! No time for humans!"
+  end
+
+rfdg_mud_boom:
+  player "Generals Wartface and Bentnoze are frozen at Lumbridge Castle! What dish do they both love?"
+  npc "BOOM! Oops, me charcoal exploded! Only Slop of compromise pleases both generals!"
+  npc "Bring me Soggy bread (water on bread), Dyed orange (blue dye on orange slices), and Spicy maggots (spice on fishing bait)!"
+  set 100goblin_explosion 2
+  set progress 20
+  end
+
+rfdg_soggy_bread:
+  take bread 1
+  take bucket_water 1
+  give 100goblin_soggy_bread 1
+  give bucket_empty 1
+  mes "You drench the bread in water, creating Soggy bread."
+  end
+
+rfdg_dye_orange:
+  take bluedye 1
+  take orange_slices 1
+  give 100goblin_dyed_oranges 1
+  mes "You dye the orange slices bright blue."
+  end
+
+rfdg_spicy_maggots:
+  take spicespot 1
+  take fishing_bait 1
+  give 100goblin_spicey_maggots 1
+  mes "You coat the fishing bait in spice, creating Spicy maggots."
+  end
+
+rfdg_mud_check:
+  if has 100goblin_soggy_bread & has 100goblin_dyed_oranges & has 100goblin_spicey_maggots -> rfdg_mud_cook
+  npc "Bring me Soggy bread, Dyed orange, and Spicy maggots so me can cook Slop of compromise!"
+  end
+
+rfdg_mud_cook:
+  take 100goblin_soggy_bread 1
+  take 100goblin_dyed_oranges 1
+  take 100goblin_spicey_maggots 1
+  give 100goblin_compromise_mush 1
+  set progress 30
+  objbox 100goblin_compromise_mush "Mudknuckles mashes the ingredients together into a foul-smelling Slop of compromise!"
+  npc "Take this Slop of compromise straight to Generals Wartface and Bentnoze!"
+  end
+
+rfdg_mud_reclaim:
+  if owns 100goblin_compromise_mush -> rfdg_mud_go
+  ifnot slots >= 1 -> rfdg_inv_full
+  give 100goblin_compromise_mush 1
+  objbox 100goblin_compromise_mush "Mudknuckles scoops you another helping of Slop of compromise."
+  end
+
+rfdg_mud_go:
+  npc "Hurry and feed Slop of compromise to Wartface and Bentnoze!"
+  end
+
+rfdg_feed:
+  if status subquest_rfd_goblins done -> rfdg_done
+  if var progress < 30 -> rfdg_remind
+  ifnot has 100goblin_compromise_mush -> rfdg_remind
+  take 100goblin_compromise_mush 1
+  set 100goblinsvisible 0
+  add hundred_subquest_tally 1
+  complete
+  npc hundred_aris_base "Generals Wartface and Bentnoze gobble down the Slop of compromise and snap out of the Culinaromancer's curse!"
+  end
+
+rfdg_done:
+  mes "You have already freed Generals Wartface and Bentnoze."
+  end
+
+rfdg_inv_full:
+  mes "You don't have enough inventory space."
+  end

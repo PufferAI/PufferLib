@@ -1,0 +1,23 @@
+# obj	name	cache stat	level	[source]  (weapons whose wield requirement is the OpenRune server param statreq1 only, the
+# cache having no param 434/436 pair, and WIKI_STATREQ's; read by gen_osrs_obj_table)
+35	excalibur	0	20	wiki Excalibur: it requires 20 Attack to wield
+843	oak_shortbow	4	5
+845	oak_longbow	4	5
+847	willow_longbow	4	20
+849	willow_shortbow	4	20
+851	maple_longbow	4	30
+855	yew_longbow	4	40
+857	yew_shortbow	4	40
+859	magic_longbow	4	50
+2883	ogre_bow	4	30
+4236	oak_longbow_signed	4	5
+4827	zogre_bow	4	30
+6724	daganoth_cave_magic_shortbow	4	50
+10280	trail_composite_bow_willow	4	20
+10282	trail_composite_bow_yew	4	40
+10284	trail_composite_bow_magic	4	50
+22547	wild_cave_bow_uncharged	4	60
+23983	crystal_bow	4	70
+23985	crystal_bow_inactive	4	70
+27652	wild_cave_webweaver_uncharged	4	70
+28794	rat_bone_bow	4	50

@@ -1,0 +1,5 @@
+# name	value	source
+BANK_CAPACITY	900	wiki Bank, section 0: members bank space 900 (PIN, authenticator, Jagex account and purchased blocks not modelled)
+BANK_TABS	10	rsmod content/interfaces/bank BankTab.kt: tabs 1..9 laid out first, the main tab last
+PLAYER_TRADE_OP	4	rsmod content/other/login LoginScript.kt setPlayerOp(slot = 4, op = "Trade with"); Alter OSRSPlugin.kt sendOption("Trade with", 4)
+PLATINUM_COINS	1000	wiki Platinum token: one token is worth 1,000 coins

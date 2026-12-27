@@ -1,0 +1,694 @@
+# Enter the Abyss. Sources: wiki Enter the Abyss, Transcript:Enter the Abyss, Mage of Zamorak, Abyss, Scrying orb,
+# Abyssal book, Transcript:Dark Mage (Abyss), and live cache configs (varp abyssal_miniquest 492, varp abyssal_warp 491,
+# varp abyssal_warp_2 3413, varp abyssal_pouches1 486, varp abyssal_pouches2 720, varbits 603..606, 625, 2088..2091,
+# 2314..2318, 13731, 13737, 13783; multinpcs 3228 rcu_zammy_mage1, 3229 rcu_zammy_mage1_edge; npc 2583 rcu_zammy_mage2;
+# multilocs 26187..26192/26208/26250..26253/26574 rcu_outer_multi1..12, 43848 abyss_exit_to_blood_parent).
+# Stages (abyssal_miniquest 0..4):
+# 0 unstarted, 1 met Wilderness Mage of Zamorak (Varrock Chaos Temple Mage appears), 2 given scrying_orb_empty (charged
+# into scrying_orb_full by teleporting to the Rune Essence Mine from 3 of 5 mages in world_skill_other.h -> world_abyss.h),
+# 3 scrying_orb_full handed in, 4 complete (1,000 Runecraft XP, Abyssal book, Small pouch, Abyss access via Wilderness Mage).
+# Hooks: unlock abyss gates Konar Slayer tasks; miniquest_entertheabyss gates Wanted!, Devious Minds and Temple of the Eye;
+# rcu_zammy_mage1_edgeb in Varrock Chaos Temple is the NPC where Wanted! later attaches Savant / Solus Dellagar dialogue.
+quest miniquest_entertheabyss
+reward rcu_instruction_book 1
+reward rcu_pouch_small 1
+unlock abyss miniquest_entertheabyss
+
+var eta_repaired 1
+world scrying_orb_full
+
+export abyssal_miniquest abyssal_miniquest
+export rcu_abyssal_generator rcu_abyssal_generator
+export rcu_essencespot_wizardstower rcu_essencespot_wizardstower
+export rcu_essencespot_aubury rcu_essencespot_aubury
+export rcu_essencespot_cromperty rcu_essencespot_cromperty
+export rcu_essencespot_brimstail rcu_essencespot_brimstail
+export rcu_essencespot_wizardsguild rcu_essencespot_wizardsguild
+export small_essence_pouch small_essence_pouch
+export medium_essence_pouch medium_essence_pouch
+export large_essence_pouch large_essence_pouch
+export giant_essence_pouch giant_essence_pouch
+export small_essence_pouch_type small_essence_pouch_type
+export medium_essence_pouch_type medium_essence_pouch_type
+export large_essence_pouch_type large_essence_pouch_type
+export giant_essence_pouch_type giant_essence_pouch_type
+export abyss_blood_rift_last_used abyss_blood_rift_last_used
+export eta_repaired eta_repaired
+
+objset eta_sara_guthix blessedstar monkrobetop monkrobebottom saradomin_cape guthix_cape saradomin_staff guthix_staff saradominbook_complete guthixbook_complete
+objset eta_sara_guthix rune_platebody_saradomin rune_platelegs_saradomin rune_full_helm_saradomin rune_kiteshield_saradomin rune_plateskirt_saradomin
+objset eta_sara_guthix rune_platebody_guthix rune_platelegs_guthix rune_full_helm_guthix rune_kiteshield_guthix rune_plateskirt_guthix
+objset eta_sara_guthix trail_saradomin_coif trail_saradomin_chest trail_saradomin_chaps trail_saradomin_vambraces trail_saradomin_cloak trail_saradomin_mitre trail_saradomin_robe_t trail_saradomin_robe_l trail_saradomin_scarf trail_saradomin_staff
+objset eta_sara_guthix trail_guthix_coif trail_guthix_chest trail_guthix_chaps trail_guthix_vambraces trail_guthix_cloak trail_guthix_mitre trail_guthix_robe_t trail_guthix_robe_l trail_guthix_scarf trail_guthix_staff
+objset eta_sara_guthix sgs saradomin_sword rune_scimitar_saradomin rune_scimitar_guthix makinghistory_saradomin_polestaff makinghistory_guthix_polestaff
+
+on talk rcu_zammy_mage1a -> eta_wildy_talk
+on talk rcu_zammy_mage1b -> eta_wildy_talk
+on opnpc rcu_zammy_mage1b "Teleport" -> eta_wildy_tele
+on talk rcu_zammy_mage1_edgeb -> eta_varrock_talk
+on talk rcu_zammy_mage2 -> eta_dark_mage
+on opnpc rcu_zammy_mage2 "Repairs" -> eta_dark_repair
+on opheld rcu_instruction_book "Read" -> eta_read_book
+
+on oploc rcu_abyssal_barrier_teeth1 "Mine" -> eta_obs_mine
+on oploc rcu_abyssal_barrier_tendrils1 "Chop" -> eta_obs_chop
+on oploc rcu_abyssal_barrier_boil1 "Burn-down" -> eta_obs_burn
+on oploc rcu_abyssal_barrier_eyes1 "Distract" -> eta_obs_eyes
+on oploc rcu_abyssal_barrier_agility "Squeeze-through" -> eta_obs_gap
+on oploc rcu_blankmodel "Go-through" -> eta_obs_pass
+on oploc rcu_outer_entrance "Go-through" -> eta_obs_pass
+
+on oploc abyss_exit_to_air "Exit-through" -> eta_rift_air
+on oploc abyss_exit_to_mind "Exit-through" -> eta_rift_mind
+on oploc abyss_exit_to_water "Exit-through" -> eta_rift_water
+on oploc abyss_exit_to_earth "Exit-through" -> eta_rift_earth
+on oploc abyss_exit_to_fire "Exit-through" -> eta_rift_fire
+on oploc abyss_exit_to_body "Exit-through" -> eta_rift_body
+on oploc abyss_exit_to_cosmic "Exit-through" -> eta_rift_cosmic
+on oploc abyss_exit_to_chaos "Exit-through" -> eta_rift_chaos
+on oploc abyss_exit_to_nature "Exit-through" -> eta_rift_nature
+on oploc abyss_exit_to_law "Exit-through" -> eta_rift_law
+on oploc abyss_exit_to_death "Exit-through" -> eta_rift_death
+on oploc abyss_exit_to_blood_child_true "Exit-through" -> eta_rift_blood_true
+on oploc abyss_exit_to_blood_child_kourend "Exit-through" -> eta_rift_blood_true
+on oploc abyss_exit_to_blood_child_true "Exit-through (Kourend)" -> eta_rift_blood_kourend
+on oploc abyss_exit_to_blood_child_kourend "Exit-through (Kourend)" -> eta_rift_blood_kourend
+on oploc abyss_exit_to_soul "Exit-through" -> eta_rift_soul
+
+on opheld rcu_pouch_small "Fill" -> eta_pouch_fill
+on opheld rcu_pouch_small "Check" -> eta_pouch_check
+on opheld rcu_pouch_small "Empty" -> eta_pouch_empty
+on opheld rcu_pouch_medium "Fill" -> eta_pouch_fill
+on opheld rcu_pouch_medium "Check" -> eta_pouch_check
+on opheld rcu_pouch_medium "Empty" -> eta_pouch_empty
+on opheld rcu_pouch_medium_degrade "Fill" -> eta_pouch_fill
+on opheld rcu_pouch_medium_degrade "Check" -> eta_pouch_check
+on opheld rcu_pouch_medium_degrade "Empty" -> eta_pouch_empty
+on opheld rcu_pouch_large "Fill" -> eta_pouch_fill
+on opheld rcu_pouch_large "Check" -> eta_pouch_check
+on opheld rcu_pouch_large "Empty" -> eta_pouch_empty
+on opheld rcu_pouch_large_degrade "Fill" -> eta_pouch_fill
+on opheld rcu_pouch_large_degrade "Check" -> eta_pouch_check
+on opheld rcu_pouch_large_degrade "Empty" -> eta_pouch_empty
+on opheld rcu_pouch_giant "Fill" -> eta_pouch_fill
+on opheld rcu_pouch_giant "Check" -> eta_pouch_check
+on opheld rcu_pouch_giant "Empty" -> eta_pouch_empty
+on opheld rcu_pouch_giant_degrade "Fill" -> eta_pouch_fill
+on opheld rcu_pouch_giant_degrade "Check" -> eta_pouch_check
+on opheld rcu_pouch_giant_degrade "Empty" -> eta_pouch_empty
+
+# ---- Wilderness Mage of Zamorak ----
+
+eta_wildy_talk:
+  if worn_count eta_sara_guthix >= 1 -> eta_wildy_god
+  ifnot status quest_runemysteries done -> eta_wildy_no_rm
+  if var progress == 0 -> eta_wildy_start
+  if var progress == 1 -> eta_wildy_told
+  npc "This isn't the place to talk. Visit me in Varrock's Chaos Temple if you have something to discuss. Unless you're here to buy something?"
+  if var progress >= 4 -> eta_wildy_menu_done
+  goto eta_wildy_menu
+
+eta_wildy_god:
+  npc "I don't speak to Saradominist filth."
+  end
+
+eta_wildy_no_rm:
+  npc "This isn't the place to talk. Unless you're here to buy something, you should leave."
+  goto eta_wildy_menu
+
+eta_wildy_start:
+  npc "If you want to talk, this isn't the place for it. Meet me in Varrock's Chaos Temple, by the rune shop. Unless you're here to buy something?"
+  set progress 1
+  goto eta_wildy_menu
+
+eta_wildy_told:
+  npc "I already told you to meet me in Varrock's Chaos Temple, by the rune shop. Unless you're here to buy something?"
+  goto eta_wildy_menu
+
+eta_wildy_menu:
+  menu "Select an Option"
+    "Let's see what you're selling." -> eta_wildy_shop
+    "Alright, I'll go." -> eta_wildy_go
+
+eta_wildy_menu_done:
+  menu "Select an Option"
+    "Let's see what you're selling." -> eta_wildy_shop
+    "Could you teleport me to the Abyss?" -> eta_wildy_tele_ask
+    "Alright, I'll go." -> eta_wildy_go
+
+eta_wildy_shop:
+  player "Let's see what you're selling."
+  openshop 3
+  end
+
+eta_wildy_tele_ask:
+  player "Could you teleport me to the Abyss?"
+  goto eta_wildy_tele
+
+eta_wildy_go:
+  player "Alright, I'll go."
+  end
+
+eta_wildy_tele:
+  ifnot status miniquest_entertheabyss done -> end
+  abyss teleport
+  end
+
+# ---- Varrock Chaos Temple Mage of Zamorak ----
+
+eta_varrock_talk:
+  if worn_count eta_sara_guthix >= 1 -> eta_varrock_god
+  if var progress >= 4 -> eta_varrock_done
+  if var progress == 3 -> eta_varrock_reward
+  if var progress == 2 -> eta_varrock_stage2
+  if var abyssal_miniquest_reconsider == 1 -> eta_varrock_reconsider
+  if var abyssal_miniquest_intro == 1 -> eta_varrock_repeat
+  npc "Ah, you again. The Wilderness is hardly the appropriate place for a conversation now, is it? What was it you wanted?"
+  player "Err... I didn't really want anything."
+  npc "So why did you approach me?"
+  player "I was just wondering why you sell runes in the Wilderness?"
+  npc "Well I can't go doing it in the middle of Varrock, can I? In case you hadn't noticed, I'm a servant of Zamorak. The Saradominists have made sure that people like me are not welcome in these parts."
+  set abyssal_miniquest_intro 1
+  menu "Select an Option"
+    "Where do you get your runes from?" -> eta_varrock_where
+    "Interesting. Thanks for the information." -> eta_varrock_thanks
+
+eta_varrock_god:
+  npc "How dare you wear such disrespectful attire in this holy place? Remove those immediately if you wish to speak to me."
+  end
+
+eta_varrock_repeat:
+  npc "Ah, you again. Do you need something?"
+  menu "Select an Option"
+    "Where do you get your runes from?" -> eta_varrock_where
+    "Just looking around." -> end
+
+eta_varrock_thanks:
+  player "Interesting. Thanks for the information."
+  end
+
+eta_varrock_where:
+  player "Where do you get your runes from?"
+  npc "Well we craft them of course."
+  player "We?"
+  npc "My associates and I. Despite the best attempts of the Saradominists, there's still more of us around than they'd like."
+  player "I can't imagine they like you crafting runes much. Do they not try and stop you?"
+  npc "Ha! I'm sure they'd love to, but we have methods of runecrafting that they can only dream of!"
+  player "Care to share?"
+  npc "Why would I? You are not a member of our institute. How do I know you won't just go and share all of our secrets with those Saradominist fools in the Order of Wizards."
+  menu "Select an Option"
+    "Maybe I could make it worth your while?" -> eta_varrock_worth
+    "But I'm a loyal servant of Zamorak as well!" -> eta_varrock_loyal
+    "You're right. I'm a faithful follower of Saradomin." -> eta_varrock_sara
+    "Actually, I'm not interested." -> eta_varrock_notint
+
+eta_varrock_sara:
+  player "You're right. I'm a faithful follower of Saradomin."
+  npc "Then you have no place here! Leave, before I make you!"
+  end
+
+eta_varrock_notint:
+  player "Actually, I'm not interested."
+  npc "Then you should be gone, for I am very busy."
+  end
+
+eta_varrock_worth:
+  player "Maybe I could make it worth your while?"
+  npc "How? What do you have to offer?"
+  player "Well what is it you want?"
+  npc "Until recently, our runecrafting secrets allowed us to produce runes at a far superior rate compared to the inept Order of Wizards, but something has changed."
+  npc "From what we can gather, they've somehow rediscovered how to access the lost Rune Essence Mine."
+  player "Ah, well I know all about that. I was actually the one to help them do it!"
+  npc "You did what? You helped the Order of Wizards?"
+  player "Err..."
+  menu "Select an Option"
+    "Yes, but I can still help you as well." -> eta_varrock_mercenary
+    "I did it so that I could then steal their secrets." -> eta_varrock_steal
+    "Sorry, I just remembered that I have to take my pet rat for a walk." -> eta_varrock_rat
+
+eta_varrock_loyal:
+  player "But I'm a loyal servant of Zamorak as well!"
+  npc "Even if you speak the truth, it takes more than just being a follower of Zamorak to gain the secrets of the institute. You would need to offer something in return."
+  player "Like what?"
+  npc "Until recently, our runecrafting secrets allowed us to produce runes at a far superior rate compared to the inept Order of Wizards, but something has changed."
+  npc "From what we can gather, they've somehow rediscovered how to access the lost Rune Essence Mine."
+  player "Ah, well I know all about that. I was actually the one to help them do it!"
+  npc "You did what? You helped the Order of Wizards? I thought you claimed to be a servant of Zamorak?"
+  player "Err..."
+  menu "Select an Option"
+    "I did it so that I could then steal their secrets." -> eta_varrock_steal
+    "Okay, fine. I don't really serve Zamorak." -> eta_varrock_honest
+    "Sorry, I just remembered that I have to take my pet rat for a walk." -> eta_varrock_rat
+
+eta_varrock_mercenary:
+  player "Yes, but I can still help you as well."
+  npc "So you're a mercenary with no allegiance? Not the type I like working with, but if you have knowledge of the Rune Essence Mine, I seemingly have little choice."
+  goto eta_varrock_offer
+
+eta_varrock_steal:
+  player "I did it so that I could then steal their secrets."
+  npc "You did? Perhaps I underestimated you."
+  goto eta_varrock_offer
+
+eta_varrock_honest:
+  player "Okay, fine. I don't really serve Zamorak."
+  npc "Then give me one good reason why I shouldn't have you teleported into the depths of a volcano!"
+  menu "Select an Option"
+    "Because I can still help you." -> eta_varrock_both
+    "Alright, I'll leave. Just don't go teleporting me anywhere." -> eta_varrock_mercy
+
+eta_varrock_both:
+  player "Because I can still help you."
+  npc "You would help both sides for your own gain? I suppose as a Zamorakian, I can respect that, even if I don't like it."
+  goto eta_varrock_offer
+
+eta_varrock_mercy:
+  player "Alright, I'll leave. Just don't go teleporting me anywhere."
+  npc "Be glad that I am merciful! Now go!"
+  end
+
+eta_varrock_rat:
+  player "Sorry, I just remembered that I have to take my pet rat for a walk."
+  npc "What?"
+  player "Yup! Got to go!"
+  end
+
+eta_varrock_offer:
+  npc "Alright, if you help us access the Rune Essence Mine, we will share our runecrafting secrets with you in return."
+  set abyssal_miniquest_reconsider 1
+  goto eta_varrock_deal_menu
+
+eta_varrock_reconsider:
+  npc "You again. Have you considered my offer? If you help us access the Rune Essence Mine, we will share our runecrafting secrets with you in return."
+  goto eta_varrock_deal_menu
+
+eta_varrock_deal_menu:
+  menu "Select an Option"
+    "Deal." -> eta_varrock_deal
+    "No deal." -> eta_varrock_nodeal
+    "I need to think about it." -> eta_varrock_think
+
+eta_varrock_nodeal:
+  player "No deal."
+  npc "Fine. I will find another way."
+  end
+
+eta_varrock_think:
+  player "I need to think about it."
+  npc "I will be here once you have decided."
+  end
+
+eta_varrock_deal:
+  player "Deal."
+  npc "Good. Now, all I need from you is the spell that will teleport me to the Rune Essence Mine."
+  player "Err... I don't actually know the spell."
+  npc "What? Then how do you get there."
+  player "Oh, well the people who do know the spell just teleport me there directly."
+  npc "Hmm... I see. That makes this slightly more complex, but no matter. You can still help us."
+  player "How?"
+  npc "I'll give you a scrying orb with a standard cypher spell cast upon it. The orb will absorb mystical energies that it is exposed to."
+  npc "If you teleport to the Rune Essence Mine from three different locations, the orb will absorb the energies of the spell and allow us to reverse-engineer the magic behind it."
+  npc "Do you know of three different people who can teleport you there?"
+  player "Maybe?"
+  npc "Well if not, I'm sure one of those fools in the Order of Wizards can tell you. Now, here's the orb."
+  ifnot slots >= 1 -> eta_orb_noroom
+  give scrying_orb_empty 1
+  set progress 2
+  objbox scrying_orb_empty "The Mage of Zamorak hands you an orb."
+  end
+
+eta_orb_noroom:
+  objbox scrying_orb_empty "The Mage of Zamorak tries to hand you an orb, but you don't have enough room to take it."
+  end
+
+eta_varrock_stage2:
+  npc "You again. Have you managed to use that scrying orb to obtain the information I need?"
+  if has scrying_orb_full -> eta_varrock_turnin
+  if owns scrying_orb_full -> eta_varrock_orb_banked
+  if has scrying_orb_empty -> eta_varrock_orb_notyet
+  if owns scrying_orb_empty -> eta_varrock_orb_banked
+  player "I lost it. Could I have another?"
+  npc "Fool! Take this, and don't lose it this time!"
+  ifnot slots >= 1 -> eta_orb_noroom
+  give scrying_orb_empty 1
+  objbox scrying_orb_empty "The Mage of Zamorak hands you an orb."
+  end
+
+eta_varrock_orb_banked:
+  player "Yes, but it's in my bank."
+  npc "Well it is of no use there. Bring it to me."
+  end
+
+eta_varrock_orb_notyet:
+  player "Not yet."
+  npc "You must carry it with you and teleport to the Rune Essence Mine from three different locations. Return to me once you have done so."
+  end
+
+eta_varrock_turnin:
+  player "Here you go."
+  take scrying_orb_full 1
+  set progress 3
+  objbox scrying_orb_full "You hand the orb to the Mage of Zamorak."
+  npc "Right, let's take a look at this orb..."
+  npc "Yes, this will do nicely. Once again, the Zamorak Magical Institute has overcome the Order of Wizards!"
+  goto eta_varrock_reward
+
+eta_varrock_reward:
+  npc "You have done well. Now, time for us to uphold our end of the bargin."
+  npc "The reason we are able to craft so many runes is because we do not visit the runic altars in the traditional way. Instead, we have found a way to teleport to them directly."
+  player "How?"
+  npc "Via another plane known as the Abyss. It is a complex place that cannot be easily explained, but I will share our research notes with you so you may better understand it."
+  player "So can I use the Abyss?"
+  npc "Yes. Visit me in the Wilderness whenever you wish to be teleported there. Just be careful, for it is a dangerous place. Still, I'm sure you'll agree that the risk is worth the reward."
+  player "How is it dangerous?"
+  npc "There are creatures there that will hunt and attack any visitors on sight. The magic we use for teleporting there can also be a bit... unstable."
+  player "What do you mean?"
+  npc "Just don't expect to be using any prayers in there."
+  npc "Anyway, you may also have this pouch as well. I'm sure you will find it useful. Now, we're done here."
+  ifnot slots >= 2 -> eta_reward_noroom
+  complete
+  objbox rcu_pouch_small "The Mage of Zamorak hands you a book and a pouch."
+  goto eta_varrock_post_menu
+
+eta_reward_noroom:
+  objbox rcu_pouch_small "The Mage of Zamorak tries to hand you a book and a pouch, but you don't have enough room to take it."
+  end
+
+eta_varrock_done:
+  if var wanted_main >= 6 & var wanted_main <= 10 -> wnt_zammy_menu
+  goto eta_varrock_done_other
+
+eta_varrock_done_other:
+  npc "Ah, you again. What do you want?"
+  ifnot owns rcu_pouch_small -> eta_varrock_done_pouch
+  goto eta_varrock_post_menu
+
+eta_varrock_done_pouch:
+  menu "Select an Option"
+    "Can you tell me more about the Abyss?" -> eta_about_abyss
+    "Can you tell me more about your group?" -> eta_about_group
+    "Can I have a new essence pouch?" -> eta_varrock_new_pouch
+    "Nothing. I'm just looking around." -> eta_varrock_nothing
+
+eta_varrock_new_pouch:
+  player "Can I have a new essence pouch?"
+  ifnot slots >= 1 -> eta_pouch_noroom
+  give rcu_pouch_small 1
+  npc "Here. Be more careful with it next time."
+  objbox rcu_pouch_small "The Mage of Zamorak hands you a pouch."
+  end
+
+eta_pouch_noroom:
+  npc "You don't have enough free space in your inventory."
+  end
+
+eta_varrock_post_menu:
+  menu "Select an Option"
+    "Can you tell me more about the Abyss?" -> eta_about_abyss
+    "Can you tell me more about your group?" -> eta_about_group
+    "I'd better be off." -> eta_varrock_nothing
+
+eta_varrock_nothing:
+  player "Nothing. I'm just looking around."
+  npc "Very well."
+  end
+
+eta_about_abyss:
+  player "Can you tell me more about the Abyss?"
+  npc "It is a hard place to describe. We often refer to it as another plane, but that isn't quite accurate. If anything, it is more like a plane that sits between all other planes."
+  player "Right... And what does it have to do with runecrafting?"
+  npc "In truth, nothing at all. However, it has everything to do with teleportation. You see, time and space work differently in the Abyss."
+  npc "For example, you can travel to the Abyss, walk a few steps and then exit, only to find yourself somewhere completely different from where you entered. You might even find yourself on a different plane."
+  npc "You can also enter the Abyss and spend days there, but on your return, only moments have passed."
+  npc "This is why the Abyss is so useful. It can be used as an effective hub for teleportation. In fact, all teleportation that we know of uses the Abyss, you just don't realise it."
+  player "Wait... So when I teleport, I'm actually travelling through the Abyss?"
+  npc "In some ways, I suppose you are. Whenever you use a teleport spell, that spell is actually travelling through the Abyss and using it to link two places together."
+  player "So did you discover the Abyss?"
+  npc "No. Knowledge of the Abyss has existed for a long time, hence it being used for teleportation. However, we believe we may be the first to have properly gained access in centuries."
+  player "How did you manage it?"
+  npc "By complete accident. One of our initiates was performing a routine teleportation experiment when something went wrong. Instead of ending up at their destination, they found themselves in the Abyss."
+  npc "Now, did you want something else?"
+  menu "Select an Option"
+    "Can you tell me more about your group?" -> eta_about_group
+    "No thanks." -> eta_varrock_verywell
+
+eta_about_group:
+  player "Can you tell me more about your group?"
+  npc "I suppose you have proven yourself trustworthy. We are a group of mages in service to Zamorak. Our group is called the Zamorak Magical Institute, or Z.M.I. for short."
+  npc "Few actually know of us. Saradominist groups like the Order of Wizards hold sway over these lands, so we are forced to work in the shadows. However, make no mistake, our power far exceeds theirs."
+  player "You don't seem to like the Order of Wizards very much."
+  npc "And why would we? Did you know that the Order of Wizards wasn't always a Saradominist group? Once they allowed mages of all faiths to study with them, but they became greedy."
+  player "What happened?"
+  npc "They started to desire more control. They banned Zamorakian wizards from certain areas of study, claiming them to be too dangerous. In reality, they just wanted that knowledge for themselves."
+  npc "It all went wrong for them, of course. A Zamorakian wizard made a great breakthrough in teleportation magic, but the Saradominists stole his research."
+  npc "They used it to perform a ritual, but their lack of understanding caused it to go wrong. The entire Wizards' Tower burnt down. Many were killed, and years of research was destroyed."
+  npc "Naturally, they blamed the Zamorakians. Claimed we intentionally burnt the tower down. After the tower was rebuilt, we were banished from the Order of Wizards and forced underground."
+  player "And that's how the Z.M.I. was formed?"
+  npc "Exactly."
+  npc "Now, did you want something else?"
+  menu "Select an Option"
+    "Can you tell me more about the Abyss?" -> eta_about_abyss
+    "No thanks." -> eta_varrock_verywell
+
+eta_varrock_verywell:
+  player "No thanks."
+  npc "Very well."
+  end
+
+# ---- Abyssal book ----
+
+eta_read_book:
+  mesbox "Abyssal Research Notes: The Abyss sits between all planes and links every teleportation spell. Beyond its hostile outer ring of obstacles lies an inner ring of rifts leading directly to the runic altars without talismans."
+  end
+
+# ---- Dark Mage (centre of the Abyss) ----
+
+eta_dark_mage:
+  player "Hello there."
+  npc "Quiet! You must not break my concentration!"
+  goto eta_dark_menu
+
+eta_dark_menu:
+  menu "Select an Option"
+    "Why not?" -> eta_dark_why
+    "What are you doing here?" -> eta_dark_doing
+    "I need your help with something." -> eta_dark_help
+    "Sorry, I'll go." -> eta_dark_go
+
+eta_dark_why:
+  player "Why not?"
+  npc "Well, if my concentration is broken while keeping this rift open, the results won't be pretty."
+  player "In what way?"
+  npc "If we are lucky, the heads of anyone within the Abyss will suddenly explode, including us."
+  player "Err... And if we're unlucky?"
+  npc "If we are unlucky, then the entire universe will begin to fold in upon itself, and all reality as we know it will be annihilated in a single stroke."
+  npc "So leave me alone!"
+  goto eta_dark_menu
+
+eta_dark_doing:
+  player "What are you doing here?"
+  npc "Do you mean what am I doing here in the Abyss? Or are you asking me what I consider my ultimate role to be in this voyage that we call life?"
+  player "Err... The first one."
+  npc "By remaining here and holding this rift open, I am providing a permanent link between normal space and this strange dimension."
+  npc "As long as my spell remains in effect, we have the capability to teleport into the Abyss."
+  npc "Now leave me be! I can afford no distraction in my task!"
+  goto eta_dark_menu
+
+eta_dark_help:
+  player "I need your help with something."
+  npc "What? Oh... very well. What did you want?"
+  menu "Select an Option"
+    "Can I have another Abyssal book?" -> eta_dark_book
+    "Can I have a new essence pouch?" -> eta_dark_pouch
+    "Can you repair my pouches?" -> eta_dark_repair_talk
+    "Actually, I don't need anything right now." -> eta_dark_none
+
+eta_dark_book:
+  player "Can I have another Abyssal book?"
+  if owns rcu_instruction_book -> eta_dark_has_book
+  ifnot slots >= 1 -> eta_dark_noroom
+  give rcu_instruction_book 1
+  npc "Here, take it. It is important to pool our research."
+  objbox rcu_instruction_book "You have been given a book."
+  npc "Now leave me be, I must concentrate!"
+  end
+
+eta_dark_has_book:
+  npc "You already have a copy of our research notes. Stop wasting my time!"
+  end
+
+eta_dark_pouch:
+  player "Can I have a new essence pouch?"
+  if owns rcu_pouch_small -> eta_dark_has_pouch
+  ifnot slots >= 1 -> eta_dark_noroom
+  give rcu_pouch_small 1
+  npc "Here. Be more careful with your belongings in future."
+  objbox rcu_pouch_small "You have been given a pouch."
+  end
+
+eta_dark_has_pouch:
+  npc "You already have a Pouch. Are you aware of the dimensional turmoil you can cause by using too many pouches at the same time?"
+  end
+
+eta_dark_noroom:
+  npc "Don't waste my time if you don't have enough free space to take it."
+  end
+
+eta_dark_repair_talk:
+  player "Can you repair my pouches?"
+  abyss repair
+  if var eta_repaired == 1 -> eta_dark_repaired_talk
+  npc "You don't seem to have any pouches in need of repair. Leave me alone!"
+  end
+
+eta_dark_repaired_talk:
+  npc "Fine. A simple transfiguration spell should resolve things for you."
+  player "Thanks."
+  npc "Now can you leave me alone? I can't keep affording these distractions!"
+  end
+
+eta_dark_repair:
+  abyss repair
+  if var eta_repaired == 1 -> eta_dark_repaired
+  npc "You don't seem to have any pouches in need of repair. Leave me alone!"
+  end
+
+eta_dark_repaired:
+  npc "There, I have repaired your pouches. Now leave me alone. I'm concentrating!"
+  end
+
+eta_dark_none:
+  player "Actually, I don't need anything right now."
+  npc "Then go away! Honestly, you have no idea of the pressure I am under. I can't afford any distractions!"
+  end
+
+eta_dark_go:
+  player "Sorry, I'll go."
+  npc "Good. I'm attempting to subdue the elemental mechanisms of the universe to my will. Inane chatter from random idiots is not helping me achieve this!"
+  end
+
+# ---- Abyss outer-ring obstacles ----
+
+eta_obs_mine:
+  abyss mine
+  end
+
+eta_obs_chop:
+  abyss chop
+  end
+
+eta_obs_burn:
+  abyss burn
+  end
+
+eta_obs_eyes:
+  abyss eyes
+  end
+
+eta_obs_gap:
+  abyss gap
+  end
+
+eta_obs_pass:
+  abyss pass
+  end
+
+# ---- Abyss inner-ring Runecrafting rifts ----
+
+eta_rift_air:
+  tele 2841 4830 0
+  end
+
+eta_rift_mind:
+  tele 2793 4829 0
+  end
+
+eta_rift_water:
+  tele 2725 4832 0
+  end
+
+eta_rift_earth:
+  tele 2657 4830 0
+  end
+
+eta_rift_fire:
+  tele 2576 4848 0
+  end
+
+eta_rift_body:
+  tele 2519 4847 0
+  end
+
+eta_rift_cosmic:
+  ifnot status quest_lostcity done -> eta_rift_cosmic_locked
+  tele 2142 4813 0
+  end
+
+eta_rift_cosmic_locked:
+  mes "You need to have completed the Lost City quest to use this rift."
+  end
+
+eta_rift_chaos:
+  tele 2269 4840 0
+  end
+
+eta_rift_nature:
+  tele 2400 4835 0
+  end
+
+eta_rift_law:
+  ifnot status quest_trollstronghold done -> eta_rift_law_locked
+  tele 2464 4819 0
+  end
+
+eta_rift_law_locked:
+  mes "You need to have completed the Troll Stronghold quest to use this rift."
+  end
+
+eta_rift_death:
+  ifnot status quest_mourningsendpart2 done -> eta_rift_death_locked
+  tele 2208 4830 0
+  end
+
+eta_rift_death_locked:
+  mes "A strange power blocks your exit."
+  end
+
+eta_rift_blood_true:
+  ifnot status quest_sinsofthefather done -> eta_rift_blood_locked
+  set abyss_blood_rift_last_used 0
+  tele 3239 4832 0
+  end
+
+eta_rift_blood_locked:
+  mes "You need to have completed the Sins of the Father quest to use this rift."
+  end
+
+eta_rift_blood_kourend:
+  ifnot stat runecraft >= 77 -> eta_rift_locked
+  set abyss_blood_rift_last_used 1
+  tele 1719 3829 0
+  end
+
+eta_rift_soul:
+  ifnot stat runecraft >= 90 -> eta_rift_locked
+  tele 1817 3855 0
+  end
+
+eta_rift_locked:
+  mes "You have not yet unlocked this rift."
+  end
+
+# ---- Essence pouches ----
+
+eta_pouch_fill:
+  abyss fill
+  end
+
+eta_pouch_check:
+  abyss check
+  end
+
+eta_pouch_empty:
+  abyss empty
+  end

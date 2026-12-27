@@ -1,0 +1,1411 @@
+# In Search of the Myreque. Dialogue: wiki Transcript:In Search of the Myreque (post-4 June 2020 Darkmeyer update). Mechanics: Void
+# content/quest/member/myreque/SearchMyreque.kt and area/morytania/{canifis/VanstromKlause,mort_ton/CyregPaddlehorn,mort_myre_swamp/*}.kt,
+# adapted to live OSRS cache placements (all hideout NPCs on plane 0 with route_sani_piliu/route_harold_evans multinpcs hiding at routequest >= 80,
+# multi_vanstrom_stranger_entity switching on thsfm_vanstrom_hide, spooky_tree_base_forbridge switching on route_bridgecomplete = bridgerung1..3,
+# route_cavewalltunnel at 3492,9823 / 3505,9831 replacing the pre-rework stalagmite). Progress is cache varp routequest: 5 started,
+# 10 Cyreg refused delivery, 15 Cyreg persuaded, 20 gave 3 planks, 25 reached the Hollows, 52 Curpile's quiz started, 55 quiz passed,
+# 60 entered hideout caverns, 65 met Veliaf, 70 weapons delivered and thsfm_vanstrom_hide set, 80 Vanstrom ambush and Skeleton Hellhound
+# summoned, 85 hellhound slain, 90 Veliaf revealed secret wall, 95 passed secret wall into inn basement, 97 climbed ladder to Canifis,
+# 105 completed (talked to Stranger in Hair of the Dog). Post-quest: Canifis trapdoor, secret wall, wooden doors, repaired rope bridge
+# Cross-bridge shortcut, Swamp Boaty, and DLS fairy ring remain open. Veliaf's progress >= 105 branch is the hook for In Aid of the Myreque.
+# Rewards (cache row): 2 QP, 600 Attack, Defence, Strength, Hitpoints and Crafting XP.
+quest quest_insearchofthemyreque
+world woodplank steel_longsword steel_sword steel_dagger steel_mace steel_warhammer nails hammer imcando_hammer imcando_hammer_offhand druid_pouch coins ring_of_charos_unlocked
+var ism_met_sani 1
+var ism_met_harold 1
+var ism_met_radigad 1
+var ism_met_polmafi 1
+var ism_met_ivan 1
+var ism_harold_greet 1
+var ism_q1 3
+var ism_q2 3
+var ism_q3 3
+engine ism_q1 ism_q2 ism_q3 routequestionscorrect routequestionsanswered
+area ism_bridge 3502 3427 3502 3430 0
+area ism_basement 3471 9837 3488 9848 0
+
+on talk route_vanstrom_klause_sitting -> ism_vanstrom
+on talk canafis_stranger -> ism_stranger
+on talk route_cyreg_paddlehorn -> ism_cyreg
+on oploc route_rowboat_mortton "Board" -> ism_boat_mortton
+on oploc route_rowboat_mortton "Quick-board" -> ism_boat_mortton_quick
+on oploc route_rowboat_hollows "Board" -> ism_boat_hollows
+on oploc route_treebase_1op "Climb" at 3502 3426 0 -> ism_tree_south_climb
+on oploc route_treebase_2ops "Climb" at 3502 3426 0 -> ism_tree_south_climb
+on oploc route_treebase_1op "Climb" at 3502 3431 0 -> ism_tree_north_climb
+on oploc route_treebase_2ops "Climb" at 3502 3431 0 -> ism_tree_north_climb
+on oploc route_treebase_2ops "Cross-bridge" at 3502 3426 0 -> ism_bridge_cross_north
+on oploc route_treebase_2ops "Cross-bridge" at 3502 3431 0 -> ism_bridge_cross_south
+on oploc swamp_bridge1 "Cross" at 3502 3427 0 -> ism_rung0
+on oploc swamp_bridge1 "Cross" at 3502 3428 0 -> ism_rung1
+on oploc swamp_bridge1 "Cross" at 3502 3429 0 -> ism_rung2
+on oploc swamp_bridge1 "Cross" at 3502 3430 0 -> ism_rung3
+on useloc woodplank swamp_bridge1 at 3502 3428 0 -> ism_rung1
+on useloc woodplank swamp_bridge1 at 3502 3429 0 -> ism_rung2
+on useloc woodplank swamp_bridge1 at 3502 3430 0 -> ism_rung3
+on talk route_curpile_fyod_child -> ism_curpile
+on oploc freedomfighterentrancel "Open" -> ism_doors_enter
+on oploc freedomfighterentrancer "Open" -> ism_doors_enter
+on oploc freedomfighterundergroundentrancel "Open" -> ism_doors_exit
+on oploc freedomfighterundergroundentrancer "Open" -> ism_doors_exit
+on oploc route_cavewalltunnel "Enter" at 3492 9823 0 -> ism_hideout_enter
+on oploc route_cavewalltunnel "Enter" at 3505 9831 0 -> ism_hideout_exit
+on talk route_veliaf_hurtz -> ism_veliaf
+on talk route_sani_piliu_vis -> ism_sani
+on talk route_harold_evans_vis -> ism_harold
+on talk route_radigad_ponfit -> ism_radigad
+on talk route_polmafi_ferdygris -> ism_polmafi
+on talk route_ivan_strom -> ism_ivan
+on kill skeleton_hellhound -> ism_hellhound_kill
+on oploc thrttavernbasementfalsewall "Search" -> ism_secret_wall
+on oploc thrttavernbasementladder "Climb-up" -> ism_ladder_up
+on oploc thrt_tavern_trap_door "Open" -> ism_trapdoor_down
+
+ism_vanstrom:
+  if var progress >= 5 -> ism_van_again
+  npc "Hello there. The name's Vanstrom Klause. How goes it stranger?"
+  player "Quite well, thanks for asking. How about you?"
+  npc "Hmm, well, I am a little concerned about some friends of mine. They're in dire need of some assistance, but I'm at a loss as to how I can help them."
+  player "What friends are these?"
+  npc "It's a personal tragedy that I have yet to meet them in the flesh. But their exploits make mouth watering stories... The real meat and drink of high adventure and daring... So they say."
+  player "What does that mean exactly? I mean, I have some stories. I'm quite a hero myself, you may actually be talking about me?"
+  npc "They're a group of rebels fighting against the vampyres that rule over Morytania. They're known as the Myreque. Some people call them terrorists while others call them freedom fighters!"
+  player "I see. And you want to help them?"
+  npc "Of course. I'm a big fan of their cause. I was hoping to supply them with some new weapons. Alas, I find that I'm rather lacking in ability when it comes to this kind of thing!"
+  ifnot status quest_naturespirit done -> ism_van_no_reqs
+  ifnot stat agility >= 25 -> ism_van_no_reqs
+  menu "Start the In Search of the Myreque quest?"
+    "Yes." -> ism_van_yes
+    "No." -> ism_van_no
+
+ism_van_no_reqs:
+  mesbox "You do not meet all of the requirements to start the In Search of the Myreque quest."
+  end
+
+ism_van_no:
+  player "I wish I could help, but I'm busy at the moment."
+  npc "Oh well, I'm sure someone will be along to help soon. Thanks for even considering it though."
+  end
+
+ism_van_yes:
+  player "Well perhaps I could take these weapons to the Myreque. What do they need?"
+  set progress 5
+  npc "Really? You would help?"
+  npc "I was hoping to deliver some steel to them. A longsword, two shortswords, a dagger, a mace and a warhammer."
+  npc "Though if you wish to do this, I'm afraid you'll need to acquire the weapons yourself. My efforts to procure them have been rather unsuccessful."
+  player "Right. Get some steel weapons and take them to the Myreque. Where can I find them?"
+  npc "The vampyres are always hunting them, so they keep themselves hidden. I hear the boatman in Mort'ton has dealings with them though."
+  player "Well I'd better get going then."
+  npc "How wonderful! Perhaps the people of Morytania now have an additional hero that they can come to rely on?"
+  goto ism_van_menu
+
+ism_van_again:
+  npc "Hello again. Any luck finding the Myreque?"
+  goto ism_van_menu
+
+ism_van_menu:
+  menu "Select an option"
+    "What else do you know about the Myreque?" -> ism_van_about
+    "Remind me, what weapons do I need?" -> ism_van_weapons
+    "Where can I find this boatman?" -> ism_van_boatman
+    "I'd better be off." -> ism_van_off
+
+ism_van_about:
+  player "What else do you know about the Myreque?"
+  npc "There's always some evil heel ready to grind the face of humanity into the dirt. Here in Morytania, it's the vampyres! They rule over the region with an iron fist, killing any who oppose them."
+  npc "The Myreque are the only ones brave enough to stand up to them. They stay in the shadows though, lest the vampyres track them down!"
+  npc "No one knows for sure how many of them there are. The group hiding in Mort Myre supposedly has six members. There are whispers of more in other parts of Morytania though."
+  player "And this group in Mort Myre? They're who the weapons are for?"
+  npc "Yes, indeed! The Myreque are almost certainly able to handle themselves... But they need the tools to do it!"
+  goto ism_van_menu
+
+ism_van_weapons:
+  player "Remind me, what weapons do I need?"
+  npc "You've forgotten already? Ha! That's funny! But I do understand, my memory isn't what it was either!"
+  npc "I'd suggest a longsword, two shortswords, a dagger, a mace and a warhammer, all made of steel."
+  npc "You'll need to obtain the weapons yourself. Fear not though! If you return to me here once you've found them, I'll be sure to give you a nice surprise in return for your help!"
+  goto ism_van_menu
+
+ism_van_boatman:
+  player "Where can I find this boatman?"
+  npc "I hear he lives in Mort'ton. You'll find the town south of here, through Mort Myre. It's a nasty place, but where isn't in Morytania?"
+  npc "Most of the town has supposedly fallen to some strange affliction. The boatman is apparently one of the few healthy people left!"
+  player "And you say he's had dealings with the Myreque?"
+  npc "So I hear. There are many who sympathise with their movement. Rumour is that this boatman's been ferrying supplies to their hideout, somewhere in Mort Myre!"
+  goto ism_van_menu
+
+ism_van_off:
+  player "I'd better be off."
+  end
+
+ism_cyreg:
+  if var progress >= 105 -> ism_cyreg_done
+  if var progress >= 20 -> ism_cyreg_more
+  if var progress == 15 -> ism_cyreg_convinced
+  if var progress == 10 -> ism_cyreg_refused
+  if var progress == 5 -> ism_cyreg_weapons
+  npc "Sorry my friend but the boat rides are out of service due to the high ghast activity in Mort Myre."
+  end
+
+ism_cyreg_done:
+  player "Thanks for your help in finding the Myreque."
+  npc "Well, I'd like to say that you're welcome. But I heard that you led Vanstrom straight to their hideout and he killed Sani and Harold. I feel so guilty."
+  player "Hmm, yeah, I know how you feel."
+  goto ism_cyreg_general
+
+ism_cyreg_more:
+  player "Can I ask you some more questions?"
+  npc "Sure you can."
+  goto ism_cyreg_general
+
+ism_cyreg_weapons:
+  npc "Hello there friend."
+  player "Hello there. I'm guessing you're the boatman?"
+  npc "Well I am 'a' boatman. I don't know about 'the' boatman though. Why do you ask anyway?"
+  player "I hear you have dealings with the Myreque. I was hoping to take some weapons to them."
+  ifnot has steel_longsword 1 & has steel_sword 2 & has steel_dagger 1 & has steel_mace 1 & has steel_warhammer 1 -> ism_cyreg_no_weapons
+  npc "Hmm, I'm sure I don't know what you're talking about."
+  player "Come on, I know you're in cahoots with them. It's important that I get these weapons to them."
+  npc "Well... Okay, I may have done some work for them before. It's too dangerous now though. I'm sorry, I can't help you."
+  set progress 10
+  goto ism_cyreg_persuade1
+
+ism_cyreg_no_weapons:
+  npc "Hmm, well, it doesn't look as if you've got the right sort of weapons to me!"
+  end
+
+ism_cyreg_refused:
+  player "Please. I need to know how to find the Myreque."
+  npc "I'm sorry, but I can't help you. I guess you're all out of luck."
+  goto ism_cyreg_persuade1
+
+ism_cyreg_persuade1:
+  menu "Select an option"
+    "Oh come on, you can tell me!" -> ism_cyreg_comeon1
+    "Well, I guess they'll just die without weapons." -> ism_cyreg_die
+    "I'll give you some cash if you tell me." -> ism_cyreg_cash1
+    "I just want to help them, I think they need help." -> ism_cyreg_help1
+    "Okay, thanks." -> ism_cyreg_ok
+
+ism_cyreg_comeon1:
+  player "Oh come on, you can tell me!"
+  npc "I'm sorry, I just can't... They're watching us you know... Eyes everywhere!"
+  goto ism_cyreg_persuade1
+
+ism_cyreg_cash1:
+  player "I'll give you some cash if you tell me."
+  npc "You think you can buy me?"
+  player "Err, no. I just want to compensate you for your trouble."
+  npc "You keep your money and I'll keep my secrets."
+  goto ism_cyreg_persuade1
+
+ism_cyreg_help1:
+  player "I just want to help them, I think they need help."
+  npc "Aye, everyone in these lands needs help. I'm sorry though, it's just not safe and it's not likely to get safer any time soon."
+  npc "Look, I feel for them, I really do. They're fighting the good fight out there and unfortunately, some of them probably won't live through it."
+  npc "Ivan in particular I feel sorry for. He's the youngest of their group and he's seen too few winters to be involved in such toil."
+  player "Then tell me how to find them. I can help them."
+  npc "I support their cause. That doesn't mean I want to die for them though. I'm sorry, but I will not risk the wrath of the vampyres."
+  goto ism_cyreg_persuade1
+
+ism_cyreg_die:
+  player "Well, I guess they'll just die without weapons."
+  npc "Hmm, you don't seem too concerned about their welfare. I'm glad I didn't tell you where they are. In any case, they're resourceful, they can look after themselves."
+  player "What's that supposed to mean?"
+  npc "They're resourceful folks, that's all I'm saying. The leader of their group, Veliaf, looks after them well."
+  goto ism_cyreg_persuade2
+
+ism_cyreg_persuade2:
+  menu "Select an option"
+    "Oh come on, you can tell me!" -> ism_cyreg_comeon2
+    "Resourceful enough to get their own steel weapons?" -> ism_cyreg_resourceful
+    "I'll give you some cash if you tell me." -> ism_cyreg_cash2
+    "I just want to help them, I think they need help." -> ism_cyreg_help2
+    "Okay, thanks." -> ism_cyreg_ok
+
+ism_cyreg_comeon2:
+  player "Oh come on, you can tell me!"
+  npc "I'm sorry, I just can't... They're watching us you know... Eyes everywhere!"
+  goto ism_cyreg_persuade2
+
+ism_cyreg_cash2:
+  player "I'll give you some cash if you tell me."
+  npc "You think you can buy me?"
+  player "Err, no. I just want to compensate you for your trouble."
+  npc "You keep your money and I'll keep my secrets."
+  goto ism_cyreg_persuade2
+
+ism_cyreg_help2:
+  player "I just want to help them, I think they need help."
+  npc "Aye, everyone in these lands needs help. I'm sorry though, it's just not safe and it's not likely to get safer any time soon."
+  npc "Ivan in particular I feel sorry for. He's the youngest of their group and he's seen too few winters to be involved in such toil."
+  goto ism_cyreg_persuade2
+
+ism_cyreg_resourceful:
+  player "Resourceful enough to get their own steel weapons?"
+  npc "Maybe they are... What do you care anyway? They've been up against it ever since they got started."
+  npc "All of 'em have suffered more loss and heartache than you'll ever know. Now, leave me be!"
+  goto ism_cyreg_persuade3
+
+ism_cyreg_persuade3:
+  menu "Select an option"
+    "What have they been up against?" -> ism_cyreg_upagainst
+    "What kind of loss and heartache have they suffered?" -> ism_cyreg_heartache
+    "If you don't tell me, their deaths are on your head!" -> ism_cyreg_deaths
+    "I just want to help them, I think they need help." -> ism_cyreg_help3
+    "Okay, thanks." -> ism_cyreg_ok
+
+ism_cyreg_upagainst:
+  player "What have they been up against?"
+  npc "You're clearly not from around here or you wouldn't be asking such foolish questions."
+  npc "Drakan. That's what they've been up against."
+  player "Drakan?"
+  npc "Lord Lowerniel Drakan. Leader of the vampyres and ruler of Morytania. His reign over these lands means we all live in fear."
+  goto ism_cyreg_persuade3
+
+ism_cyreg_heartache:
+  player "What kind of loss and heartache have they suffered?"
+  npc "The worst kind. Most have lost members of their family."
+  npc "Take Sani Piliu for example. She was orphaned overnight when a vampyre went on the rampage. Imagine that, losing your entire family in one night. Terrible!"
+  player "It sounds awful... Who is Sani Piliu?"
+  npc "She's the only female member of the Myreque. Her agility and light fingers have got them out of quite a few sticky situations."
+  goto ism_cyreg_persuade3
+
+ism_cyreg_help3:
+  player "I just want to help them, I think they need help."
+  npc "I support their cause. That doesn't mean I want to die for them though. I'm sorry, but I will not risk the wrath of the vampyres."
+  goto ism_cyreg_persuade3
+
+ism_cyreg_deaths:
+  player "If you don't tell me, their deaths are on your head!"
+  npc "There's death aplenty in this forsaken place... What do I care that some fool hardy vigilantes decided to go it alone against the Drakans?"
+  npc "Stupidity of youth is to blame. I won't carry it on my shoulders!"
+  goto ism_cyreg_persuade4
+
+ism_cyreg_persuade4:
+  menu "Select an option"
+    "One man's vigilante is another man's freedom fighter!" -> ism_cyreg_vigilante
+    "What do you know of the Drakans?" -> ism_cyreg_drakans
+    "What kind of a man are you to say that you don't care?" -> ism_cyreg_kindofman
+    "Why do you say that this place is forsaken?" -> ism_cyreg_forsaken
+    "Okay, thanks." -> ism_cyreg_ok
+
+ism_cyreg_vigilante:
+  player "One man's vigilante is another man's freedom fighter!"
+  npc "Aye, you can see it from both sides I suppose. But many of us consider it fool hardy to fight for something we'll never get."
+  npc "I remember a conversation I had with Polmafi, a scholar, such as he was. Even he agrees that the chances are slim."
+  player "Polmafi? Who's he?"
+  npc "Polmafi Ferdygris is one of the Myreque. He's a technical sort and advises on all sorts of things to Veliaf. He was a scholar before he became a renegade."
+  goto ism_cyreg_persuade4
+
+ism_cyreg_drakans:
+  player "What do you know of the Drakans?"
+  npc "They're the family that leads the vampyres. They're the ones to whom the blood tithes are paid. Too much I have told you already!"
+  npc "Ignorance is better than these truths I tell you! I can pretend once more that I am a free man and some relief from this gloom can I feel again."
+  npc "Be gone with you now and leave me with my dreams."
+  goto ism_cyreg_persuade4
+
+ism_cyreg_forsaken:
+  player "Why do you say that this place is forsaken?"
+  npc "All of these lands are forsaken of Saradomin's kindness, only cold death from evil do we now feel."
+  npc "Those lucky ones to the west of the Salve little realise their fate if the river should one day become tainted."
+  goto ism_cyreg_persuade4
+
+ism_cyreg_kindofman:
+  player "What kind of a man are you to say that you don't care?"
+  npc "Don't dare to judge me young fool... what do you know of the heartache I carry? I want to help them! I did help them! But my part is done now. To do any more is to risk death!"
+  player "You're risking death either way. Better to risk it and help the cause, than to stand by and do nothing."
+  npc "Hmmm. Very well, if you would take your chance to help these strangers, who am I to stop you?"
+  player "So you'll help me? Will you take me to them?"
+  goto ism_cyreg_offer
+
+ism_cyreg_convinced:
+  player "So, will you take me to the Myreque?"
+  goto ism_cyreg_offer
+
+ism_cyreg_offer:
+  npc "No, I won't take you, but you can use my boat."
+  npc "You'll be going through Mort Myre though, so I won't be letting you go unless you've got some defence against the ghasts."
+  if var progress == 10 -> ism_cyreg_set15
+  goto ism_cyreg_check_pouch
+
+ism_cyreg_set15:
+  set progress 15
+  goto ism_cyreg_check_pouch
+
+ism_cyreg_check_pouch:
+  ifnot has druid_pouch 5 -> ism_cyreg_no_pouch
+  objbox druid_pouch "You show the boatman your druid pouch."
+  player "I have this druid pouch! This turns the ghasts visible and I can kill them once I can see them."
+  npc "Very well, you can go! But you'll need to bring me six wooden planks first."
+  player "What for?"
+  npc "The boat took some damage on my last trip. It needs repairing. There's also a bridge you'll need to cross later in your journey. It's rotten and will likely need repairs."
+  npc "Three of the planks are for the boat and three are for the bridge. I suggest you bring some tools and steel nails along as well."
+  ifnot has woodplank 3 -> end
+  menu "Select an option"
+    "Here are some planks for you." -> ism_cyreg_give_planks
+    "I'll be back later." -> ism_cyreg_later
+
+ism_cyreg_no_pouch:
+  player "I don't have anything which I can use against them."
+  npc "Well return to me once you have."
+  end
+
+ism_cyreg_give_planks:
+  player "Here are some planks for you."
+  take woodplank 3
+  set progress 20
+  objbox woodplank "The boatman takes three wooden planks from you and uses them to fix his boat."
+  npc "Right. You can take the boat. Just jump in when you're ready to leave."
+  npc "Go as far north as you can and you'll arrive at the Hollows. Keep heading north on foot, over the rotten bridge, and you'll eventually reach an odd looking tree. That is where you'll find the Myreque."
+  end
+
+ism_cyreg_later:
+  player "I'll be back later."
+  end
+
+ism_cyreg_ok:
+  player "Okay, thanks."
+  end
+
+ism_cyreg_general:
+  menu "Select an option"
+    "Where am I meant to be going?" -> ism_cyreg_where
+    "Tell me more about the Myreque." -> ism_cyreg_about_myreque
+    "Tell me about the Drakans." -> ism_cyreg_about_drakans
+    "Tell me about yourself." -> ism_cyreg_about_self
+    "Okay, thanks." -> ism_cyreg_ok
+
+ism_cyreg_where:
+  player "Where am I meant to be going?"
+  npc "Take my boat as far north as you can and you'll arrive at the Hollows. Keep heading north on foot, over the rotten bridge, and you'll eventually reach an odd looking tree. That is where you'll find the Myreque."
+  goto ism_cyreg_general
+
+ism_cyreg_about_myreque:
+  player "Tell me more about the Myreque."
+  npc "What do you want to know?"
+  goto ism_cyreg_myreque_menu
+
+ism_cyreg_myreque_menu:
+  menu "Select an option"
+    "Why are they called the Myreque?" -> ism_cyreg_why_name
+    "Tell me about the members of the Myreque." -> ism_cyreg_members
+    "Let's talk about something else." -> ism_cyreg_general
+    "Okay, thanks." -> ism_cyreg_ok
+
+ism_cyreg_why_name:
+  player "Why are they called the Myreque?"
+  npc "It's a name the locals gave them. It means 'hidden in the myre'. Nothing fancy, it's just because that's where they hide, in Mort Myre."
+  goto ism_cyreg_myreque_menu
+
+ism_cyreg_members:
+  player "Tell me about the members of the Myreque."
+  npc "Well you have Radigad Ponfit. He was a mercenary from Asgarnia but he joined up with the Myreque to settle some mysterious score with the Drakans."
+  npc "Then there's Veliaf Hurtz, the leader of the group. He's been fighting the fight longer than any of them."
+  npc "Next there's Ivan Strom. He's the youngest. I hear he's an aspiring priest. Not that there's much time for that around here."
+  npc "You've also got Sani Piliu, the only female of the group. She's a bit of a shady one. I reckon she was a thief before the Myreque found her."
+  npc "There's Harold Evans. Used to be part of some militia but was kicked out for being too hot-headed. Now he's the main fighter for the Myreque."
+  npc "Finally, you have Polmafi Ferdygris. He's the brains of the operation in many ways. Believe it or not, he used to be a scholar."
+  player "And that's all of them?"
+  npc "In Mort Myre it is. I sometimes hear rumour of more groups hidden in other parts of Morytania. Who knows if that's true though."
+  goto ism_cyreg_myreque_menu
+
+ism_cyreg_about_drakans:
+  player "Tell me about the Drakans."
+  npc "They're the family of vampyres that rules all of Morytania. Lowerniel Drakan is the head of the family. Every bit of misery in this place is caused by him."
+  npc "No one out here ever sees the Drakans, but their presence is always felt. Their castle towers over all of the region. A constant reminder of their tyranny."
+  goto ism_cyreg_general
+
+ism_cyreg_about_self:
+  player "Tell me about yourself."
+  npc "I'm just a humble boatman. Cyreg Paddlehorn is my name. Like most of the Paddlehorns before me, I make my living by tacking the swamps of Mort Myre."
+  goto ism_cyreg_general
+
+ism_boat_mortton:
+  ifnot var progress >= 20 -> ism_boat_blocked
+  npc route_cyreg_paddlehorn "It costs 10 gold to cover the loan of the boat. Will you pay?"
+  if worn ring_of_charos_unlocked -> ism_boat_charos_menu
+  menu "Select an option"
+    "Yes. I'll pay the ten gold." -> ism_boat_pay
+    "No. I won't use the boat." -> ism_boat_no
+
+ism_boat_charos_menu:
+  menu "Select an option"
+    "Yes. I'll pay the ten gold." -> ism_boat_pay
+    "No. I won't use the boat." -> ism_boat_no
+    "[Charm] How about you let me use the boat for free?" -> ism_boat_charm
+
+ism_boat_blocked:
+  npc route_cyreg_paddlehorn "Hey, hands off my boat!"
+  end
+
+ism_boat_no:
+  player "No. I won't use the boat."
+  end
+
+ism_boat_charm:
+  player "How about you let me use the boat for free?"
+  npc route_cyreg_paddlehorn "Hmm, use the boat for free... Very well, that sounds fair enough to me."
+  goto ism_boat_sail_hollows
+
+ism_boat_pay:
+  player "Yes. I'll pay the ten gold."
+  ifnot has coins 10 -> ism_boat_no_coins
+  take coins 10
+  goto ism_boat_sail_hollows
+
+ism_boat_mortton_quick:
+  ifnot var progress >= 20 -> ism_boat_blocked
+  if worn ring_of_charos_unlocked -> ism_boat_sail_hollows
+  ifnot has coins 10 -> ism_boat_no_coins
+  take coins 10
+  goto ism_boat_sail_hollows
+
+ism_boat_no_coins:
+  npc route_cyreg_paddlehorn "Sorry, but you don't have that much. No money, no boat!"
+  end
+
+ism_boat_sail_hollows:
+  mes "You board the boat and journey to the Hollows."
+  delay 2
+  tele 3498 3380 0
+  mes "You arrive in the Hollows."
+  ifnot var progress == 20 -> end
+  set progress 25
+  end
+
+ism_boat_hollows:
+  mes "You board the boat and journey to Mort'ton."
+  delay 2
+  tele 3522 3285 0
+  mes "You arrive in Mort'ton."
+  end
+
+ism_tree_south_climb:
+  if in ism_bridge -> ism_tree_south_down
+  mes "You climb the tree."
+  delay 1
+  tele 3502 3427 0
+  end
+
+ism_tree_south_down:
+  mes "You climb the tree."
+  delay 1
+  tele 3502 3425 0
+  end
+
+ism_tree_north_climb:
+  if in ism_bridge -> ism_tree_north_down
+  ifnot var bridgerung3 == 1 -> ism_tree_north_broken
+  mes "You climb the tree."
+  delay 1
+  tele 3502 3430 0
+  end
+
+ism_tree_north_down:
+  mes "You climb the tree."
+  delay 1
+  tele 3502 3432 0
+  end
+
+ism_tree_north_broken:
+  mesbox "This bridge rung looks broken; you would have nowhere to stand. The southern side of the rope bridge looks much less damaged."
+  end
+
+ism_bridge_cross_north:
+  mes "You cross the rope bridge."
+  delay 2
+  tele 3502 3432 0
+  end
+
+ism_bridge_cross_south:
+  mes "You cross the rope bridge."
+  delay 2
+  tele 3502 3425 0
+  end
+
+ism_cant_reach:
+  mes "You can't reach that."
+  end
+
+ism_rung0:
+  ifnot in ism_bridge -> ism_cant_reach
+  tele 3502 3427 0
+  end
+
+ism_rung1:
+  ifnot in ism_bridge -> ism_cant_reach
+  if var bridgerung1 == 1 -> ism_rung1_step
+  ifnot has woodplank 1 & has nails 75 -> ism_rung_no_mats
+  if has hammer -> ism_rung1_fix
+  if has imcando_hammer -> ism_rung1_fix
+  if worn imcando_hammer -> ism_rung1_fix
+  if has imcando_hammer_offhand -> ism_rung1_fix
+  if worn imcando_hammer_offhand -> ism_rung1_fix
+  goto ism_rung_no_mats
+
+ism_rung1_fix:
+  take woodplank 1
+  take nails 75
+  delay 2
+  set bridgerung1 1
+  mes "You repair the bridge rung and step across."
+  goto ism_rung1_step
+
+ism_rung1_step:
+  tele 3502 3428 0
+  end
+
+ism_rung2:
+  ifnot in ism_bridge -> ism_cant_reach
+  if var bridgerung2 == 1 -> ism_rung2_step
+  ifnot has woodplank 1 & has nails 75 -> ism_rung_no_mats
+  if has hammer -> ism_rung2_fix
+  if has imcando_hammer -> ism_rung2_fix
+  if worn imcando_hammer -> ism_rung2_fix
+  if has imcando_hammer_offhand -> ism_rung2_fix
+  if worn imcando_hammer_offhand -> ism_rung2_fix
+  goto ism_rung_no_mats
+
+ism_rung2_fix:
+  take woodplank 1
+  take nails 75
+  delay 2
+  set bridgerung2 1
+  mes "You repair the bridge rung and step across."
+  goto ism_rung2_step
+
+ism_rung2_step:
+  tele 3502 3429 0
+  end
+
+ism_rung3:
+  ifnot in ism_bridge -> ism_cant_reach
+  if var bridgerung3 == 1 -> ism_rung3_step
+  ifnot has woodplank 1 & has nails 75 -> ism_rung_no_mats
+  if has hammer -> ism_rung3_fix
+  if has imcando_hammer -> ism_rung3_fix
+  if worn imcando_hammer -> ism_rung3_fix
+  if has imcando_hammer_offhand -> ism_rung3_fix
+  if worn imcando_hammer_offhand -> ism_rung3_fix
+  goto ism_rung_no_mats
+
+ism_rung3_fix:
+  take woodplank 1
+  take nails 75
+  delay 2
+  set bridgerung3 1
+  mes "You repair the bridge rung and step across."
+  goto ism_rung3_step
+
+ism_rung3_step:
+  tele 3502 3430 0
+  end
+
+ism_rung_no_mats:
+  mesbox "This bridge looks pretty old. The wooden boards break apart beneath your feet."
+  mesbox "You don't have the required materials to fix this part of the bridge."
+  end
+
+ism_curpile:
+  if var progress >= 55 -> ism_curpile_passed
+  if var progress == 52 -> ism_curpile_retry
+  ifnot var progress >= 25 -> ism_curpile_trespass
+  npc "Hey. What're you doin' here?"
+  goto ism_curpile_menu
+
+ism_curpile_trespass:
+  npc "Hey... you's tresspassin' be off wiv ya."
+  end
+
+ism_curpile_passed:
+  npc "Wat ya still doing out here? Head through the doors behind the tree. Once you's in, take the first cave on the right."
+  end
+
+ism_curpile_menu:
+  menu "Select an option"
+    "I've come to help the Myreque. I've brought weapons." -> ism_curpile_help
+    "I don't have to answer to you!" -> ism_curpile_punch
+    "No reason!" -> ism_curpile_noreason
+    "I'm lost. Can you show me the way out?" -> ism_curpile_lost
+    "I have to go." -> ism_curpile_go
+
+ism_curpile_punch:
+  player "I don't have to answer to you!"
+  npc "You do if you know what's good for you!"
+  damage 3
+  end
+
+ism_curpile_noreason:
+  player "No reason!"
+  npc "Come on... Speak up! I may be able to help you. However, yous gotta know that your tresspassing and that by rights I should slap your around a bit. You know, just like as a warning."
+  goto ism_curpile_menu
+
+ism_curpile_lost:
+  player "I'm lost. Can you show me the way out?"
+  npc "You got yourself here... Now get yourself out... Quickly if I were you."
+  goto ism_curpile_menu
+
+ism_curpile_go:
+  player "I have to go."
+  npc "Sure... Be on your way stranger."
+  end
+
+ism_curpile_help:
+  player "I've come to help the Myreque. I've brought weapons."
+  ifnot has steel_longsword 1 & has steel_sword 2 & has steel_dagger 1 & has steel_mace 1 & has steel_warhammer 1 -> ism_curpile_fake
+  npc "Okay, I see ya got some weapons. But here's da thing. These guys out here, they don't wanna be found. They paid me good money to keep em hidden."
+  npc "Now, you seems all sincered up to me... It's choking me up right here. But hey, I's godda do my job or da kids don't get fed!"
+  player "But I just want to deliver these weapons."
+  set progress 52
+  npc "Okay, I's got an idea. Say I asks you a few questions and you answer them all correct and so on... Well that'd make me trust you's. How's dat sound?"
+  player "Sounds fine to me... Go ahead, shoot!"
+  npc "Hey... Don't tempt me! You's dicing wiv death here my friend!"
+  goto ism_quiz_start
+
+ism_curpile_fake:
+  npc "It don't look like you have suitable weapons to me! Get out of here you fake!"
+  end
+
+ism_curpile_retry:
+  npc "Back again? You ain't getting in 'till you answer my questions."
+  ifnot has steel_longsword 1 & has steel_sword 2 & has steel_dagger 1 & has steel_mace 1 & has steel_warhammer 1 -> ism_curpile_fake
+  player "Well let's hear them then."
+  goto ism_quiz_start
+
+ism_quiz_start:
+  set routequestionscorrect 0
+  set routequestionsanswered 0
+  roll ism_q1 6
+  roll ism_q2 5
+  if var ism_q2 >= ism_q1 -> ism_quiz_bump_q2
+  goto ism_quiz_roll_q3
+
+ism_quiz_bump_q2:
+  add ism_q2 1
+  goto ism_quiz_roll_q3
+
+ism_quiz_roll_q3:
+  roll ism_q3 4
+  if var ism_q1 < ism_q2 -> ism_quiz_q3_12
+  if var ism_q3 >= ism_q2 -> ism_quiz_q3_bump2
+  goto ism_quiz_q3_chk1
+
+ism_quiz_q3_bump2:
+  add ism_q3 1
+  goto ism_quiz_q3_chk1
+
+ism_quiz_q3_chk1:
+  if var ism_q3 >= ism_q1 -> ism_quiz_q3_bump1_end
+  goto ism_quiz_next
+
+ism_quiz_q3_bump1_end:
+  add ism_q3 1
+  goto ism_quiz_next
+
+ism_quiz_q3_12:
+  if var ism_q3 >= ism_q1 -> ism_quiz_q3_bump1
+  goto ism_quiz_q3_chk2
+
+ism_quiz_q3_bump1:
+  add ism_q3 1
+  goto ism_quiz_q3_chk2
+
+ism_quiz_q3_chk2:
+  if var ism_q3 >= ism_q2 -> ism_quiz_q3_bump2_end
+  goto ism_quiz_next
+
+ism_quiz_q3_bump2_end:
+  add ism_q3 1
+  goto ism_quiz_next
+
+ism_quiz_next:
+  if var routequestionsanswered == 0 -> ism_quiz_ask1
+  if var routequestionsanswered == 1 -> ism_quiz_ask2
+  if var routequestionsanswered == 2 -> ism_quiz_ask3
+  goto ism_quiz_grade
+
+ism_quiz_ask1:
+  if var ism_q1 == 1 -> ism_q_female
+  if var ism_q1 == 2 -> ism_q_youngest
+  if var ism_q1 == 3 -> ism_q_leader
+  if var ism_q1 == 4 -> ism_q_scholar
+  if var ism_q1 == 5 -> ism_q_boatman
+  goto ism_q_family
+
+ism_quiz_ask2:
+  if var ism_q2 == 1 -> ism_q_female
+  if var ism_q2 == 2 -> ism_q_youngest
+  if var ism_q2 == 3 -> ism_q_leader
+  if var ism_q2 == 4 -> ism_q_scholar
+  if var ism_q2 == 5 -> ism_q_boatman
+  goto ism_q_family
+
+ism_quiz_ask3:
+  if var ism_q3 == 1 -> ism_q_female
+  if var ism_q3 == 2 -> ism_q_youngest
+  if var ism_q3 == 3 -> ism_q_leader
+  if var ism_q3 == 4 -> ism_q_scholar
+  if var ism_q3 == 5 -> ism_q_boatman
+  goto ism_q_family
+
+ism_q_female:
+  npc "Name the only female member of the Myreque."
+  menu "Name the only female member of the Myreque."
+    "Sani Piliu." -> ism_quiz_right
+    "Santi Peliou." -> ism_quiz_wrong
+    "Sani Peridou." -> ism_quiz_wrong
+    "Sandi Pherimou." -> ism_quiz_wrong
+    "I don't know." -> ism_quiz_wrong
+
+ism_q_youngest:
+  npc "Who is the youngest member of the Myreque?"
+  menu "Who is the youngest member of the Myreque?"
+    "Sani Piliu." -> ism_quiz_wrong
+    "Ivan Strom." -> ism_quiz_right
+    "Veliaf Hurtz." -> ism_quiz_wrong
+    "Radigad Ponfit." -> ism_quiz_wrong
+    "I don't know." -> ism_quiz_wrong
+
+ism_q_leader:
+  npc "Who is the leader of the Myreque in Mort Myre?"
+  menu "Who is the leader of the Myreque in Mort Myre?"
+    "Sani Piliu." -> ism_quiz_wrong
+    "Harold Evans." -> ism_quiz_wrong
+    "Veliaf Hurtz." -> ism_quiz_right
+    "Radigad Ponfit." -> ism_quiz_wrong
+    "I don't know." -> ism_quiz_wrong
+
+ism_q_scholar:
+  npc "Which member of the Myreque was originally a scholar?"
+  menu "Which member of the Myreque was originally a scholar?"
+    "Sani Piliu." -> ism_quiz_wrong
+    "Harold Evans." -> ism_quiz_wrong
+    "Radigad Ponfit." -> ism_quiz_wrong
+    "Polmafi Ferdygris." -> ism_quiz_right
+    "I don't know." -> ism_quiz_wrong
+
+ism_q_boatman:
+  npc "What is the name of the boatman who helps the Myreque?"
+  menu "What is the name of the boatman who helps the Myreque?"
+    "Geof Paddleman." -> ism_quiz_wrong
+    "Cyreg Paddlebone." -> ism_quiz_wrong
+    "Gyrec Paddlehorn." -> ism_quiz_wrong
+    "Cyreg Paddlehorn." -> ism_quiz_right
+    "I don't know." -> ism_quiz_wrong
+
+ism_q_family:
+  npc "What vampyre family rules over Morytania?"
+  menu "What vampyre family rules over Morytania?"
+    "Drunken." -> ism_quiz_wrong
+    "Drakan." -> ism_quiz_right
+    "Draynor." -> ism_quiz_wrong
+    "Praymore." -> ism_quiz_wrong
+    "I don't know." -> ism_quiz_wrong
+
+ism_quiz_right:
+  add routequestionscorrect 1
+  goto ism_quiz_ack
+
+ism_quiz_wrong:
+  goto ism_quiz_ack
+
+ism_quiz_ack:
+  add routequestionsanswered 1
+  if var routequestionsanswered == 1 -> ism_quiz_ack1
+  if var routequestionsanswered == 2 -> ism_quiz_ack2
+  npc "Hmm, a calculated retort. Third question answered."
+  goto ism_quiz_grade
+
+ism_quiz_ack1:
+  npc "Ok, interesting answer. First question answered."
+  goto ism_quiz_next
+
+ism_quiz_ack2:
+  npc "An interesting response. Second question answered."
+  goto ism_quiz_next
+
+ism_quiz_grade:
+  if var routequestionscorrect == 3 -> ism_quiz_pass
+  if var routequestionscorrect == 2 -> ism_quiz_fail2
+  if var routequestionscorrect == 1 -> ism_quiz_fail1
+  npc "I'm sorry but you got no questions correct! Go on get outta here..."
+  goto ism_quiz_knockout
+
+ism_quiz_fail1:
+  npc "I'm sorry but you only got one question correct! Go on get outta here..."
+  goto ism_quiz_knockout
+
+ism_quiz_fail2:
+  npc "I'm sorry but you only got two questions correct! Go on get outta here..."
+  goto ism_quiz_knockout
+
+ism_quiz_knockout:
+  set routequestionscorrect 0
+  set routequestionsanswered 0
+  tele 3522 3285 0
+  mesbox "Curpile knocks you out and takes you back to Mort'ton."
+  end
+
+ism_quiz_pass:
+  set routequestionscorrect 0
+  set routequestionsanswered 0
+  set progress 55
+  npc "Okay, I believes ya... You can go on in. Head through the doors behind the tree. Once you's in, take the first cave on the right."
+  end
+
+ism_doors_enter:
+  ifnot var progress >= 55 -> ism_doors_locked
+  tele 3500 9811 0
+  ifnot var progress == 55 -> end
+  set progress 60
+  end
+
+ism_doors_locked:
+  mesbox "There seems to be a strange combination on the door. It would take ages to work it out."
+  end
+
+ism_doors_exit:
+  tele 3509 3449 0
+  end
+
+ism_hideout_enter:
+  tele 3505 9832 0
+  if var progress == 80 -> ism_hideout_respawn_hound
+  if var progress == 60 & var ism_harold_greet == 0 -> ism_hideout_harold_greet
+  end
+
+ism_hideout_harold_greet:
+  set ism_harold_greet 1
+  npc route_harold_evans_vis "Hey! Who are you and why are you here?"
+  player "It's okay. I'm a friend. I'm here to deliver some weapons to you."
+  npc route_harold_evans_vis "Weapons? You'd better talk to Veliaf then. I'll be keeping an eye on you though, so don't go trying anything."
+  end
+
+ism_hideout_respawn_hound:
+  spawn skeleton_hellhound 3505 9834 0
+  mes "The skeletal hell hound attacks."
+  end
+
+ism_hideout_exit:
+  despawn skeleton_hellhound
+  tele 3492 9824 0
+  end
+
+ism_veliaf:
+  if var progress >= 105 -> ism_veliaf_postquest
+  if var progress >= 90 -> ism_veliaf_aftermath_again
+  if var progress == 85 -> ism_veliaf_aftermath
+  if var progress == 80 -> ism_veliaf_busy_hound
+  if var progress == 70 -> ism_ambush_cutscene
+  if var progress == 65 -> ism_veliaf_check_met
+  if var progress == 60 -> ism_veliaf_first
+  end
+
+ism_veliaf_first:
+  player "Hello there."
+  npc "You... I saw you come in. Harold didn't kill you though so I'm guessing you're no enemy. Who are you?"
+  player "Don't worry, I'm a friend. I was asked to bring you some weapons."
+  set progress 65
+  npc "It's true that we could do with some supplies. Thank you for bringing them here. I'll have a proper look over them in a moment but there's something I must finish first."
+  npc "Feel free to introduce yourself to the others in the meantime."
+  end
+
+ism_veliaf_check_met:
+  if var ism_met_sani == 1 & var ism_met_harold == 1 & var ism_met_radigad == 1 & var ism_met_polmafi == 1 & var ism_met_ivan == 1 -> ism_veliaf_all_met
+  npc "Ah, well met. We'll discuss those weapons shortly. I need to finish something first though. Feel free to introduce yourself to the others in the meantime."
+  end
+
+ism_veliaf_all_met:
+  npc "Well met. I see you've introduced yourself to everyone. Shall we discuss those weapons now? Or was there something else you wanted to talk about?"
+  goto ism_veliaf_all_met_menu
+
+ism_veliaf_all_met_menu:
+  menu "Select an option"
+    "Let's talk about the weapons." -> ism_veliaf_weapons
+    "So you're the leader of this group?" -> ism_veliaf_leader
+    "Can you tell me about your organisation?" -> ism_veliaf_org
+    "What can you tell me about Morytania?" -> ism_veliaf_morytania
+    "I'll be back later." -> ism_veliaf_later
+
+ism_veliaf_leader:
+  player "So you're the leader of this group?"
+  npc "That's right. I can't say I particularly asked for it. The others look up to me though, so they decided I was the best man for the job."
+  goto ism_veliaf_all_met_menu
+
+ism_veliaf_org:
+  player "Can you tell me about your organisation?"
+  npc "Well I wouldn't say we're an organisation. We're really not that organised."
+  npc "Anyway though, we're a group of Myreque freedom fighters. We're dedicated to mounting a resistance against the Drakan family and their vampyre kin."
+  goto ism_veliaf_all_met_menu
+
+ism_veliaf_morytania:
+  player "What can you tell me about Morytania?"
+  npc "If legend is to be believed, it was once a beautiful place. But then Lowerniel Drakan and his vampyres arrived."
+  player "Who is Lowerniel Drakan?"
+  npc "Lowerniel Vergidiyad Drakan is his full name. He's the vampyre that heads up the Drakan family. Helped by his brother Ranis and his sister Vanescula, he rules over all of Morytania."
+  player "You sound very bitter."
+  npc "So would you if you lost everyone dear to you at the hands of such monsters."
+  goto ism_veliaf_all_met_menu
+
+ism_veliaf_later:
+  player "I'll be back later."
+  end
+
+ism_veliaf_weapons:
+  player "Let's talk about the weapons."
+  npc "Let's see what you have for us."
+  ifnot has steel_longsword 1 & has steel_sword 2 & has steel_dagger 1 & has steel_mace 1 & has steel_warhammer 1 -> ism_veliaf_wrong_weapons
+  take steel_longsword 1
+  take steel_sword 2
+  take steel_dagger 1
+  take steel_mace 1
+  take steel_warhammer 1
+  set thsfm_vanstrom_hide 1
+  set progress 70
+  objbox steel_longsword "You give the weapons to Veliaf."
+  npc "These weapons look great! Many thanks."
+  goto ism_ambush_cutscene
+
+ism_veliaf_wrong_weapons:
+  npc "Ah. I'm afraid you don't have suitable weapons for us. Sorry friend."
+  menu "Select an option"
+    "What weapons do you need?" -> ism_veliaf_which_weapons
+    "I'll be back later." -> ism_veliaf_later
+
+ism_veliaf_which_weapons:
+  player "What weapons do you need?"
+  npc "Well we all have our own specialisms. We could do with a longsword, two shortswords, a dagger, a mace and a warhammer, all made from steel."
+  player "Okay. I'll come back once I have them."
+  end
+
+ism_ambush_cutscene:
+  npc route_harold_evans_vis "What the..."
+  npc route_veliaf_hurtz "Vampyre!"
+  npc route_sani_piliu_vis "It's Vanstrom!"
+  player "Wait... What?"
+  npc route_vanstrom_klause_sitting "Well done adventurer! You led me right to them. The little dears are going to wonder which side you're on!"
+  npc route_vanstrom_klause_sitting "The Drakans have been wanting you lot dealt with for a while now. We wouldn't want to disappoint them, would we?"
+  npc route_sani_piliu_vis "We're dead!"
+  npc route_vanstrom_vampire "Quite right."
+  npc route_harold_evans_vis "No!"
+  npc route_vanstrom_vampire "Sorry Harold, you too!"
+  npc route_vanstrom_vampire "And now... A little gift for the rest of you."
+  set progress 80
+  spawn skeleton_hellhound 3505 9834 0
+  mes "The skeletal hell hound attacks."
+  end
+
+ism_veliaf_busy_hound:
+  mes "Veliaf can't talk right now, he seems to be formulating a plan."
+  spawn skeleton_hellhound 3505 9834 0
+  end
+
+ism_hellhound_kill:
+  ifnot var progress == 80 -> end
+  set progress 85
+  mes "You have defeated the Skeleton Hellhound!"
+  end
+
+ism_veliaf_aftermath:
+  npc "Sani... Harold... That murderer killed them!"
+  player "I'm so sorry. This is all my fault."
+  npc "I don't understand though. He said you led him here. How?"
+  player "He was the one that asked me to bring the weapons to you. He looked like a human though."
+  npc "I'm sorry friend, but he clearly took advantage of you. Vampyres can shapeshift to look like humans. Someone from around here might have realised. You were not to know though."
+  player "No. I'm still responsible though."
+  npc "The burden of what happened here is for your conscience to bear. That said, you managed to kill that pet of his. We might all be dead if not for you."
+  npc "I imagine you now see why we fight for our freedom."
+  player "Yes. I think I understand. Is there anything I can do to help now? I first met Vanstrom in Canifis. I could go back and see if he's still there?"
+  npc "I suspect he will have moved on now. You're welcome to try though. I know a shortcut that you might find useful."
+  set progress 90
+  npc "If you head back into the main cave and go north you'll reach a wall. There's a hidden door in that wall that leads right into the basement of the Hair of the Dog Tavern."
+  player "That's very useful. Thanks."
+  npc "Once you are done, I'd appreciate you coming back here to discuss a few things. You held your own against that creature. We could use someone like you."
+  goto ism_veliaf_aftermath_menu
+
+ism_veliaf_postquest:
+  goto iam_veliaf_old
+
+ism_veliaf_postquest_fallback:
+  npc "Need something?"
+  goto ism_veliaf_aftermath_menu
+
+ism_veliaf_aftermath_again:
+  npc "Need something?"
+  goto ism_veliaf_aftermath_menu
+
+ism_veliaf_aftermath_menu:
+  menu "Select an option"
+    "I want to join your organisation." -> ism_veliaf_join
+    "What do you plan to do now?" -> ism_veliaf_plan
+    "How do I get out of here again?" -> ism_veliaf_exit_info
+    "Okay, thanks." -> ism_veliaf_ok
+
+ism_veliaf_join:
+  player "I want to join your organisation."
+  npc "Well we could definitely use someone like you. You should go and see if Vanstrom is still in Canifis though. Come back once you're done, and we'll talk."
+  goto ism_veliaf_aftermath_menu
+
+ism_veliaf_plan:
+  player "What do you plan to do now?"
+  npc "We won't be able to stay here now that Vanstrom knows where we've been hiding. We have some time though. He'll expect that we're all dead. We'll use that time to form a plan of action."
+  goto ism_veliaf_aftermath_menu
+
+ism_veliaf_exit_info:
+  player "How do I get out of here again?"
+  npc "If you head back into the main cave and go north you'll reach a wall. There's a hidden door in that wall that leads right into the basement of the Hair of the Dog Tavern."
+  goto ism_veliaf_aftermath_menu
+
+ism_veliaf_ok:
+  player "Okay, thanks."
+  end
+
+ism_member_busy:
+  mes "This person isn't able to talk to you at this time."
+  end
+
+ism_harold:
+  if var progress >= 70 -> ism_member_busy
+  if var progress == 65 -> ism_harold_chat
+  npc "I'm keeping my eye on you. Nothing personal. We just need to be careful with newcomers. Anyway, Veliaf will want to speak to you."
+  end
+
+ism_harold_chat:
+  if var ism_met_harold == 1 -> ism_harold_again
+  set ism_met_harold 1
+  npc "Hello there. Forgive me if I seem cautious of you. We just need to be careful with newcomers."
+  player "It's fine. Do you mind if I ask a few questions?"
+  npc "Sure. I'll do my best to answer them."
+  goto ism_harold_menu
+
+ism_harold_again:
+  npc "Hello there. What can I do for you?"
+  player "I'd like to ask a few questions if that's okay?"
+  npc "Sure. I'll do my best to answer them."
+  goto ism_harold_menu
+
+ism_harold_menu:
+  menu "Select an option"
+    "What's your job here?" -> ism_harold_job
+    "What can you tell me about this group?" -> ism_harold_group
+    "What's your grasp of the situation?" -> ism_harold_grasp
+    "Have you heard any rumours?" -> ism_harold_rumours
+    "I'll be back later." -> ism_member_later
+
+ism_harold_job:
+  player "What's your job here?"
+  npc "Cheating death seems to be my main role. I'm the main fighter for the group so I'm always in the thick of it. It's gone okay for me so far though."
+  goto ism_harold_menu
+
+ism_harold_group:
+  player "What can you tell me about this group?"
+  npc "We're a good team, though many of the others haven't had any proper training before. I used to be in a militia so I've been trying to share my knowledge as best I can."
+  npc "In most cases we end up having to improvise though. Thankfully, this lot are good at that. Ivan over there, he saved our bacon in a recent run in with some juves."
+  player "Juves? What are they?"
+  npc "Juveniles, the lowest form of vampyre. We come across them quite often around here. They may be the weakest vampyres but they're still very dangerous."
+  npc "They're stronger and faster than many well trained soldiers, and twice as bloodthirsty."
+  goto ism_harold_menu
+
+ism_harold_grasp:
+  player "What's your grasp of the situation?"
+  npc "The situation is grave. It would be dangerous to think differently."
+  npc "We're really up against it, but we have no choice. This is a battle for our very existence and we need to employ any tactics to achieve our goal."
+  goto ism_harold_menu
+
+ism_harold_rumours:
+  player "Have you heard any rumours?"
+  npc "Yes, I hear them all the time. I don't pay any attention to them though."
+  goto ism_harold_menu
+
+ism_sani:
+  if var progress >= 70 -> ism_member_busy
+  if var progress == 65 -> ism_sani_chat
+  npc "Hi there. You're new here aren't you? You'd best go and talk with Veliaf."
+  end
+
+ism_sani_chat:
+  if var ism_met_sani == 1 -> ism_sani_again
+  set ism_met_sani 1
+  npc "Hello. Very nice to meet you! The name's Sani Piliu. What's yours?"
+  player "Nice to meet you Sani."
+  npc "The pleasure's all mine! I've got a good feeling about you. I reckon you're going to do great things for us! You have a powerful aura. Sorry, that must seem really strange."
+  player "Well, perhaps a little. It's nice of you to say so in any case though. I'd like to ask a few questions if that's okay?"
+  npc "Sure, go ahead. I'll answer as best I can."
+  goto ism_sani_menu
+
+ism_sani_again:
+  npc "Oh, hello! Nice to see you again! How's things?"
+  player "Fine thanks. Do you mind if I ask a few questions?"
+  npc "Sure, go ahead. I'll answer as best I can."
+  goto ism_sani_menu
+
+ism_sani_menu:
+  menu "Select an option"
+    "Tell me a bit about yourself." -> ism_sani_self
+    "What can you tell me about the Myreque?" -> ism_sani_myreque
+    "What's going on in Morytania?" -> ism_sani_morytania
+    "Is this your main camp?" -> ism_sani_camp
+    "I'll be back later." -> ism_member_later
+
+ism_sani_self:
+  player "Tell me a bit about yourself."
+  npc "There's not much to tell really. I was nine years old when my family was ripped to pieces by a vampyre."
+  npc "One moment I was a happy member of a loving family, the next I was an orphan living a hand to mouth existence."
+  npc "I bumped into Veliaf in Canifis. He saw that I would be an asset to the Myreque and invited me to join. I said yes of course. I couldn't turn down the chance to fight against those who took away my family."
+  goto ism_sani_menu
+
+ism_sani_myreque:
+  player "What can you tell me about the Myreque?"
+  npc "Well Veliaf is the leader of our group. We're not the only ones in Morytania though. Veliaf reports to someone called Calsidiu who's in charge of all the Myreque. I've never met any of the others though."
+  npc "For now though, we're just trying to find any weaknesses we can take advantage of. We need to know how to kill them before we take the war to them!"
+  goto ism_sani_menu
+
+ism_sani_morytania:
+  player "What's going on in Morytania?"
+  npc "The entire region is ruled over by Lowerniel Drakan and his family. Everyone living here must pay blood tithes to the vampyres. The tithes keep the vampyres fed and ensure that people are too weak to oppose them."
+  npc "That's where we come in. We won't just offer our family members to the Drakans as a weekly snack. We're going to fight back!"
+  goto ism_sani_menu
+
+ism_sani_camp:
+  player "Is this your main camp?"
+  npc "It's our only camp! At least, for our group. I know there's more Myreque in other parts of Morytania but I don't know exactly where."
+  goto ism_sani_menu
+
+ism_radigad:
+  if var progress >= 105 -> iam_radigad_old
+  if var progress >= 85 -> ism_radigad_after
+  if var progress >= 70 -> ism_member_busy
+  if var progress == 65 -> ism_radigad_chat
+  npc "Greetings! Good to see some new blood. You'd better speak with Veliaf. He's in charge here."
+  end
+
+ism_radigad_after:
+  npc "That monster! He killed them! We'll make them all pay!"
+  end
+
+ism_radigad_chat:
+  if var ism_met_radigad == 1 -> ism_radigad_again
+  set ism_met_radigad 1
+  npc "Ah, I see you've introduced yourself to Veliaf. Are you planning to join the fray against the Drakans?"
+  player "Maybe. I'd like to ask a few questions if that's okay?"
+  npc "Sure, go ahead. I'll answer as best I can."
+  goto ism_radigad_menu
+
+ism_radigad_again:
+  npc "Hello again! How can I be of service to you?"
+  player "I'd like to ask you a few questions."
+  npc "Sure, go ahead. I'll answer as best I can."
+  goto ism_radigad_menu
+
+ism_radigad_menu:
+  menu "Select an option"
+    "What's your job here?" -> ism_radigad_job
+    "What can you tell me about the Myreque?" -> ism_radigad_myreque
+    "What're your plans for the future?" -> ism_radigad_plans
+    "Have you heard any rumours?" -> ism_radigad_rumours
+    "I'll be back later." -> ism_member_later
+
+ism_radigad_job:
+  player "What's your job here?"
+  npc "I help with anything I can. I used to be a mercenary before joining the Myreque so I know my way around a blade. I've relied on Veliaf's sword arm many a time. I like to think that he can rely on mine."
+  goto ism_radigad_menu
+
+ism_radigad_myreque:
+  player "What can you tell me about the Myreque?"
+  npc "We're the only resistance against the vampyres. We're seriously outnumbered though. Veliaf doesn't like to hear us saying 'hopeless' but that's our situation at the minute."
+  goto ism_radigad_menu
+
+ism_radigad_plans:
+  player "What're your plans for the future?"
+  npc "That's more a question for Veliaf. Ultimately though, our goal is to rid Morytania of the vampyres so that we might reclaim our right to exist."
+  npc "For me personally, I hope that more people will join our ranks soon. Strength comes in numbers after all."
+  goto ism_radigad_menu
+
+ism_radigad_rumours:
+  player "Have you heard any rumours?"
+  npc "I have. Something you might find interesting is that Safalaan Hallow, the leader of another Myreque group, has apparently managed to sneak one of his people into the vampyre capital, Darkmeyer."
+  npc "I'm not sure how true that is. It would be great though!"
+  goto ism_radigad_menu
+
+ism_polmafi:
+  if var progress >= 105 -> iam_polmafi_old
+  if var progress >= 85 -> ism_polmafi_after
+  if var progress >= 70 -> ism_member_busy
+  if var progress == 65 -> ism_polmafi_chat
+  npc "Hello there. Here to help the cause are you? Speak to Veliaf. He'll sort you out."
+  end
+
+ism_polmafi_after:
+  npc "This is a dark day for the Myreque."
+  player "I'm so sorry for your loss."
+  npc "Don't worry. No one blames you. You were tricked and that's that. It serves no useful purpose to blame any of ourselves for this."
+  end
+
+ism_polmafi_chat:
+  if var ism_met_polmafi == 1 -> ism_polmafi_again
+  set ism_met_polmafi 1
+  npc "Ah, I see you've introduced yourself to Veliaf. Now, what can I do for you?"
+  player "Do you mind if I ask a few questions?"
+  npc "Not at all. I'm sure I'll be able to help."
+  goto ism_polmafi_menu
+
+ism_polmafi_again:
+  npc "Salutations! How are you?"
+  player "Fine thanks. I'd like to ask a few questions if that's okay?"
+  npc "Not at all. I'm sure I'll be able to help."
+  goto ism_polmafi_menu
+
+ism_polmafi_menu:
+  menu "Select an option"
+    "What are you doing here?" -> ism_polmafi_doing
+    "What can you tell me about the Myreque?" -> ism_polmafi_myreque
+    "What do you know about Morytania?" -> ism_polmafi_morytania
+    "Have you heard any rumours?" -> ism_polmafi_rumours
+    "I'll be back later." -> ism_member_later
+
+ism_polmafi_doing:
+  player "What are you doing here?"
+  npc "I'm a key advisor to Veliaf. He seeks my council on many issues before we engage the enemy. Not that we do that very often. Our foes heavily outnumber us."
+  npc "We don't give up though. After all, all that is required for evil to survive is for good people to do nothing."
+  goto ism_polmafi_menu
+
+ism_polmafi_myreque:
+  player "What can you tell me about the Myreque?"
+  npc "Well there's multiple groups of us. Even we don't know exactly how many. The less we know about our allies, the less we can reveal to the vampyres if captured."
+  npc "Veliaf leads this group. We operate throughout Mort Myre and the surrounding villages. He reports to Calsidiu who is the head of our resistance."
+  goto ism_polmafi_menu
+
+ism_polmafi_morytania:
+  player "What do you know about Morytania?"
+  npc "All the land on this side of the Salve is known as Morytania. Humans and vampyres are the main occupants of the region, though other races also live out here."
+  npc "The humans here live like cattle with the vampyres taking regular blood tithes to keep themselves fed. All in all, it's a dire place. Though we hope to change that."
+  goto ism_polmafi_menu
+
+ism_polmafi_rumours:
+  player "Have you heard any rumours?"
+  npc "Yes, I hear them all the time. They're neither correct or even all that interesting though."
+  goto ism_polmafi_menu
+
+ism_ivan:
+  if var progress >= 105 -> iam_ivan_old
+  if var progress >= 85 -> ism_ivan_after
+  if var progress >= 70 -> ism_member_busy
+  if var progress == 65 -> ism_ivan_chat
+  npc "Oh... Hello. Sorry, but I'm not sure if I'm supposed to be talking to you. You'd better speak to Veliaf."
+  end
+
+ism_ivan_after:
+  npc "Thank Saradomin you managed to kill that awful beast! I just wish we could have done more."
+  player "I'm so sorry for your loss. If there's anything I can do, please let me know."
+  npc "I will. Thank you."
+  end
+
+ism_ivan_chat:
+  if var ism_met_ivan == 1 -> ism_ivan_again
+  player "Hi there. Veliaf said that I should introduce myself to everyone."
+  set ism_met_ivan 1
+  npc "Okay. Well my name is Ivan. It's nice to meet you."
+  player "Would you mind if I asked you a few questions?"
+  npc "That's fine. I don't know how much I can help though."
+  goto ism_ivan_menu
+
+ism_ivan_again:
+  npc "Oh, hello again. How are you?"
+  player "Fine thanks. Would you mind if I asked you a few questions?"
+  npc "That's fine. I don't know how much I can help though."
+  goto ism_ivan_menu
+
+ism_ivan_menu:
+  menu "Select an option"
+    "What are you doing here?" -> ism_ivan_doing
+    "What can you tell me about the Myreque?" -> ism_ivan_myreque
+    "What do you know about Morytania?" -> ism_ivan_morytania
+    "Have you heard any rumours?" -> ism_ivan_rumours
+    "I'll be back later." -> ism_member_later
+
+ism_ivan_doing:
+  player "What are you doing here?"
+  npc "Me personally? I shouldn't be here really. I'm training to be a priest and I was meant to travel to Paterdomus to learn from Drezel. The trip's too dangerous at the moment though."
+  player "Is it really important for you to train as a priest? I'd have thought there'd be more pressing issues."
+  npc "Veliaf thinks it would be useful to have a priest to advise him. I think he also wants me further away from harm until I'm more experienced."
+  goto ism_ivan_menu
+
+ism_ivan_myreque:
+  player "What can you tell me about the Myreque?"
+  npc "We're the only ones brave enough to put up a fight against the Drakans. I'm proud to be one of them."
+  npc "I do worry that I might let the others down though. I'm not as skilled as they are."
+  goto ism_ivan_menu
+
+ism_ivan_morytania:
+  player "What do you know about Morytania?"
+  npc "It's a lost land. The evil Drakan family rule all of the region. People cling to each other in fear when the blood tithes are to be paid. It's horrible!"
+  npc "It won't be like this forever though. The Myreque will bring light back to this dark place."
+  goto ism_ivan_menu
+
+ism_ivan_rumours:
+  player "Have you heard any rumours?"
+  npc "Sorry, but I haven't heard anything notable recently."
+  goto ism_ivan_menu
+
+ism_member_later:
+  player "I'll be back later."
+  end
+
+ism_secret_wall:
+  ifnot var progress >= 90 -> ism_wall_nothing
+  mes "You search the wall and find the door which Veliaf told you about."
+  if in ism_basement -> ism_wall_out
+  tele 3480 9837 0
+  mes "You walk through."
+  ifnot var progress == 90 -> end
+  set progress 95
+  end
+
+ism_wall_out:
+  tele 3480 9836 0
+  mes "You walk through."
+  end
+
+ism_wall_nothing:
+  mes "You see nothing interesting with this wall."
+  end
+
+ism_ladder_up:
+  mes "You climb the ladder out into the outside."
+  tele 3495 3465 0
+  mes "You emerge to the south of the 'Hair of the Dog' tavern in Canifis."
+  ifnot var progress == 95 -> end
+  set progress 97
+  end
+
+ism_trapdoor_down:
+  ifnot var progress >= 105 -> ism_trapdoor_locked
+  tele 3477 9845 0
+  mes "You open the trapdoor and find yourself in the inn basement."
+  end
+
+ism_trapdoor_locked:
+  mes "This trap door seems locked, you're not really sure where it would lead to."
+  end
+
+ism_stranger:
+  if var progress == 97 -> ism_stranger_complete
+  if var progress >= 70 & var progress < 97 -> ism_stranger_early
+  npc "I think we've been through this before haven't we?"
+  end
+
+ism_stranger_early:
+  npc "Hello friend. What can I do for you?"
+  player "Oh, sorry. I thought you were someone else."
+  end
+
+ism_stranger_complete:
+  npc "Hello friend. What can I do for you?"
+  player "Oh, sorry. I thought you were someone else."
+  npc "Who did you think I was?"
+  player "I thought you were that dirty murderer Vanstrom."
+  npc "Woah! It sounds like you've got a score to settle!"
+  player "I definitely have!"
+  complete
+  end

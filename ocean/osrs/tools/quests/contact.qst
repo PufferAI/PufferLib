@@ -1,0 +1,367 @@
+# Contact! Cache dbrow quest_contact (varbit contact = 3274, endstate 130, 1 QP, 7,000 Thieving XP,
+# Keris dagger, Combat lamp [2 x 7,000 combat XP], Sophanem bank and shops via contact_people_vis = 1).
+# Prereqs: Icthlarin's Little Helper, Prince Ali Rescue.
+# Sources: OSRS Wiki Contact! / Quick guide, osrs-dumps rev 241 varbit/npc/loc/obj configs.
+
+quest quest_contact
+reward contact_lantern 1
+world coins
+
+area ct_sophanem_gate 3280 2810 3298 2826 0
+area ct_boss_cave 2258 4305 2292 4328 0
+
+on talk contact_jex -> ct_jex
+on oploc contact_ug_boss_ladder "Climb-down" -> ct_boss_ladder_down
+on oploc contact_boss_ug_ladder "Climb-up" -> ct_boss_ladder_up
+on oploc contact_ug_ladder_top_twofloors "Climb-down" -> ct_maze_down
+on oploc contact_ug_ladder_twofloors "Climb-up" -> ct_maze_up
+on oploc contact_dead_body_kaleef_vis "Search" -> ct_kaleef_body
+on opheld contact_kaleef_scroll "Read" -> ct_read_scroll
+on talk contact_maisa ap -> ct_maisa
+on enter ct_boss_cave -> ct_enter_boss_cave
+on kill contact_scarab_boss -> ct_boss_kill
+on opheld contact_lantern "Rub" -> ct_lamp_rub
+
+# ---------- High Priest (branched from ilh_high_priest) ----------
+
+ct_high_priest:
+  if status quest_contact done -> bcs_high_priest
+  if var progress == 120 -> ct_hp_complete
+  if var progress >= 20 -> ct_hp_progress
+  ifnot status quest_princealirescue done -> ct_hp_need_prince
+  npc "Thank you again for saving Sophanem. Yet a new trouble looms: the gates of Menaphos remain barred, and we have lost all contact with our sister city. Would you investigate for me?"
+  menu
+    "Sounds like a quest for me; I can't turn that down!" -> ct_hp_accept
+    "Maybe later." -> end
+
+ct_hp_need_prince:
+  npc "Thank you again for aiding Sophanem. Return when you have earned the trust of Al Kharid by rescuing Prince Ali."
+  end
+
+ct_hp_accept:
+  player "Sounds like a quest for me; I can't turn that down!"
+  npc "Good. The Menaphite guards refuse to speak to us at the wall."
+  menu
+    "What happened to the people of Menaphos?" -> ct_hp_accept_more
+    "Why is Sophanem still quarantined?" -> ct_hp_accept_more
+    "Who guards the bridge?" -> ct_hp_accept_more
+    "Is there any way into Menaphos from below?" -> ct_hp_below
+
+ct_hp_accept_more:
+  npc "Nobody knows for sure. Perhaps there is another way in."
+  goto ct_hp_accept
+
+ct_hp_below:
+  player "Is there any way into Menaphos from below?"
+  set progress 20
+  npc "Ah, the tunnels beneath the north-eastern temple! Speak to Jex by the building in the north-east of Sophanem; he guards the entrance to the dungeon."
+  end
+
+ct_hp_progress:
+  npc "Have you found a way to make contact with Menaphos through the tunnels beneath the north-eastern building?"
+  end
+
+ct_hp_complete:
+  player "Osman and I defeated the Giant Scarab in the tunnels beneath Sophanem, and he has established contact with Maisa in Menaphos."
+  npc "Praise Icthlarin! With the tunnels cleared and Menaphos reached, the curse on Sophanem lifts and our people can return to the streets and markets. Take this combat lamp as our reward!"
+  set contact_people_vis 1
+  set contact_maisa_invis 1
+  complete
+  end
+
+# ---------- Jex ----------
+
+ct_jex:
+  if status quest_contact done -> ct_jex_done
+  if var progress >= 30 -> ct_jex_after
+  ifnot var progress == 20 -> ct_jex_idle
+  npc "Who goes there? The High Priest warned me someone might be looking into the tunnels."
+  menu
+    "Never mind." -> end
+    "Better get down there." -> ct_jex_down
+
+ct_jex_idle:
+  npc "Stay clear of the temple basement; scabarites prowl the tunnels below."
+  end
+
+ct_jex_down:
+  player "Better get down there."
+  set progress 30
+  npc "Go right ahead through the doors behind me and climb down the ladder, then down into the labyrinth. Watch your step!"
+  end
+
+ct_jex_after:
+  npc "Be careful down in the labyrinth. The deepest ladder lies to the south-west."
+  end
+
+ct_jex_done:
+  npc "Now that the Giant Scarab is gone, the bank down in the basement is open for business!"
+  end
+
+# ---------- Sophanem Dungeon ladders ----------
+
+ct_maze_down:
+  tele_rel 0 0 -2
+  end
+
+ct_maze_up:
+  tele_rel 0 0 2
+  end
+
+ct_boss_ladder_down:
+  ifnot var progress >= 30 -> ct_ladder_blocked
+  mes "You climb down the ladder into the deepest cavern beneath Sophanem."
+  tele 2296 4297 0
+  end
+
+ct_ladder_blocked:
+  mes "It looks far too dangerous to climb down there without reason."
+  end
+
+ct_boss_ladder_up:
+  mes "You climb back up to the labyrinth."
+  tele 2116 4364 2
+  end
+
+# ---------- Kaleef's body, Parchment, Maisa ----------
+
+ct_kaleef_body:
+  ifnot var progress >= 30 -> ct_kaleef_nothing
+  if var progress >= 60 -> ct_kaleef_nothing
+  if owns contact_kaleef_scroll -> ct_kaleef_already
+  ifnot slots >= 1 -> ct_inv_full
+  give contact_kaleef_scroll 1
+  if var progress == 30 -> ct_kaleef_advance
+  mes "You search Kaleef's body and recover another parchment."
+  end
+
+ct_kaleef_advance:
+  set progress 40
+  mes "You search Kaleef's body and find a bloodstained parchment. Read it to learn what happened."
+  end
+
+ct_kaleef_already:
+  mes "You already have Kaleef's parchment."
+  end
+
+ct_kaleef_nothing:
+  mes "You find nothing else on Kaleef's body."
+  end
+
+ct_read_scroll:
+  mesbox "The parchment bears Osman's seal: Kaleef was sent to meet an Al Kharid agent named Maisa across the chasm to the west, on the Menaphos side of the cavern."
+  ifnot var progress == 40 -> end
+  set progress 50
+  end
+
+ct_maisa_ap:
+  aprange 10
+  end
+
+ct_maisa:
+  ifnot near 10 -> ct_maisa_ap
+  if var progress >= 60 -> ct_maisa_done
+  ifnot var progress == 50 -> ct_maisa_who
+  npc "Hold it! Who are you, and what happened to Kaleef?"
+  player "Kaleef was killed by the creatures down here. I found Osman's parchment on him."
+  npc "If you truly work for Osman, prove it. Where did Osman's agent help rescue Prince Ali?"
+  menu
+    "Al Kharid" -> ct_maisa_wrong
+    "Draynor Village" -> ct_maisa_q2
+    "Lumbridge" -> ct_maisa_wrong
+
+ct_maisa_who:
+  npc "Stay back across the chasm! I speak only to Osman's couriers."
+  end
+
+ct_maisa_wrong:
+  npc "Wrong! Come back when you know Osman's operation."
+  end
+
+ct_maisa_q2:
+  player "Draynor Village."
+  npc "Correct. One more question: what is the name of Osman's daughter?"
+  menu
+    "Hassan" -> ct_maisa_wrong
+    "Jamila" -> ct_maisa_wrong
+    "Leela" -> ct_maisa_pass
+
+ct_maisa_pass:
+  player "Leela."
+  set progress 60
+  take contact_kaleef_scroll all
+  npc "You really are with Osman! Tell Osman in Al Kharid that Menaphos is completely sealed off and something monstrous lurks in these tunnels."
+  end
+
+ct_maisa_done:
+  npc "Hurry back to Osman in Al Kharid and tell him what you found."
+  end
+
+# ---------- Osman (branched from pa_osman in prince_ali_rescue.qst) ----------
+
+ct_osman:
+  if in ct_boss_cave -> ct_osman_cave
+  if in ct_sophanem_gate -> ct_osman_gate
+  if status quest_contact done -> ct_osman_reclaim
+  if var progress == 60 -> ct_osman_alkharid
+  if var progress >= 70 -> ct_osman_waiting
+  npc "Good day, friend. Al Kharid remains in your debt for rescuing Prince Ali."
+  end
+
+ct_osman_alkharid:
+  npc "What brings you back to Al Kharid?"
+  menu
+    "Nothing right now." -> end
+    "I want to talk to you about Sophanem" -> ct_osman_sophanem
+
+ct_osman_sophanem:
+  player "I want to talk to you about Sophanem."
+  npc "My agent Kaleef never returned from there. Why should Al Kharid care about a plague-ridden city?"
+  menu
+    "Because it is the right thing to do." -> ct_osman_wrong
+    "There is treasure beneath Sophanem." -> ct_osman_wrong
+    "It would drive a wedge between the Menaphite cities." -> ct_osman_wedge
+
+ct_osman_wrong:
+  npc "That is not reason enough for Al Kharid to intervene. Think politically."
+  end
+
+ct_osman_wedge:
+  player "It would drive a wedge between the Menaphite cities."
+  set progress 70
+  npc "Sharp thinking. Keeping Menaphos and Sophanem divided serves Al Kharid well. Meet me just outside the northern gates of Sophanem."
+  end
+
+ct_osman_waiting:
+  npc "Meet me outside the northern gates of Sophanem, or down in the cavern."
+  end
+
+ct_osman_gate:
+  ifnot var progress == 70 -> ct_osman_gate_done
+  npc "Here we are outside Sophanem. How do you propose we get past these guards into the tunnels?"
+  menu
+    "We could fight our way in." -> ct_osman_gate_wrong
+    "We could bribe the guards." -> ct_osman_gate_wrong
+    "I know of a secret entrance to the north." -> ct_osman_gate_secret
+
+ct_osman_gate_wrong:
+  npc "Too noisy. Surely you know a quieter way into the city?"
+  end
+
+ct_osman_gate_secret:
+  player "I know of a secret entrance to the north."
+  set progress 90
+  npc "Clever. I will slip past Jex and meet you at the bottom of the tunnels. Be prepared for a fight!"
+  end
+
+ct_osman_gate_done:
+  npc "Head into the tunnels beneath Sophanem and meet me at the bottom."
+  end
+
+# ---------- Giant Scarab boss fight ----------
+
+ct_enter_boss_cave:
+  ifnot var progress == 90 -> end
+  if npc_near contact_scarab_boss 40 -> end
+  spawn contact_scarab_boss 2278 4318 0
+  mes "A massive Giant Scarab erupts from the sand to block your path!"
+  end
+
+ct_boss_kill:
+  ifnot var progress == 90 -> end
+  set progress 110
+  mes "The Giant Scarab collapses! Speak to Osman here in the cavern."
+  end
+
+ct_osman_cave:
+  if var progress == 120 -> ct_osman_cave_done
+  ifnot var progress == 110 -> ct_osman_cave_wait
+  ifnot slots >= 1 -> ct_inv_full
+  npc "Impressive work bringing down that Giant Scarab! With it gone, I can re-establish our intelligence line into Menaphos."
+  give contact_keris 1
+  set progress 120
+  npc "Take this Keris dagger as a token of Al Kharid's gratitude. Return to the High Priest of Sophanem and tell him the tunnels are safe."
+  end
+
+ct_osman_cave_wait:
+  npc "Finish off the Giant Scarab first!"
+  end
+
+ct_osman_cave_done:
+  npc "Report back to the High Priest in Sophanem."
+  end
+
+ct_osman_reclaim:
+  if owns contact_keris -> ct_osman_done
+  npc "Lost your Keris? I can get you another, for a 20,000 coin fee."
+  ifnot has coins 20000 -> ct_osman_reclaim_poor
+  ifnot slots >= 1 -> ct_inv_full
+  menu "Pay 20,000 coins for a Keris?"
+    "Yes, I'll pay 20,000 coins." -> ct_osman_reclaim_buy
+    "No thanks." -> end
+
+ct_osman_reclaim_buy:
+  take coins 20000
+  give contact_keris 1
+  npc "Here, take another Keris."
+  end
+
+ct_osman_reclaim_poor:
+  player "I don't have that much money on me."
+  npc "Return when you have 20,000 coins."
+  end
+
+ct_osman_done:
+  npc "Our contact in Menaphos is secure, thanks to you."
+  end
+
+# ---------- Combat lamp (2 x 7,000 XP) ----------
+
+ct_lamp_rub:
+  if var contact_used_reward_lamp >= 2 -> ct_lamp_empty
+  mesbox "Choose a combat skill to receive 7,000 experience."
+  menu "Select a combat skill"
+    "Attack" -> ct_lamp_att
+    "Strength" -> ct_lamp_str
+    "Defence" -> ct_lamp_def
+    "Ranged" -> ct_lamp_rng
+    "Magic" -> ct_lamp_mag
+
+ct_lamp_att:
+  xp attack 7000
+  goto ct_lamp_tick
+
+ct_lamp_str:
+  xp strength 7000
+  goto ct_lamp_tick
+
+ct_lamp_def:
+  xp defence 7000
+  goto ct_lamp_tick
+
+ct_lamp_rng:
+  xp ranged 7000
+  goto ct_lamp_tick
+
+ct_lamp_mag:
+  xp magic 7000
+  goto ct_lamp_tick
+
+ct_lamp_tick:
+  add contact_used_reward_lamp 1
+  if var contact_used_reward_lamp >= 2 -> ct_lamp_finish
+  mes "The combat lamp still has one charge remaining."
+  end
+
+ct_lamp_finish:
+  take contact_lantern 1
+  mes "The combat lamp fades away, its power spent."
+  end
+
+ct_lamp_empty:
+  take contact_lantern 1
+  end
+
+ct_inv_full:
+  mes "You don't have enough inventory space."
+  end

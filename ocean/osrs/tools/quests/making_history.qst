@@ -1,0 +1,502 @@
+# Making History. Cache dbrow quest_makinghistory (varbit makinghistory_prog = 1383, bits 0-2, endstate 4, 3 QP, 1,000 Crafting XP,
+# 1,000 Prayer XP; plus 750 coins and Enchanted key). Prerequisites: Priest in Peril, The Restless Ghost.
+# Cache varbits (basevar makinghistory): makinghistory_prog (0..4), makinghistory_trader_prog (0..4), makinghistory_warr_prog (0..3),
+# makinghistory_ghost_prog (0..4), makinghistory_melina_pres (0..1), makinghistory_droalak_pres (0..1), makinghistory_objloc (0..1).
+# Sources: OSRS Wiki Making History / Quick guide, osrs-dumps rev 241 varbit/npc/obj/loc configs.
+quest quest_makinghistory
+reward coins 750
+
+world spade strung_sapphire_amulet amulet_of_ghostspeak amulet_of_ghostspeak_enchanted
+
+area mh_dig_spot 2438 3135 2446 3143 0
+area mh_dig_warm 2425 3120 2460 3155 0
+
+on talk silver_merchant_ardougne -> mh_erin
+on talk makinghistory_droalak -> mh_droalak
+on opnpc makinghistory_melina "Talk-To" -> mh_melina
+on usenpc strung_sapphire_amulet makinghistory_melina -> mh_melina
+on talk makinghistory_blanin -> mh_blanin
+on talk makinghistory_dron -> mh_dron
+on useheld makinghistory_key makinghistory_chest -> mh_open_chest
+on opheld makinghistory_key "Feel" -> mh_feel_key
+on opheld makinghistory_journal "Read" -> mh_read_journal
+on opheld makinghistory_scroll1 "Read" -> mh_read_scroll
+
+# ---------- Jorral (reached from slug_menace.qst smn_jorral) ----------
+
+mh_jorral_main:
+  if var progress >= 4 -> mh_jorral_done
+  if var progress == 3 -> mh_jorral_finish
+  if var progress == 2 -> mh_jorral_lathas_remind
+  if var progress == 1 -> mh_jorral_report
+  ifnot status quest_priestinperil done -> mh_jorral_reqs
+  ifnot status quest_restlessghost done -> mh_jorral_reqs
+  npc "Hello there, traveller. I am Jorral, keeper of this outpost. I fear its days may be numbered unless someone uncovers its true history."
+  menu
+    "Tell me more." -> mh_jorral_more
+    "I'm busy right now." -> end
+
+mh_jorral_reqs:
+  npc "Hello there, traveller. I am Jorral, keeper of this outpost and foremost historian in the world. Return once you have completed Priest in Peril and The Restless Ghost if you wish to help preserve this place."
+  end
+
+mh_jorral_more:
+  player "Tell me more."
+  npc "King Lathas plans to tear down this ancient outpost! I know it played a vital role in Kandarin's history, but I need solid evidence to convince him to spare it."
+  npc "Three people may hold the missing pieces: Erin the Silver Merchant in East Ardougne, a ghost named Droalak in Port Phasmatys, and a fierce warrior called Dron in Rellekka. Will you help me?"
+  menu
+    "Ok, I'll make a stand for history!" -> mh_jorral_accept
+    "No thanks." -> end
+
+mh_jorral_accept:
+  player "Ok, I'll make a stand for history!"
+  set progress 1
+  npc "Splendid! Speak with Erin the Silver Merchant in East Ardougne market, Droalak in Port Phasmatys, and Dron in Rellekka in any order, then bring me everything you uncover."
+  end
+
+mh_jorral_report:
+  if var makinghistory_trader_prog == 3 & has makinghistory_journal -> mh_jorral_take_journal
+  goto mh_jorral_chk_scroll
+
+mh_jorral_take_journal:
+  take makinghistory_journal 1
+  set makinghistory_trader_prog 4
+  player "I found Drozal's journal buried north of Castle Wars!"
+  npc "Remarkable! This journal tells of the ancient trade routes passing right through this outpost!"
+  goto mh_jorral_chk_scroll
+
+mh_jorral_chk_scroll:
+  if var makinghistory_ghost_prog == 3 & has makinghistory_scroll1 -> mh_jorral_take_scroll
+  goto mh_jorral_chk_dron
+
+mh_jorral_take_scroll:
+  take makinghistory_scroll1 1
+  set makinghistory_ghost_prog 4
+  player "Droalak the ghost gave me this scroll about the outpost's timeline."
+  npc "Astounding! A firsthand timeline from the outpost's earliest days!"
+  goto mh_jorral_chk_dron
+
+mh_jorral_chk_dron:
+  if var makinghistory_warr_prog == 2 -> mh_jorral_take_dron
+  goto mh_jorral_chk_all
+
+mh_jorral_take_dron:
+  set makinghistory_warr_prog 3
+  player "Dron told me how two friends fought here for Saradomin and Zamorak before choosing peace under Guthix, later founding Ardougne's rule and market."
+  npc "What an extraordinary tale! That ties the entire history together!"
+  goto mh_jorral_chk_all
+
+mh_jorral_chk_all:
+  ifnot var makinghistory_trader_prog == 4 -> mh_jorral_need_more
+  ifnot var makinghistory_ghost_prog == 4 -> mh_jorral_need_more
+  ifnot var makinghistory_warr_prog == 3 -> mh_jorral_need_more
+  ifnot slots >= 1 -> mh_inv_full
+  give makinghistory_letter1 1
+  set progress 2
+  objbox makinghistory_letter1 "Jorral hands you a sealed letter to King Lathas."
+  npc "We have everything! Please take this letter to King Lathas upstairs in East Ardougne Castle so he will spare the outpost."
+  end
+
+mh_jorral_need_more:
+  npc "Please bring me all three pieces of history: Drozal's journal from Erin the Silver Merchant's lead, Droalak's scroll from Port Phasmatys, and Dron's tale from Rellekka."
+  end
+
+mh_jorral_lathas_remind:
+  ifnot owns makinghistory_letter1 -> mh_jorral_reissue_letter
+  npc "Please deliver my letter to King Lathas upstairs in East Ardougne Castle."
+  end
+
+mh_jorral_reissue_letter:
+  ifnot slots >= 1 -> mh_inv_full
+  give makinghistory_letter1 1
+  objbox makinghistory_letter1 "Jorral hands you another letter to King Lathas."
+  end
+
+mh_jorral_finish:
+  ifnot has makinghistory_letter2 -> mh_jorral_need_reply
+  ifnot slots >= 1 -> mh_inv_full
+  player "I spoke to King Lathas. Here is his reply!"
+  take makinghistory_letter2 1
+  npc "Let me read this... Oh, joyous day! King Lathas has decreed that the outpost shall be preserved and converted into a museum!"
+  npc "Thank you so much for your help! Please take these coins, and keep the enchanted key with Erin's blessing."
+  set makinghistory_objloc 1
+  complete
+  end
+
+mh_jorral_need_reply:
+  npc "Did King Lathas give you a reply? Bring me his letter so I can rest easy!"
+  end
+
+mh_jorral_done:
+  npc "Welcome to my outpost museum! Thanks to you, history lives on."
+  end
+
+mh_inv_full:
+  npc "You don't have enough space in your inventory."
+  end
+
+# ---------- Segment 1: Erin the Silver Merchant, Enchanted Key & Chest ----------
+
+mh_erin:
+  if var progress >= 1 -> mh_erin_menu
+  npc "Silver! Silver! Best prices for buying and selling in all Kandarin!"
+  menu
+    "Yes please." -> mh_erin_shop
+    "No, thank you." -> end
+
+mh_erin_menu:
+  npc "Silver! Silver! Best prices for buying and selling in all Kandarin!"
+  menu
+    "Yes please." -> mh_erin_shop
+    "Ask about the outpost." -> mh_erin_outpost
+    "No, thank you." -> end
+
+mh_erin_shop:
+  openshop 3
+  end
+
+mh_erin_outpost:
+  player "Can you tell me about the outpost north-west of West Ardougne?"
+  if var makinghistory_trader_prog == 0 & var progress == 1 -> mh_erin_give_key
+  ifnot owns makinghistory_key -> mh_erin_reclaim_key
+  npc "Take that enchanted key north of Castle Wars and dig when it feels steaming hot. My great-grandfather Drozal buried his chest there."
+  end
+
+mh_erin_give_key:
+  ifnot slots >= 1 -> mh_inv_full
+  npc "Ah, my great-grandfather Drozal traded at that outpost! He buried a chest holding his journal north of Castle Wars. Take this enchanted key; it warms up as you get closer to the chest."
+  give makinghistory_key 1
+  set makinghistory_trader_prog 1
+  objbox makinghistory_key "Erin hands you an enchanted key."
+  end
+
+mh_erin_reclaim_key:
+  ifnot slots >= 1 -> mh_inv_full
+  give makinghistory_key 1
+  objbox makinghistory_key "Erin lends you another enchanted key."
+  end
+
+mh_feel_key:
+  if var makinghistory_trader_prog >= 4 -> mh_feel_delivered
+  if var makinghistory_trader_prog == 3 -> mh_feel_journal
+  if var makinghistory_trader_prog == 2 -> mh_feel_chest
+  if in mh_dig_spot -> mh_feel_steaming
+  if in mh_dig_warm -> mh_feel_hot
+  mes "The key feels cool. Search north of Castle Wars."
+  end
+
+mh_feel_steaming:
+  mes "The key is steaming! Dig here with a spade!"
+  end
+
+mh_feel_hot:
+  mes "The key is very hot. You are close to the buried chest!"
+  end
+
+mh_feel_chest:
+  mes "You have already found the chest."
+  end
+
+mh_feel_journal:
+  mes "You have already found the journal."
+  end
+
+mh_feel_delivered:
+  mes "You've already delivered the journal."
+  end
+
+mh_dig:
+  ifnot in mh_dig_spot -> ds2_mory_dig
+  ifnot var progress == 1 -> end
+  ifnot has makinghistory_key -> end
+  if var makinghistory_trader_prog == 1 -> mh_dig_chest
+  if var makinghistory_trader_prog == 2 -> mh_dig_recheck
+  end
+
+mh_dig_recheck:
+  if owns makinghistory_chest -> end
+  if owns makinghistory_journal -> end
+  goto mh_dig_chest
+
+mh_dig_chest:
+  ifnot slots >= 1 -> mh_dig_full
+  delay 2
+  give makinghistory_chest 1
+  set makinghistory_trader_prog 2
+  objbox makinghistory_chest "You dig up a dirty chest!"
+  end
+
+mh_dig_full:
+  mes "You need a free inventory space to dig up the chest."
+  end
+
+mh_open_chest:
+  take makinghistory_chest 1
+  give makinghistory_journal 1
+  set makinghistory_trader_prog 3
+  objbox makinghistory_journal "You unlock the chest with the enchanted key and take Drozal's journal."
+  end
+
+mh_read_journal:
+  mesbox "Drozal's Journal: A detailed account of the merchants and travellers who sheltered at the Ardougne Outpost generations ago."
+  end
+
+# ---------- Segment 2: Droalak & Melina in Port Phasmatys ----------
+
+mh_droalak:
+  if worn amulet_of_ghostspeak -> mh_droalak_speak
+  if worn amulet_of_ghostspeak_enchanted -> mh_droalak_speak
+  npc "Wooo wooo wooo..."
+  mes "You cannot understand the ghost without wearing a Ghostspeak amulet."
+  end
+
+mh_droalak_speak:
+  if var progress >= 4 -> mh_droalak_peace
+  if var progress != 1 -> mh_droalak_idle
+  if var makinghistory_ghost_prog == 0 -> mh_droalak_ask
+  if var makinghistory_ghost_prog == 1 -> mh_droalak_wait
+  if var makinghistory_ghost_prog == 2 -> mh_droalak_scroll
+  if var makinghistory_ghost_prog == 3 -> mh_droalak_has_scroll
+  npc "Take my scroll to Jorral at the outpost."
+  end
+
+mh_droalak_has_scroll:
+  ifnot owns makinghistory_scroll1 -> mh_droalak_reclaim
+  npc "Take my scroll to Jorral at the outpost."
+  end
+
+mh_droalak_idle:
+  npc "Leave me to my sorrow, mortal..."
+  end
+
+mh_droalak_ask:
+  player "Hello, I'm researching the history of the outpost near Ardougne. Jorral sent me."
+  npc "Ah, that outpost... I have a scroll detailing its full timeline, but my wife Melina cannot rest until she receives a token of my love."
+  npc "Please bring a strung sapphire amulet to Melina in the building east of the general store, then return to me."
+  set makinghistory_ghost_prog 1
+  end
+
+mh_droalak_wait:
+  npc "Please give a strung sapphire amulet to my wife Melina in the building east of the general store."
+  end
+
+mh_droalak_scroll:
+  ifnot slots >= 1 -> mh_inv_full
+  player "I gave the sapphire amulet to Melina. She smiled and passed on in peace."
+  npc "Thank you, kind adventurer! As promised, take this scroll of the outpost's history to Jorral."
+  give makinghistory_scroll1 1
+  set makinghistory_ghost_prog 3
+  objbox makinghistory_scroll1 "Droalak hands you a scroll."
+  end
+
+mh_droalak_reclaim:
+  ifnot slots >= 1 -> mh_inv_full
+  give makinghistory_scroll1 1
+  objbox makinghistory_scroll1 "Droalak hands you another copy of the scroll."
+  end
+
+mh_droalak_peace:
+  player "I delivered your scroll to Jorral, Droalak. The outpost has been saved!"
+  npc "Then my work here is done... I can finally join Melina in peace. Farewell, friend."
+  set makinghistory_droalak_pres 1
+  end
+
+mh_read_scroll:
+  mesbox "Scroll: A timeline of the Outpost from the Fourth Age through the Fifth Age."
+  end
+
+mh_melina:
+  if worn amulet_of_ghostspeak -> mh_melina_speak
+  if worn amulet_of_ghostspeak_enchanted -> mh_melina_speak
+  npc "Wooo wooo wooo..."
+  mes "You cannot understand the ghost without wearing a Ghostspeak amulet."
+  end
+
+mh_melina_speak:
+  ifnot var progress == 1 & var makinghistory_ghost_prog == 1 -> mh_melina_idle
+  ifnot has strung_sapphire_amulet -> mh_melina_need_amulet
+  player "Your husband Droalak asked me to give you this sapphire amulet."
+  take strung_sapphire_amulet 1
+  set makinghistory_ghost_prog 2
+  npc "Oh! He truly does still care for me! Thank you so much, traveller. Tell Droalak I am finally at peace..."
+  set makinghistory_melina_pres 1
+  mes "Melina smiles and fades away peacefully."
+  end
+
+mh_melina_idle:
+  npc "Oh, Droalak... why did you leave me here alone?"
+  end
+
+mh_melina_need_amulet:
+  npc "Did Droalak send you? He always promised me a sapphire amulet..."
+  end
+
+# ---------- Segment 3: Blanin & Dron in Rellekka ----------
+
+mh_blanin:
+  ifnot var progress == 1 -> mh_blanin_idle
+  if var makinghistory_warr_prog == 0 -> mh_blanin_intro
+  npc "Remember: Dron uses an iron mace, eats rats for breakfast, kittens for lunch, bunnies for tea, drinks red spider blood, is 36 years 8 months old, studies the Fifth and Fourth ages, lives on the North East side of town, his brother is Blanin, and his cat is Fluffy."
+  end
+
+mh_blanin_idle:
+  npc "Greetings, outerlander. My brother Dron is the fiercest warrior in Rellekka!"
+  end
+
+mh_blanin_intro:
+  player "I need to ask your brother Dron about the history of the outpost near Ardougne."
+  npc "Dron won't talk to just anyone! You must flatter him and prove you know all about him."
+  npc "He wields an iron mace, eats rats for breakfast, kittens for lunch, and bunnies for tea, drinks red spider blood, is 36 years and 8 months old, studies the Fifth and Fourth ages, lives on the North East side of town, has a brother named Blanin, and a pet cat named Fluffy."
+  set makinghistory_warr_prog 1
+  end
+
+mh_dron:
+  ifnot var progress == 1 -> mh_dron_idle
+  if var makinghistory_warr_prog >= 2 -> mh_dron_done
+  if var makinghistory_warr_prog == 0 -> mh_dron_go_blanin
+  npc "What do you want, weakling?"
+  menu
+    "Nothing, sorry." -> end
+    "Are you Dron?" -> mh_dron_wrong
+    "I'm after important answers." -> mh_dron_q0
+
+mh_dron_idle:
+  npc "Out of my way! I have battles to prepare for!"
+  end
+
+mh_dron_go_blanin:
+  npc "I don't talk to strangers who don't even know who I am! Go ask my brother Blanin if you want to learn about the great Dron."
+  end
+
+mh_dron_done:
+  npc "I already told you the story of the two friends at the outpost. Go tell Jorral!"
+  end
+
+mh_dron_wrong:
+  npc "Wrong! Stop wasting my time!"
+  end
+
+mh_dron_q0:
+  player "I'm after important answers."
+  npc "And why should I answer you?"
+  menu
+    "Because Jorral sent me." -> mh_dron_wrong
+    "Why, you're the famous warrior Dron!" -> mh_dron_q1
+
+mh_dron_q1:
+  player "Why, you're the famous warrior Dron!"
+  npc "Hmph! Prove it! What weapon do I wield in battle?"
+  menu
+    "A steel sword" -> mh_dron_wrong
+    "An iron mace" -> mh_dron_q2
+    "A bronze battleaxe" -> mh_dron_wrong
+
+mh_dron_q2:
+  npc "When do I eat rats?"
+  menu
+    "Breakfast" -> mh_dron_q3
+    "Lunch" -> mh_dron_wrong
+    "Dinner" -> mh_dron_wrong
+
+mh_dron_q3:
+  npc "When do I eat kittens?"
+  menu
+    "Breakfast" -> mh_dron_wrong
+    "Lunch" -> mh_dron_q4
+    "Tea" -> mh_dron_wrong
+
+mh_dron_q4:
+  npc "What do I eat for tea?"
+  menu
+    "Bunnies" -> mh_dron_q5
+    "Chickens" -> mh_dron_wrong
+    "Rats" -> mh_dron_wrong
+
+mh_dron_q5:
+  npc "What colour spider blood is my favourite drink?"
+  menu
+    "Blue" -> mh_dron_wrong
+    "Red" -> mh_dron_q6
+    "Green" -> mh_dron_wrong
+
+mh_dron_q6:
+  npc "How many years old am I?"
+  menu
+    "26" -> mh_dron_wrong
+    "36" -> mh_dron_q7
+    "46" -> mh_dron_wrong
+
+mh_dron_q7:
+  npc "And how many months?"
+  menu
+    "8" -> mh_dron_q8
+    "6" -> mh_dron_wrong
+    "11" -> mh_dron_wrong
+
+mh_dron_q8:
+  npc "Which ages of history do I study?"
+  menu
+    "First and Second" -> mh_dron_wrong
+    "Third and Fourth" -> mh_dron_wrong
+    "Fifth and Fourth" -> mh_dron_q9
+
+mh_dron_q9:
+  npc "Where in Rellekka is my house?"
+  menu
+    "South West side of town" -> mh_dron_wrong
+    "Centre of town" -> mh_dron_wrong
+    "North East side of town" -> mh_dron_q10
+
+mh_dron_q10:
+  npc "What is my brother's name?"
+  menu
+    "Blanin" -> mh_dron_q11
+    "Brundt" -> mh_dron_wrong
+    "Peer" -> mh_dron_wrong
+
+mh_dron_q11:
+  npc "What is my pet cat's name?"
+  menu
+    "Fluffy" -> mh_dron_q12
+    "Bob" -> mh_dron_wrong
+    "Mittens" -> mh_dron_wrong
+
+mh_dron_q12:
+  npc "And what is five plus seven?"
+  menu
+    "12, but what does that have to do with anything?" -> mh_dron_pass
+    "11" -> mh_dron_wrong
+    "13" -> mh_dron_wrong
+
+mh_dron_pass:
+  player "12, but what does that have to do with anything?"
+  npc "Ha! You really do know the great Dron! Very well, listen to the tale of the outpost."
+  npc "Ages ago, two close friends met at that outpost on opposite sides of a war: one served Saradomin, the other Zamorak. Seeing the pointless ruin around them, both laid down their arms and swore to Guthix instead."
+  npc "In time, one became King of Ardougne and the other founded its great market. Tell Jorral that!"
+  set makinghistory_warr_prog 2
+  end
+
+# ---------- King Lathas (reached from biohazard.qst bio_lathas) ----------
+
+mh_lathas:
+  ifnot has makinghistory_letter1 -> mh_lathas_no_letter
+  ifnot slots >= 1 -> mh_inv_full
+  player "Your Majesty, I bring a letter from Jorral regarding the history of the Ardougne Outpost."
+  take makinghistory_letter1 1
+  npc "Let me see... Remarkable! I had no idea the outpost held such deep ties to the founding of Ardougne and the balance of our kingdom."
+  npc "I shall revoke the demolition order at once and grant Jorral permission to establish a museum there. Take this sealed reply back to him!"
+  give makinghistory_letter2 1
+  set progress 3
+  objbox makinghistory_letter2 "King Lathas hands you a sealed letter for Jorral."
+  end
+
+mh_lathas_no_letter:
+  npc "Jorral sent you about the outpost? Bring me his letter so I can read his findings."
+  end
+
+mh_lathas_post_check:
+  if owns makinghistory_letter2 -> bio_lathas_cont
+  ifnot slots >= 1 -> mh_inv_full
+  give makinghistory_letter2 1
+  objbox makinghistory_letter2 "King Lathas hands you another copy of his letter for Jorral."
+  end

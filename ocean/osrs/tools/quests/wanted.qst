@@ -1,0 +1,1320 @@
+# Wanted!. Sources: wiki Wanted!, Transcript:Wanted!, Commorb, Solus Dellagar, Black Knight (Wanted!),
+# White Knight Armoury, White equipment, Transcript:Sir Vyvin, and live cache configs (quest dbrow 157 quest_wanted,
+# varps 571 quest_wanted / 572 quest_wanted2, varbits 1051..1058 wanted_main..wanted_lord_d_exposition,
+# objs 6635 wanted_crystal_ball / 6636 wanted_solus_trophy / 6587..6633 white equipment,
+# npcs 4929 lord_daquarius / 4930 wanted_solus / 4931 wanted_savant / 4958 wanted_solus_fake_woman_base_config /
+# 4959 wanted_summoned_black_knight / 4962 wanted_solus_attackable / 4736 sir_vyvin).
+# Stages (wanted_main 0..11):
+# 0 unstarted, 1 accepted quest from Sir Tiffy, 2 heard Tiffy's ruse plan, 3 visited Sir Amik (declined squire or
+# accepted joke Asgarnian Ale squire loop), 4 Tiffy announced Solus crisis, 5 Sir Amik deputised player,
+# 6 bought/made Commorb from Tiffy, 7 contacted Savant (investigate Lord Daquarius + Varrock Chaos Temple Mage),
+# 8 deduced Canifis and chasing Solus across 7 stops (Canifis -> rand1/Camelot -> Champions' Guild -> rand2/Flames ->
+# Dorgeshuun Mines -> rand3/Black Knight -> Rune Essence Mine), 9 Solus cornered in Rune Essence Mine,
+# 10 Solus defeated (Solus's hat), 11 complete (1 QP, 5,000 Slayer XP, White equipment wear unlock, White Knight Armoury
+# at Sir Vyvin, +100 White Knight kill score).
+# Shared NPCs: Sir Tiffy Cashien and Sir Amik Varze hand off from recruitment_drive.qst; Varrock Chaos Temple Mage
+# hands off from enter_the_abyss.qst. Future hook: The Slug Menace (quest_slugmenace, Commorb v2, Proselyte armour)
+# plugs into rd_tiffy_jobs in recruitment_drive.qst after quest_wanted is done.
+quest quest_wanted
+unlock white_equipment quest_wanted
+wear white_equipment white_claws white_battleaxe white_dagger white_dagger_p white_dagger_p+ white_dagger_p++ white_halberd white_mace white_magic_staff white_sword white_longsword white_2h_sword white_scimitar white_warhammer
+wear white_equipment white_chainbody white_platebody white_armoured_boots white_med_helm white_full_helm white_platelegs white_plateskirt white_gloves white_sq_shield white_kiteshield
+
+world coins lawrune slayer_gem molten_glass asgarnian_ale blankrune blankrune_high greenmans_ale
+
+var wanted_step 3
+var wanted_loc 4
+var wanted_canifis_intro 1
+var wanted_kills 16
+
+export wanted_main wanted_main
+export wanted_step wanted_step
+export wanted_loc wanted_loc
+export wanted_kills wanted_kills
+
+objset wnt_initiate basic_tk_helm basic_tk_body basic_tk_legs
+
+area wnt_castle_0 2950 3325 2998 3355 0
+area wnt_castle_1 2950 3325 2998 3355 1
+area wnt_castle_2 2950 3325 2998 3355 2
+area wnt_taverley_bk 2882 9670 2930 9720 0
+area wnt_canifis 3470 3465 3520 3515 0
+area wnt_champions_guild 3184 3351 3198 3362 0
+area wnt_dorgeshuun 3305 9598 3335 9630 0
+area wnt_ess_mine 2880 4800 2945 4865 0
+
+area wnt_loc_yanille 2548 3074 2562 3086 0
+area wnt_loc_wiztower 3098 3150 3120 3172 0
+area wnt_loc_slayer 3405 3530 3455 3580 0
+area wnt_loc_goblin 2945 3495 2970 3520 0
+area wnt_loc_alkharid 3295 3202 3315 3222 0
+area wnt_loc_ardougne 2645 3288 2678 3320 0
+area wnt_loc_brimhaven 2788 3148 2806 3172 0
+area wnt_loc_grandtree 2455 3485 2478 3508 0
+area wnt_loc_castlewars 2432 3080 2450 3102 0
+area wnt_loc_rellekka 2620 3655 2675 3705 0
+area wnt_loc_draynor 3072 3238 3092 3258 0
+area wnt_loc_frogs 3205 9535 3245 9565 0
+area wnt_loc_scorpius 2455 3218 2476 3238 0
+area wnt_loc_mcgrubor 2625 3470 2675 3508 0
+area wnt_loc_musapoint 2905 3145 2945 3180 0
+
+on talk lord_daquarius -> wnt_daquarius
+on talk sir_vyvin -> wnt_vyvin
+on opheld wanted_crystal_ball "Scan" -> wnt_scan
+on opheld wanted_crystal_ball "Contact" -> wnt_contact
+on opheld wanted_crystal_ball "Playback" -> wnt_playback
+on opheld wanted_crystal_ball "Destroy" -> wnt_destroy
+on enter wnt_canifis -> wnt_canifis_enter
+on enter wnt_ess_mine -> wnt_ess_enter
+on kill black_knight -> wnt_bk_taverley_kill
+on kill black_knight_f -> wnt_bk_taverley_kill
+on kill wanted_summoned_black_knight -> wnt_summoned_bk_kill
+on kill wanted_solus_attackable -> wnt_solus_kill
+
+# ---------- Sir Tiffy Cashien (handed off from recruitment_drive.qst) ----------
+
+wnt_tiffy_start:
+  ifnot qp >= 32 -> rd_tiffy_jobs_wait
+  ifnot status quest_recruitmentdrive done -> rd_tiffy_jobs_wait
+  ifnot status quest_losttribe done -> rd_tiffy_jobs_wait
+  ifnot status quest_priestinperil done -> rd_tiffy_jobs_wait
+  ifnot status miniquest_entertheabyss done -> rd_tiffy_jobs_wait
+  player "Do you have any jobs for me yet?"
+  npc "Well old bean, looking at the old dossier we have on you here there seems to be a tiny problem, what?"
+  player "Problem? What problem? Er... and you have a dossier on me???"
+  npc "Well OF COURSE we have a dossier on you! We have a dossier on EVERYONE! It's our job, dontchaknow!"
+  player "Um... okay... So what's the problem?"
+  npc "Well now, seems we made a tiny blunder when we first contacted you to join the Temple Knights, what?"
+  npc "Entirely our own fault, could have been avoided and all that, but bit of a show-stopper, what?"
+  player "What is?"
+  npc "Well old bean, here's the thing; Only members of the White Knights may join the Temple Knights. By ancient decree, dontchaknow."
+  player "What? But I am a member of the White Knights! I went and did that stuff with the cabbage and the potion!"
+  player "And I've already done your stupid little mind test thing! You can't get rid of me that easily!"
+  npc "Calm yourself down old bean... We have no intention of 'getting rid of you', we are very keen on seeing you join us..."
+  player "Then what's the problem?"
+  npc "Well, it's like this: Although you have performed a mission on behalf of the White Knights, you were never actually working for them."
+  npc "Sadly, the fact that you have to serve as a Squire to a White Knight for a minimum period of five years before you can actually become one tends to put adventurers off joining, what?"
+  player "You want me to be a squire for five years?!?!"
+  npc "Haw Haw Haw! No, no, goodness me, no! I had a bit of a chat with Sir Vey, and we came up with a different solution to the problem. Assuming you're still interested of course."
+  menu "Start the Wanted! quest?"
+    "Yes." -> wnt_tiffy_accept
+    "No." -> wnt_tiffy_decline
+
+wnt_tiffy_accept:
+  player "I'm still up for joining the Temple Knights, I just don't really feel like spending five years running around shining people's boots for them."
+  set progress 1
+  npc "Haw Haw Haw! I quite understand, what? No, don't worry, we were doing a little research into the White Knight Charter, and found an interesting loophole, what?"
+  player "Loophole? What kind of loophole?"
+  npc "Well, you don't need to worry about the details, you just do as I tell you and it will all work out for us both, what?"
+  player "I guess... I don't really like blindly following orders though..."
+  goto wnt_tiffy_active
+
+wnt_tiffy_decline:
+  player "No, to be honest I'm getting sick of all these excuses and procrastination."
+  npc "Well, sorry to hear you say that old bean, but I can't hold it against you. Was there anything you wanted?"
+  goto rd_tiffy_done_menu
+
+wnt_tiffy_active:
+  menu "Select an option"
+    "Ask about the Wanted! Quest" -> wnt_tiffy_quest
+    "Ask about buying armour." -> rd_tiffy_shop
+    "Can I switch respawns, please?" -> rd_tiffy_respawn
+    "Goodbye." -> rd_tiffy_bye
+
+wnt_tiffy_quest:
+  if var progress == 1 -> wnt_tiffy_plan
+  if var progress == 2 -> wnt_tiffy_remind_plan
+  if var progress == 3 -> wnt_tiffy_crisis
+  if var progress == 4 -> wnt_tiffy_remind_amik
+  if var progress == 5 -> wnt_tiffy_orb_start
+  if var progress == 10 -> wnt_tiffy_after_solus
+  ifnot owns wanted_crystal_ball -> wnt_tiffy_replace_orb
+  player "Hi Tiffy. What am I supposed to be doing again?"
+  npc "You are hunting for Solus Dellagar, the evil criminal mastermind."
+  npc "I suggest you contact Savant through your CommOrb and see if she can send you any relevant information about your assignment."
+  end
+
+wnt_tiffy_plan:
+  player "So what exactly do you want me to do?"
+  set progress 2
+  npc "Well now, it's really very simple. I want you to go to Sir Amik, tell him that you have decided to not join the Temple Knights, and that you have decided to become a White Knight instead."
+  npc "He will then offer you to join as a squire; You will then decline his offer, and ask if you can be deputised instead."
+  player "Okaaaay...."
+  npc "If you run into any problems with that, come and see me."
+  goto wnt_tiffy_plan_menu
+
+wnt_tiffy_plan_menu:
+  menu "Select an option"
+    "How will all that help?" -> wnt_tiffy_plan_help
+    "Do I really have to quit the Temple Knights?" -> wnt_tiffy_plan_quit
+    "What am I supposed to be doing again?" -> wnt_tiffy_remind_plan
+
+wnt_tiffy_plan_help:
+  player "I don't exactly understand how that will help me become a White Knight..."
+  npc "Many centuries ago, the founders of the White Knights added a clause to the founding charter allowing any citizen who performed an act for the White Knights to become deputised during a time of crisis."
+  npc "Once deputised, should you achieve some great feat while serving as a White Knight, you become eligible for a battlefield promotion and cannot be removed."
+  npc "All we really need to do is allow the old White Knights to handle a problem that we would normally deal with, and that should be a sufficient crisis to allow you to be deputised, dontchaknow."
+  goto wnt_tiffy_plan_menu
+
+wnt_tiffy_plan_quit:
+  player "But... Do I really need to quit the Temple Knights?"
+  npc "Haw Haw Haw! No, not at all, this is merely a ruse; Sir Amik will not deputise you unless he thinks that you are entirely unaffiliated with us."
+  goto wnt_tiffy_plan_menu
+
+wnt_tiffy_remind_plan:
+  player "What am I supposed to be doing again?"
+  npc "You are to go to Sir Amik Varze, leader of the White Knights of Falador, and tell him that you have decided not to join the Temple Knights."
+  npc "He will offer you the opportunity to become his squire, you are to decline, and ask if you can be deputised instead. If you run into any problems with that, come and see me."
+  player "Um, yeah, I think so..."
+  end
+
+wnt_tiffy_crisis:
+  if var wanted_joke_option == 1 -> wnt_tiffy_crisis_joke
+  player "Hello again Tiffy. I've just spoken to Amik, and he says he's fine for me to be deputised as a White Knight, there just needs to be a crisis first."
+  player "I assume you can arrange a small crisis for me?"
+  set progress 4
+  npc "Haw Haw Haw, fitting right in with the Temple Knight way of thinking, what?"
+  npc "Well, as a matter of fact, I will not have to organise anything, there is a particularly vicious and dangerous criminal currently at loose!"
+  npc "I have already notified Sir Amik through the usual channels, so just go and speak to him quickly, then pop back here and we'll get you equipped for the hunt, what?"
+  player "I guess... But this spy stuff is a lot more boring than it sounded at first..."
+  end
+
+wnt_tiffy_crisis_joke:
+  player "I did it Tiffy! I became Sir Amik's squire! That means in just five short years I can be a White Knight!"
+  npc "...What? I told you to decline!"
+  player "Yeeeesssssss.... But I thought it would be more fun to do this?"
+  set wanted_joke_option 0
+  set progress 4
+  npc "*sigh* Never mind, all is not lost, I have sent word to Amik that a dangerous criminal we once thought exiled is on the loose again, and that he should send all available White Knights to confront him."
+  npc "This should give him enough of a scare to deputise you immediately. Go and speak to Amik again, and then immediately come back here."
+  end
+
+wnt_tiffy_remind_amik:
+  player "Hi Tiffy. What am I supposed to be doing again?"
+  npc "Go and report to Sir Amik for 'orders'. You will be unsurprised to find out he will now be prepared to deputise you."
+  npc "After you have spoken to him return here immediately, your life will be at risk without our assistance, what?"
+  end
+
+wnt_tiffy_orb_start:
+  if var wanted_commorb_intel == 1 -> wnt_tiffy_orb_menu
+  player "Tiffy, it worked exactly to plan! Sir Amik deputised me to take care of this Solus Doolally dude, so let's go get him!"
+  npc "His name is Solus Dellagar, and honestly, he is one of the most dangerous men in Gielinor. He is quite, quite mad."
+  npc "Listen to me: You are under NO CIRCUMSTANCES to engage him directly in combat! You are to act as our agent and track him down, then we will send in a field recovery team."
+  player "Riiiiight... Any tips on how to find him?"
+  npc "Well old bean, we teach our operatives the value of their equipment by making them pay for it, what?"
+  npc "You have two choices here, you can either give me cash directly, and I will hand it over, or you can bring me the raw materials and I will make you one."
+  set wanted_commorb_intel 1
+  goto wnt_tiffy_orb_menu
+
+wnt_tiffy_orb_menu:
+  menu "What would you like to do?"
+    "Buy One" -> wnt_tiffy_orb_buy
+    "Have One Made" -> wnt_tiffy_orb_make
+
+wnt_tiffy_orb_buy:
+  ifnot slots >= 1 -> wnt_tiffy_orb_noroom
+  npc "It's 10,000 coins for the Temple Knight Communication Orb. You have that kind of money with you?"
+  ifnot has coins 10000 -> wnt_tiffy_orb_nomoney
+  menu "Select an option"
+    "YES" -> wnt_tiffy_orb_buy_confirm
+    "NO" -> wnt_tiffy_orb_buy_no
+
+wnt_tiffy_orb_buy_confirm:
+  player "Oh yeah, I got your money."
+  npc "Then you wish to purchase a Temple Knight Communication Orb?"
+  menu "Select an option"
+    "YES" -> wnt_tiffy_orb_buy_pay
+    "NO" -> wnt_tiffy_orb_cancel
+
+wnt_tiffy_orb_buy_pay:
+  ifnot has coins 10000 -> wnt_tiffy_orb_nomoney
+  ifnot slots >= 1 -> wnt_tiffy_orb_noroom
+  take coins 10000
+  goto wnt_tiffy_orb_give
+
+wnt_tiffy_orb_buy_no:
+  player "I don't have that kind of money with me..."
+  npc "Perhaps you would like to just bring me the components of it then, what?"
+  npc "Bring me one Law Rune, one Slayer Gem and one piece of Molten Glass and I will make you a Communication Orb."
+  end
+
+wnt_tiffy_orb_nomoney:
+  player "I don't have that kind of money with me..."
+  npc "Bring me 10,000 coins, or one Law Rune, one Slayer Gem and one piece of Molten Glass and I will make you a Communication Orb."
+  end
+
+wnt_tiffy_orb_make:
+  if has lawrune 1 & has slayer_gem 1 & has molten_glass 1 -> wnt_tiffy_orb_make_ready
+  npc "Bring me one Law Rune, one Slayer Gem and one piece of Molten Glass and I will make you a Communication Orb."
+  end
+
+wnt_tiffy_orb_make_ready:
+  player "I have all three components for you to make me a Communication Orb out of now Tiffy."
+  npc "Excellent! You wish me to make you one now then, what?"
+  menu "Select an option"
+    "Yes" -> wnt_tiffy_orb_make_do
+    "No" -> wnt_tiffy_orb_cancel
+
+wnt_tiffy_orb_make_do:
+  take lawrune 1
+  take slayer_gem 1
+  take molten_glass 1
+  goto wnt_tiffy_orb_give
+
+wnt_tiffy_orb_cancel:
+  player "Actually, no thanks."
+  npc "As you wish, what?"
+  end
+
+wnt_tiffy_orb_noroom:
+  npc "Well we in the Temple Knights have some specific equipment for situations such as this dontchaknow, but you'll need to free up some inventory space first!"
+  end
+
+wnt_tiffy_orb_give:
+  give wanted_crystal_ball 1
+  set progress 6
+  objbox wanted_crystal_ball "Sir Tiffy hands you a Commorb."
+  npc "Here, take this Communications Orb, or 'CommOrb' for short."
+  npc "Your information operative is known as Savant, I suggest you contact them using your CommOrb at your earliest convenience."
+  npc "They will be able to send you any useful data about Solus directly through it for your perusal, dontchaknow."
+  player "Okay, thanks Tiffy!"
+  end
+
+wnt_tiffy_replace_orb:
+  player "Hey Tiffy, I lost my CommOrb..."
+  ifnot slots >= 1 -> wnt_tiffy_orb_noroom
+  give wanted_crystal_ball 1
+  npc "Very careless of you, what? Here, take another, but be careful of this one!"
+  objbox wanted_crystal_ball "Sir Tiffy hands you a replacement Commorb."
+  end
+
+wnt_tiffy_after_solus:
+  player "I did it Tiffy! I brought Solus in for capture!"
+  npc "Had a little help doing it though, didn't you, what?"
+  player "Yes... But I did all the legwork..."
+  npc "Haw Haw Haw! That you did Initiate, that you did."
+  npc "Now take that hat of Solus over to Sir Amik, and we can begin to process your application form as a Temple Knight again, what?"
+  player "Okay Tiffy, I'll be back in a jiffy!"
+  end
+
+# ---------- Sir Amik Varze (handed off from recruitment_drive.qst) ----------
+
+wnt_amik:
+  if status quest_wanted done -> wnt_amik_done
+  if var progress == 1 -> wnt_amik_no_plan
+  if var progress == 2 -> wnt_amik_first
+  if var progress == 3 -> wnt_amik_after_first
+  if var progress == 4 -> wnt_amik_crisis
+  if var progress == 10 -> wnt_amik_turnin
+  player "Hello Sir Amik."
+  npc "Hello, friend!"
+  npc "Solus Dellagar is still loose... Please, for the safety of my lands you must find him immediately..."
+  player "Any hints on where he might be?"
+  npc "We have no idea where he might be now... His magic is too powerful for us, I do not know how to stop him..."
+  player "Hum. I wonder if Sir Tiffy might be able to help?"
+  end
+
+wnt_amik_no_plan:
+  player "Hello Sir Amik."
+  npc "Hello, friend!"
+  npc "Well, I did have something you may have been interested in, but I've been given orders not to approach you for trivial matters now that you are a member of the Temple Knights."
+  player "Aaaaawwwww..."
+  end
+
+wnt_amik_first:
+  player "Hello Sir Amik."
+  npc "Hello, friend!"
+  player "Got any jobs for me to do today?"
+  npc "Well, I did have something you may have been interested in, but I've been given orders not to-"
+  player "Can I just stop you right there? I am no longer a member of the Temple Knights, I have come to the conclusion that I desperately want to become a White Knight instead!"
+  if worn_count wnt_initiate >= 1 -> wnt_amik_initiate
+  goto wnt_amik_first_cont
+
+wnt_amik_initiate:
+  npc "You don't want to be a Temple Knight anymore? But you are wearing their armour!"
+  player "So? Did you hear me bad mouth the armour? The armour is cool, I keep the armour!"
+  goto wnt_amik_first_cont
+
+wnt_amik_first_cont:
+  npc "I'm not sure I understand... You wish to desert the Temple Knights in favour of my own humble White Knights?"
+  player "Absolutely! And this is definitely not some kind of elaborate hoax to get my application processed faster."
+  npc "Well anyway, for the fine work you achieved at that incident in the Black Knights Fortress, I would be honoured to accept you as my Squire. So what do you say?"
+  goto wnt_amik_squire_menu
+
+wnt_amik_squire_menu:
+  menu "Select an option"
+    "What does being a Squire entail?" -> wnt_amik_entail
+    "Yes please!" -> wnt_amik_yes_squire
+    "No, not right now..." -> wnt_amik_no_squire
+
+wnt_amik_entail:
+  player "So what exactly does being a squire consist of, then?"
+  npc "You will spend the next five years of your life running various errands for me. On the off chance that at some point in the future I may put your name forward as a novice White Knight?"
+  goto wnt_amik_squire_menu
+
+wnt_amik_yes_squire:
+  player "Yes please! I would LOVE to be your squire! Wait... Didn't Sir Tiffy tell me to decline...? Nah, Squire me up, Amik!"
+  set wanted_joke_option 1
+  set progress 3
+  npc "As you wish, from this day forth you are my Squire!"
+  end
+
+wnt_amik_no_squire:
+  player "Um... As tempting an offer as that sounds Sir Amik, I am really not a fan of waiting around..."
+  player "Now, I heard from some completely random stranger that was definitely not Sir Tiffy Cashien that I could be deputised directly as a White Knight, and bypass waiting for five years..."
+  npc "That is entirely correct, but I have no idea where you may have heard that, for it is a secret guarded only to members of our order!"
+  player "Right. Well anyway, can I do that instead?"
+  set progress 3
+  npc "Well, a fine adventurer such as yourself would be a perfect candidate as a deputy in my eyes, but fortunately this can only be done in a time of crisis, and all is currently well."
+  player "All is well, huh? I'll be right back, I just have to go and ask nobody in particular if they can organise nothing at all to happen."
+  npc "You are a strange one..."
+  end
+
+wnt_amik_after_first:
+  if var wanted_joke_option == 1 -> wnt_amik_squire_ale
+  player "Hello Sir Amik."
+  npc "Hello, friend!"
+  player "Got any jobs for me to do today?"
+  npc "Only to become my Squire. Do you wish to become my squire?"
+  player "No, not really. So there isn't a crisis yet?"
+  npc "Thank Saradomin, no! We have not had a crisis for many years now!"
+  player "Right. Well, I'll go and see if Tiffy can fix that for me then."
+  end
+
+wnt_amik_squire_ale:
+  player "Hello Sir Amik."
+  npc "Hello, friend!"
+  if has asgarnian_ale 1 -> wnt_amik_squire_give_ale
+  player "So do you have any squiring for me today Amik?"
+  npc "Yes, yes in fact I do. I would like you to bring me an Asgarnian Ale. No matured Ale, no other brand, simply an Asgarnian Ale."
+  player "Okay boss."
+  npc "That is 'Sir Amik' or 'My Liege' - not 'Boss'."
+  player "Gotcha, boss."
+  end
+
+wnt_amik_squire_give_ale:
+  player "Hi boss. I brought you a beer. Anything else you want boss?"
+  take asgarnian_ale 1
+  npc "Call me Sir Amik, or liege. Well, another Asgarnian Ale would be greatly appreciated. And stop calling me Boss."
+  player "Sure thing boss!"
+  end
+
+wnt_amik_crisis:
+  player "Hello Sir Amik."
+  npc "Hello, friend! Thank Saradomin you have come back here!"
+  npc "We have received word from one of our scouts that the evil Solus Dellagar has returned to Asgarnia!"
+  npc "What is worse, it seems he is in possession of dangerous new magics that we are powerless against! Please, I implore you, assist us in banishing him from our kingdom once more!"
+  goto wnt_amik_crisis_menu
+
+wnt_amik_crisis_menu:
+  menu "Select an option"
+    "Who is Solus?" -> wnt_amik_who
+    "What will I get for helping?" -> wnt_amik_reward
+    "Sure, I'll help you!" -> wnt_amik_deputise
+    "I don't feel like helping you right now." -> wnt_amik_refuse
+
+wnt_amik_who:
+  player "Solus Dellagar? Who - or what - is that?"
+  npc "You have not heard of the infamous murder-mage? He terrorised these lands many years past, and was permanently exiled."
+  npc "However, should you find yourself in combat with him, and there is no other way, then perhaps for him to die would be best for us all. So will you aid us in this fight?"
+  goto wnt_amik_crisis_menu
+
+wnt_amik_reward:
+  player "So what will I get if I help you out against this Solus guy then?"
+  npc "Nothing tangible, no, but you will be deputized to act as a White Knight, and you will feel a warm glow inside of having done the right thing. So what say you?"
+  goto wnt_amik_crisis_menu
+
+wnt_amik_deputise:
+  player "Hey, there's nothing I like more than fighting! Deputise me up, and I'll go get this guy for you!"
+  set progress 5
+  npc "Very well then; In the name of King Vallance, and for the honour of Saradomin, I now pronounce you a fully deputised White Knight."
+  player "So where should I start looking for this Solus guy anyway?"
+  npc "I haven't the faintest idea. Good luck!"
+  end
+
+wnt_amik_refuse:
+  player "A scary mage huh? Forget that, no way am I risking my neck unless there's a big fat reward on the table for it!"
+  npc "It is a tragedy to hear you speak so, but we must trust in our valour and the wisdom of Saradomin."
+  end
+
+wnt_amik_turnin:
+  player "Hello Sir Amik."
+  npc "Hello, friend! You are supposed to be looking for Solus Dellagar!"
+  player "But... I've already done that!"
+  npc "You have??? Then you must have some proof of your encounter! A weapon perhaps, or an item of clothing?"
+  if has wanted_solus_trophy 1 -> wnt_amik_complete
+  if owns wanted_solus_trophy -> wnt_amik_banked_hat
+  player "Well of course I do! I mean I did... Look, I lost it okay?"
+  npc "Look, I am very sorry, but if you have no proof of your encounter, I can hardly promote you to be a full White Knight, now can I?"
+  player "Oh man... Maybe Savant can help me out somehow? I'd better speak to her."
+  end
+
+wnt_amik_banked_hat:
+  player "Well of course I do! I just happened to think it would be a good idea to leave it in the bank for safe keeping."
+  npc "Well bring it here so that I can authenticate your claim and make you a White Knight!"
+  end
+
+wnt_amik_complete:
+  player "Well of course I do! I have it right here!"
+  npc "Well hand it over then, and let's see it!"
+  take wanted_solus_trophy 1
+  complete
+  npc "Now that you are a White Knight I should perhaps explain a little about how our system works."
+  npc "By killing Black Knights, you will increase your reputation with us, by killing White Knights we will obviously think less of you."
+  npc "Sir Vyvin can be found in Falador Castle, and he will sell you any equipment appropriate to your reputation level. Have fun, and go kill some Black Knights for me!"
+  player "Okay Amik, thanks for explaining!"
+  end
+
+wnt_amik_done:
+  player "Hello Sir Amik."
+  npc "Hello, friend! Well done on defeating Solus Dellagar. Speak to Sir Vyvin on the east side of the castle if you wish to purchase White Knight equipment."
+  end
+
+# ---------- Commorb: Contact, Playback, Destroy ----------
+
+wnt_destroy:
+  take wanted_crystal_ball 1
+  mes "Your CommOrb will automatically self destruct when dropped. Please speak to your Temple Knight superior to receive another."
+  end
+
+wnt_contact:
+  if var wanted_contacted_savant == 1 -> wnt_contact_again
+  player "Hello...?"
+  npc wanted_savant "Well, hello! Sir Tiffy told me to expect you to call in on this frequency! Pretty nifty little piece of kit this crystal, huh?"
+  player "Yeah, it must be very useful."
+  npc wanted_savant "Oh, trust me you'll find out exactly how useful! Now, was there something you wanted?"
+  set wanted_contacted_savant 1
+  goto wnt_contact_menu
+
+wnt_contact_again:
+  npc wanted_savant "Hello there. What can I help you with?"
+  goto wnt_contact_menu
+
+wnt_contact_menu:
+  menu "What would you like to ask about?"
+    "Current Assignment" -> wnt_contact_assignment
+    "Savant" -> wnt_contact_savant
+    "The Temple Knights" -> wnt_contact_tk
+    "Nothing" -> wnt_contact_nothing
+
+wnt_contact_assignment:
+  if status quest_wanted done -> wnt_contact_done
+  if var progress == 6 -> wnt_contact_briefing
+  if var progress == 7 -> wnt_contact_investigate
+  if var progress == 8 -> wnt_contact_chase_hint
+  if var progress == 9 -> wnt_contact_ess_hint
+  if var progress == 10 -> wnt_contact_solus_done
+  npc wanted_savant "Speak to Sir Tiffy or Sir Amik to get your assignment underway. Savant out."
+  end
+
+wnt_contact_briefing:
+  player "Hi Savant! I was wondering if you could give me details on my current assignment?"
+  set progress 7
+  npc wanted_savant "Oh! You're chasing Solus Dellagar? Listen, Solus is an incredibly dangerous criminal. I am going to transfer all information on Solus that we currently have to your CommOrb."
+  npc wanted_savant "Record one is from a routine monitoring of Lord Daquarius, leader of the Kinshra, in his secret Black Knight training ground deep in Taverley dungeon."
+  npc wanted_savant "Record two is a shady Zamorakian mage in a Zamorakian shrine in south-east Varrock, who moves between there and the wilderness north of Edgeville."
+  npc wanted_savant "They are the last known people to have seen Solus, so they would be worth talking to."
+  player "Thanks Savant!"
+  npc wanted_savant "Any time. Over and out."
+  end
+
+wnt_contact_investigate:
+  player "Hi Savant! Any ideas on how I should track down Solus?"
+  npc wanted_savant "Yes, you should investigate the two people in the observation records I sent you!"
+  npc wanted_savant "Record 1 shows Lord Daquarius in his lair in Taverley Dungeon and Record 2 is some Zamorakian mage in south-east Varrock."
+  player "Okay, thanks Savant."
+  end
+
+wnt_contact_chase_hint:
+  player "Hi Savant. Where am I supposed to be looking for Solus again?"
+  if var wanted_step == 0 -> wnt_hint_canifis
+  if var wanted_step == 2 -> wnt_hint_champ
+  if var wanted_step == 4 -> wnt_hint_dorg
+  if var wanted_loc == 1 -> wnt_hint_1
+  if var wanted_loc == 2 -> wnt_hint_2
+  if var wanted_loc == 3 -> wnt_hint_3
+  if var wanted_loc == 4 -> wnt_hint_4
+  if var wanted_loc == 5 -> wnt_hint_5
+  if var wanted_loc == 6 -> wnt_hint_6
+  if var wanted_loc == 7 -> wnt_hint_7
+  if var wanted_loc == 8 -> wnt_hint_8
+  if var wanted_loc == 9 -> wnt_hint_9
+  if var wanted_loc == 10 -> wnt_hint_10
+  if var wanted_loc == 11 -> wnt_hint_11
+  if var wanted_loc == 12 -> wnt_hint_12
+  if var wanted_loc == 13 -> wnt_hint_13
+  if var wanted_loc == 14 -> wnt_hint_14
+  if var wanted_loc == 15 -> wnt_hint_15
+  goto wnt_hint_canifis
+
+wnt_hint_canifis:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find Fur, East of Varrock..."
+  end
+wnt_hint_champ:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find Blue Capes..."
+  end
+wnt_hint_dorg:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find strange weapons made of bone..."
+  end
+wnt_hint_1:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find Greenmans Ale..."
+  end
+wnt_hint_2:
+  npc wanted_savant "The clue was that Solus is somewhere that has blue wizard hats..."
+  end
+wnt_hint_3:
+  npc wanted_savant "The clues seem to point towards a place filled with Banshees..."
+  end
+wnt_hint_4:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find goblin mail..."
+  end
+wnt_hint_5:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find Fake Beards..."
+  end
+wnt_hint_6:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find prepared bear fur for sale..."
+  end
+wnt_hint_7:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find eyepatches..."
+  end
+wnt_hint_8:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find that pastel shaded wizard hat..."
+  end
+wnt_hint_9:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find those Castle Wars tickets..."
+  end
+wnt_hint_10:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find that distinctive Fremennik cloak..."
+  end
+wnt_hint_11:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find toy horses for sale..."
+  end
+wnt_hint_12:
+  npc wanted_savant "The clue was that Solus is somewhere that has REALLY BIG frogs!"
+  end
+wnt_hint_13:
+  npc wanted_savant "The clue was that Solus is somewhere which has some significance to Zamorakians..."
+  end
+wnt_hint_14:
+  npc wanted_savant "The clue was that Solus is somewhere where red vine worms might be..."
+  end
+wnt_hint_15:
+  npc wanted_savant "The clue was that Solus is somewhere where you might find bananas..."
+  end
+
+wnt_contact_ess_hint:
+  player "Hi Savant. Where am I supposed to be looking for Solus again?"
+  npc wanted_savant "The clue was that Solus is somewhere where you might find those strange magical rocks..."
+  end
+
+wnt_contact_solus_done:
+  player "Hi Savant. Where am I supposed to be looking for Solus again?"
+  npc wanted_savant "You're not looking for Solus, you are supposed to be taking his hat to Sir Amik of the White Knights as proof that you have defeated him."
+  if owns wanted_solus_trophy -> end
+  player "But I lost his hat..."
+  ifnot slots >= 1 -> wnt_contact_hat_noroom
+  give wanted_solus_trophy 1
+  npc wanted_savant "I have sent you a duplicate, try not to lose it. Go and take it to Sir Amik so that he can make you a full-fledged White Knight!"
+  end
+
+wnt_contact_hat_noroom:
+  npc wanted_savant "Free up some inventory space and call me back so I can send you a duplicate."
+  end
+
+wnt_contact_done:
+  npc wanted_savant "You have no active assignment right now. Check with Sir Tiffy if anything new comes up. Savant out."
+  end
+
+wnt_contact_savant:
+  player "So... Savant... That's an unusual name..."
+  npc wanted_savant "My real name is Elyssa Van Lendes, Senior Mystical Researcher and Chief Librarian for the Temple Knights. Devices such as CommOrbs and SpyOrbs were designed by my team."
+  player "Ok, thanks Savant, that was very interesting."
+  npc wanted_savant "Savant over and out."
+  end
+
+wnt_contact_tk:
+  player "Hi Savant. Could you give me a little information about the Temple Knights?"
+  npc wanted_savant "Legends tell us that Lord Saradomin personally chose the Temple Knights to guard his first Temple. When Saradomin left these lands, they became a secret force striking swiftly against evil in his name."
+  player "Okay, thanks Savant."
+  end
+
+wnt_contact_nothing:
+  player "Nothing thanks Savant, I was just checking this thing still worked!"
+  npc wanted_savant "Call me if you need me! Savant out."
+  end
+
+wnt_playback:
+  menu "Select Information"
+    "Current Assignment" -> wnt_pb_current
+    "Previous Assignments" -> wnt_pb_prev
+
+wnt_pb_prev:
+  mes "You have no previous information recorded for playback."
+  end
+
+wnt_pb_current:
+  ifnot var wanted_contacted_savant == 1 -> wnt_pb_none
+  menu "Select Information Log"
+    "Dossier on Solus Dellagar" -> wnt_pb_solus
+    "Solus Observation Record 1" -> wnt_pb_rec1
+    "Solus Observation Record 2" -> wnt_pb_rec2
+    "Related Dossiers" -> wnt_pb_related
+    "Cancel" -> end
+
+wnt_pb_none:
+  mes "There is no assignment data stored on your CommOrb yet. Contact Savant first."
+  end
+
+wnt_pb_solus:
+  mesbox "CLASSIFIED - Solus Dellagar, 'The Murder-mage'. Extremely dangerous Zamorakian sorcerer, suspected to originate near Ardougne. Inspires loyalty only through fear."
+  end
+
+wnt_pb_rec1:
+  if in wnt_castle_0 -> wnt_pb_rec1_play
+  if in wnt_castle_1 -> wnt_pb_rec1_play
+  if in wnt_castle_2 -> wnt_pb_rec1_play
+  npc wanted_savant "Our observation records are classified, you can't go viewing them in unsecure areas. I recommend you secure yourself within the White Knights' Castle if you want to watch it."
+  end
+
+wnt_pb_rec1_play:
+  mesbox "Observation Orb #BK-LD-577786 Record begins..."
+  npc wanted_solus "Lord Daquarius! I have returned as your new master."
+  npc lord_daquarius "The Kinshra are not your personal soldiers Solus! Leave, or there will be blood shed between us."
+  npc wanted_solus "Perhaps you need reminding! Make sure you are more prepared to follow orders next time I come to your little Taverley hideout!"
+  npc lord_daquarius "I swear... in the name of Zamorak... I will see you rot for this Solus..."
+  end
+
+wnt_pb_rec2:
+  if in wnt_castle_0 -> wnt_pb_rec2_play
+  if in wnt_castle_1 -> wnt_pb_rec2_play
+  if in wnt_castle_2 -> wnt_pb_rec2_play
+  npc wanted_savant "Our observation records are classified, you can't go viewing them in unsecure areas. I recommend you secure yourself within the White Knights' Castle if you want to watch it."
+  end
+
+wnt_pb_rec2_play:
+  mesbox "Observation Orb #VA-ZM-000964 Record begins..."
+  npc wanted_solus "Well, what have we here? A shrine to Zamorak in the middle of Varrock? I am interested in your research!"
+  npc rcu_zammy_mage1_edgeb "Please don't kill me... I have no riches, I am but a magical researcher..."
+  npc wanted_solus "If I killed you then you would no longer continue with your most interesting research! No, I will be content with simply taking your money sir!"
+  end
+
+wnt_pb_related:
+  menu "Select Dossier"
+    "Lord Daquarius" -> wnt_pb_daquarius
+    "Zamorakian Research Mage" -> wnt_pb_zmage
+    "Cancel" -> end
+
+wnt_pb_daquarius:
+  mesbox "CLASSIFIED - Lord Daquarius: Commander of the Kinshra (Black Knights), based deep in Taverley Dungeon. Fiercely protective of his men."
+  end
+
+wnt_pb_zmage:
+  mesbox "CLASSIFIED - Zamorakian Research Mage: Member of the Zamorakian Magical Institute operating between south-east Varrock and the Wilderness."
+  end
+
+# ---------- Lord Daquarius (Taverley Dungeon Black Knights' Base) ----------
+
+wnt_daquarius:
+  if var progress < 6 -> wnt_daquarius_unstarted
+  if var wanted_daquarius_hint == 2 -> wnt_daquarius_done
+  if var wanted_daquarius_hint == 1 & var wanted_black_knight_dead == 1 -> wnt_daquarius_confess
+  if var wanted_daquarius_hint == 1 -> wnt_daquarius_refuse
+  player "Hello."
+  npc "What want you, with the Lord of the Kinshra? Speak!"
+  player "I am here on behalf of the White Knights..."
+  npc "Pah! Begone, fool, or prepare to taste my blade!"
+  player "Now wait a minute, this concerns a friend of yours..."
+  npc "Oh. This... This is about Solus, isn't it? Let me assure you, that monster is no 'friend' of mine nor of the Kinshra."
+  player "So you will help me find him?"
+  npc "No fool... You and your White Knight cronies are no friend of the Kinshra either."
+  player "You know... I'm sure I could MAKE you tell me where he is..."
+  npc "Is that a threat, whelp? Do your worst. I care not for my own life, I stand only for the protection of the Kinshra!"
+  set wanted_daquarius_hint 1
+  set wanted_lord_d_exposition 1
+  npc wanted_savant "I've been monitoring you. He's telling the truth, so don't try to bluff him by starting a fight."
+  npc wanted_savant "All of our records show that the only thing he will make a stand for is the protection of his men. You're going to have to find some other way to intimidate him."
+  player "Understood. Out."
+  end
+
+wnt_daquarius_unstarted:
+  npc "What want you, with the Lord of the Kinshra? Begone before I draw my blade!"
+  end
+
+wnt_daquarius_refuse:
+  player "I still want to know the whereabouts of Solus Dellagar!"
+  npc "Well you will not hear that from me, White Knight dog! I care for nothing in this world save the welfare of my Kinshra brothers!"
+  end
+
+wnt_bk_taverley_kill:
+  ifnot in wnt_taverley_bk -> end
+  ifnot var wanted_daquarius_hint == 1 -> end
+  if var wanted_black_knight_dead == 1 -> end
+  set wanted_black_knight_dead 1
+  npc lord_daquarius "Stop! I will tell you what you want! Please... leave my men be..."
+  end
+
+wnt_daquarius_confess:
+  player "Okay Daquarius, you tell me the whereabouts of Solus Dellagar right now, or I will put every Black Knight here to their death in front of you!"
+  npc "*sigh* I should have known the White Knights would be my ruin once again..."
+  npc "All I know is that he left behind some fur when he left, I would expect him to be in an area with furred creatures of some sort. It was not bear fur, I know that much."
+  set wanted_daquarius_hint 2
+  npc wanted_savant "Calm yourself, he is telling the truth. I am monitoring your conversation through the CommOrb."
+  goto wnt_check_both_hints
+
+wnt_daquarius_done:
+  player "Okay Daquarius, tell me all that you know of Solus!"
+  npc "I have already told you, I know nothing except that he left some fur behind. Now leave me and my men be!"
+  end
+
+# ---------- Mage of Zamorak (Varrock Chaos Temple, handed off from enter_the_abyss.qst) ----------
+
+wnt_zammy_menu:
+  menu "What would you like to talk about?"
+    "Solus Dellagar." -> wnt_zammy_talk
+    "Something else." -> eta_varrock_done_other
+
+wnt_zammy_talk:
+  if var wanted_zammy_mage_hint == 2 -> wnt_zammy_done
+  if var wanted_zammy_mage_hint == 1 -> wnt_zammy_deal
+  player "I am looking for information about a very dangerous man... I believe he visited you quite recently."
+  npc "Ah, you mean that accursed Solus! You are working for the Temple Knights, correct? I will tell you what I know in exchange for your Communication Orb."
+  npc wanted_savant "I've been monitoring your conversation; You can't let him have Temple Knight equipment, he is a Zamorakian!"
+  player "Sorry, I cannot trade you my Communications Orb... Perhaps you will be willing to trade something else?"
+  npc "Solus robbed me of my money. Twenty parts of rune essence is my price for my information. You may take it or leave it..."
+  set wanted_zammy_mage_hint 1
+  npc wanted_savant "It sounds like a pretty good deal for this kind of information to me, but it's your call. We REALLY need to find Solus as soon as possible!"
+  player "Okay, I'll see what I can do."
+  end
+
+wnt_zammy_deal:
+  player "So you have information about the whereabouts of Solus Dellagar?"
+  npc "I do indeed. My price for this information is 20 pieces of rune essence."
+  if has blankrune 20 -> wnt_zammy_pay_rune
+  if has blankrune_high 20 -> wnt_zammy_pay_pure
+  if has blankrune 1 -> wnt_zammy_short
+  if has blankrune_high 1 -> wnt_zammy_short
+  player "Okay. I'll go get those for you then."
+  end
+
+wnt_zammy_short:
+  player "I have some essences with me, if you would take those...?"
+  npc "I will not haggle with you on my price. 20 Rune essences, and not a single essence less."
+  player "Okay. I'll go get those for you then."
+  end
+
+wnt_zammy_pay_rune:
+  take blankrune 20
+  goto wnt_zammy_paid
+
+wnt_zammy_pay_pure:
+  take blankrune_high 20
+  goto wnt_zammy_paid
+
+wnt_zammy_paid:
+  player "I have your essences right here, take them. Now give me my information."
+  npc "As a powerful magician, I could sense his aura once I had encountered him, and it definitely moved East of here when he left me."
+  player "He went East. That's it?"
+  npc "I am sorry I cannot be more specific, but that is all of the information I have to offer..."
+  set wanted_zammy_mage_hint 2
+  goto wnt_check_both_hints
+
+wnt_zammy_done:
+  npc "I have already told you, his aura definitely moved East of here when he left me."
+  end
+
+wnt_check_both_hints:
+  if var wanted_daquarius_hint == 2 & var wanted_zammy_mage_hint == 2 -> wnt_deduce_canifis
+  npc wanted_savant "I suggest you head to the other subject of our observations, they might be more help in locating Solus. Savant out."
+  end
+
+wnt_deduce_canifis:
+  if var progress >= 8 -> end
+  set progress 8
+  set wanted_step 0
+  npc wanted_savant "Okay, so Daquarius told us he was probably somewhere with furry animals of some kind, and this mage has told us that he is East of here... Any ideas?"
+  player "Hmmm. Wolf fur... and the East... I know where he is. He will be in Canifis. He must be."
+  npc wanted_savant "Wow, that's some good thinking! Okay, let's head there and get him!"
+  end
+
+# ---------- Approaching Canifis & Scanning for Solus ----------
+
+wnt_canifis_enter:
+  ifnot var progress == 8 -> end
+  ifnot var wanted_step == 0 -> end
+  if var wanted_canifis_intro == 1 -> end
+  ifnot has wanted_crystal_ball 1 -> end
+  goto wnt_canifis_briefing
+
+wnt_canifis_briefing:
+  set wanted_canifis_intro 1
+  npc wanted_savant "Okay, I'm going to begin a low level scan for Solus now... These readings are very strange!"
+  npc wanted_savant "Oh my! I know what it is! Solus is using a 'slow-teleport' technique, stretching himself thinly between three places simultaneously so he becomes invisible."
+  npc wanted_savant "Use the 'Scan' function of your CommOrb, if he is in the vicinity it should knock him out of his 'in-between' state, and make him appear."
+  player "So I should try a scan here in Canifis?"
+  npc wanted_savant "That would seem best... Savant over and out."
+  end
+
+wnt_scan:
+  if status quest_wanted done -> wnt_scan_fail
+  if var progress == 9 -> wnt_scan_ess
+  ifnot var progress == 8 -> wnt_scan_fail
+  if var wanted_step == 0 -> wnt_scan_stop1
+  if var wanted_step == 1 -> wnt_scan_rand_check
+  if var wanted_step == 2 -> wnt_scan_stop3
+  if var wanted_step == 3 -> wnt_scan_rand_check
+  if var wanted_step == 4 -> wnt_scan_stop5
+  if var wanted_step == 5 -> wnt_scan_rand_check
+  if var wanted_step == 6 -> wnt_scan_rand_check
+  goto wnt_scan_fail
+
+wnt_scan_fail:
+  npc wanted_savant "Negative result. Not picking up any unusual readings here... Savant out."
+  end
+
+# Stop 1: Canifis (always first)
+wnt_scan_stop1:
+  ifnot in wnt_canifis -> wnt_scan_fail
+  ifnot var wanted_canifis_intro == 1 -> wnt_canifis_briefing
+  npc wanted_solus "What the...? Well well well! I was wondering when the White Knights would come looking for me!"
+  npc wanted_solus "Well you'll have to be quicker than that, my friend!"
+  mes "Solus Dellagar teleports away!"
+  npc wanted_savant "Argh! He got away... Wait a second... There was another item in the teleport with him! I might be able to retrieve it as a clue!"
+  set wanted_step 1
+  roll wanted_loc 15
+  goto wnt_give_clue
+
+# Random stop area matcher (Stops 2, 4, 6)
+wnt_scan_rand_check:
+  if var wanted_loc == 1 & in wnt_loc_yanille -> wnt_scan_rand_hit
+  if var wanted_loc == 2 & in wnt_loc_wiztower -> wnt_scan_rand_hit
+  if var wanted_loc == 3 & in wnt_loc_slayer -> wnt_scan_rand_hit
+  if var wanted_loc == 4 & in wnt_loc_goblin -> wnt_scan_rand_hit
+  if var wanted_loc == 5 & in wnt_loc_alkharid -> wnt_scan_rand_hit
+  if var wanted_loc == 6 & in wnt_loc_ardougne -> wnt_scan_rand_hit
+  if var wanted_loc == 7 & in wnt_loc_brimhaven -> wnt_scan_rand_hit
+  if var wanted_loc == 8 & in wnt_loc_grandtree -> wnt_scan_rand_hit
+  if var wanted_loc == 9 & in wnt_loc_castlewars -> wnt_scan_rand_hit
+  if var wanted_loc == 10 & in wnt_loc_rellekka -> wnt_scan_rand_hit
+  if var wanted_loc == 11 & in wnt_loc_draynor -> wnt_scan_rand_hit
+  if var wanted_loc == 12 & in wnt_loc_frogs -> wnt_scan_rand_hit
+  if var wanted_loc == 13 & in wnt_loc_scorpius -> wnt_scan_rand_hit
+  if var wanted_loc == 14 & in wnt_loc_mcgrubor -> wnt_scan_rand_hit
+  if var wanted_loc == 15 & in wnt_loc_musapoint -> wnt_scan_rand_hit
+  goto wnt_scan_fail
+
+wnt_scan_rand_hit:
+  if var wanted_step == 1 -> wnt_scan_stop2
+  if var wanted_step == 3 -> wnt_scan_stop4
+  if var wanted_step == 5 -> wnt_scan_stop6
+  if var wanted_step == 6 -> wnt_scan_stop6_retry
+  goto wnt_scan_fail
+
+# Stop 2: Random #1 -> Teleother Camelot + Blue cape (Champions' Guild)
+wnt_scan_stop2:
+  npc wanted_solus "You again??? I warn you, if you interfere with my plans I will see you suffer!"
+  player "Solus! I am here by authority of the White Knights of Falador!"
+  npc wanted_solus "Ha! Like I care!"
+  npc wanted_savant "Okay, I am attempting to block his teleport..."
+  npc wanted_solus "Oh, we have a little magical skill do we? Then let's see how you deal with this!"
+  tele 2757 3477 0
+  set wanted_step 2
+  npc wanted_savant "Argh! I should have known he would try something like that! The spell is still running, wait a moment... There!"
+  if slots >= 1 -> wnt_stop2_give
+  goto wnt_stop2_talk
+
+wnt_stop2_give:
+  give blue_cape 1
+  objbox blue_cape "Savant transfers the item to you."
+  goto wnt_stop2_talk
+
+wnt_stop2_talk:
+  npc wanted_savant "It's a cape... I'm not sure how much help in tracking him that is."
+  player "More than you might think Savant. This type of cape used to be called the Cape of Champions..."
+  npc wanted_savant "Well if you have an idea where he might be you should head there immediately!"
+  end
+
+# Stop 3: Champions' Guild (always 3rd) -> Smoke Barrage (harmless) + Random #2
+wnt_scan_stop3:
+  ifnot in wnt_champions_guild -> wnt_scan_fail
+  npc wanted_solus "Well now, I am beginning to get sick of your constant interference! Or at least I would be if you weren't so laughably easy to escape from!"
+  player "*cough* Savant? *cough* He threw some kind of smoke at me or something..."
+  npc wanted_savant "Don't worry about it, he may have escaped AGAIN, but the smoke's cleared and you don't seem to have been damaged by it! Let's see if I grabbed anything useful..."
+  set wanted_step 3
+  roll wanted_loc 15
+  goto wnt_give_clue
+
+# Stop 4: Random #2 -> Supercharged Flames of Zamorak (non-lethal) + Savant rescues to Falador Castle + Bone spear (Dorgeshuun Mines)
+wnt_scan_stop4:
+  npc wanted_solus "This is getting very tiresome! Little White Knight, I command powers beyond your imagination!"
+  player "You can't threaten me old man... Dead or alive, you're coming with me."
+  npc wanted_solus "This charade bores me!"
+  npc wanted_savant "I am reading a huge power surge from Solus, be very careful..."
+  damage 0 90
+  tele 2970 3342 0
+  set wanted_step 4
+  player "Ow! What happened?"
+  npc wanted_savant "I managed to shield you from most of his attack, and bring you back to Falador Castle, that could have killed you!"
+  npc wanted_savant "Every time he tries something against you, I can update your CommOrb to prevent it. Just awaiting the data to come through..."
+  if slots >= 1 -> wnt_stop4_give
+  goto wnt_stop4_talk
+
+wnt_stop4_give:
+  give cave_goblin_bone_spear 1
+  objbox cave_goblin_bone_spear "Savant transfers the item to you."
+  goto wnt_stop4_talk
+
+wnt_stop4_talk:
+  npc wanted_savant "It's... a very strange weapon?"
+  player "I recognise that... It's the type of spear used by the Dorgeshuun goblins."
+  npc wanted_savant "The who? Well, if you know who or what they are, you should go and see them! Take a minute to heal up first though."
+  player "Okay Savant, I'll heal up, then go looking for him amongst the Dorgeshuun."
+  end
+
+# Stop 5: Dorgeshuun Mines (always 5th) -> Woman disguise + sucker punch + Random #3
+wnt_scan_stop5:
+  ifnot in wnt_dorgeshuun -> wnt_scan_fail
+  npc wanted_solus_fake_woman_base_config "Oh thank you, you have freed me! I am but a poor maiden kidnapped by the evil Solus!"
+  npc wanted_savant "I am getting some strange readings from this 'maiden'..."
+  npc wanted_solus "Muhahaha! Sucker!"
+  delay 4
+  npc wanted_savant "Sorry, I should have spotted his little trick earlier... Are you okay? That looked like a nasty sucker punch..."
+  npc wanted_savant "Every time he escapes you I am shutting down his teleport to a specific area. We nearly have him cornered! Let's see what we managed to snag this time!"
+  set wanted_step 5
+  roll wanted_loc 15
+  goto wnt_give_clue
+
+# Stop 6: Random #3 -> Summons level 32 Black Knight
+wnt_scan_stop6:
+  npc wanted_solus "Well you ARE a persistent one, aren't you?"
+  player "I am here to take you in, Solus. You can forget your little tricks."
+  npc wanted_solus "Little tricks, you say? Well how about this one! Say hello to my little friend! And goodbye to me!"
+  set wanted_step 6
+  spawn wanted_summoned_black_knight here
+  mes "Black Knight: Solus commands you die now!"
+  end
+
+wnt_scan_stop6_retry:
+  if npc_near wanted_summoned_black_knight 16 -> wnt_stop6_fight_first
+  spawn wanted_summoned_black_knight here
+  mes "Black Knight: Solus commands you die now!"
+  end
+
+wnt_stop6_fight_first:
+  npc wanted_savant "Defeat that Black Knight first so I can complete the scan!"
+  end
+
+wnt_summoned_bk_kill:
+  ifnot var progress == 8 -> end
+  ifnot var wanted_step == 6 -> end
+  set wanted_step 7
+  set progress 9
+  if slots >= 1 -> wnt_bk_give_ess
+  goto wnt_bk_ess_talk
+
+wnt_bk_give_ess:
+  give cert_blankrune_high 20
+  objbox cert_blankrune_high "Savant transfers the item to you."
+  goto wnt_bk_ess_talk
+
+wnt_bk_ess_talk:
+  npc wanted_savant "Okay, we have our scan results... It's some kind of highly magically susceptible rock... Isn't that the same rock that you gave that Zamorakian mage in Varrock?"
+  player "Yeah it is, which means I know where he is, and how to get there! It's a mine for Rune Essence!"
+  npc wanted_savant "Let's worry about that later; Go get Solus!"
+  end
+
+# Random clue dispenser (wanted_loc 1..15)
+wnt_give_clue:
+  if var wanted_loc == 1 -> wnt_clue_1
+  if var wanted_loc == 2 -> wnt_clue_2
+  if var wanted_loc == 3 -> wnt_clue_3
+  if var wanted_loc == 4 -> wnt_clue_4
+  if var wanted_loc == 5 -> wnt_clue_5
+  if var wanted_loc == 6 -> wnt_clue_6
+  if var wanted_loc == 7 -> wnt_clue_7
+  if var wanted_loc == 8 -> wnt_clue_8
+  if var wanted_loc == 9 -> wnt_clue_9
+  if var wanted_loc == 10 -> wnt_clue_10
+  if var wanted_loc == 11 -> wnt_clue_11
+  if var wanted_loc == 12 -> wnt_clue_12
+  if var wanted_loc == 13 -> wnt_clue_13
+  if var wanted_loc == 14 -> wnt_clue_14
+  goto wnt_clue_15
+
+wnt_clue_1:
+  if slots >= 1 -> wnt_clue_1_g
+  goto wnt_clue_1_t
+wnt_clue_1_g:
+  give greenmans_ale 1
+  objbox greenmans_ale "Savant transfers the item to you."
+  goto wnt_clue_1_t
+wnt_clue_1_t:
+  npc wanted_savant "It's... a beer? That type of beer is only sold in one place that I know of."
+  goto wnt_clue_end
+
+wnt_clue_2:
+  if slots >= 1 -> wnt_clue_2_g
+  goto wnt_clue_2_t
+wnt_clue_2_g:
+  give bluewizhat 1
+  objbox bluewizhat "Savant transfers the item to you."
+  goto wnt_clue_2_t
+wnt_clue_2_t:
+  npc wanted_savant "It's... a wizard hat? I think it's more likely he happens to be in an area where there are many wizards around."
+  goto wnt_clue_end
+
+wnt_clue_3:
+  if slots >= 1 -> wnt_clue_3_g
+  goto wnt_clue_3_t
+wnt_clue_3_g:
+  give slayer_earmuffs 1
+  objbox slayer_earmuffs "Savant transfers the item to you."
+  goto wnt_clue_3_t
+wnt_clue_3_t:
+  npc wanted_savant "It's... ear muffs? Well, they are standard equipment for any slayer looking to kill Banshees..."
+  goto wnt_clue_end
+
+wnt_clue_4:
+  if slots >= 1 -> wnt_clue_4_g
+  goto wnt_clue_4_t
+wnt_clue_4_g:
+  give goblin_armour 1
+  objbox goblin_armour "Savant transfers the item to you."
+  goto wnt_clue_4_t
+wnt_clue_4_t:
+  npc wanted_savant "It's... goblin armour? It must be a place where there is a lot of it around for it to have been caught in his teleport..."
+  goto wnt_clue_end
+
+wnt_clue_5:
+  if slots >= 1 -> wnt_clue_5_g
+  goto wnt_clue_5_t
+wnt_clue_5_g:
+  give feud_karidian_fakebeard 1
+  objbox feud_karidian_fakebeard "Savant transfers the item to you."
+  goto wnt_clue_5_t
+wnt_clue_5_t:
+  npc wanted_savant "It's... a fake beard? I've seen this design of beard before..."
+  goto wnt_clue_end
+
+wnt_clue_6:
+  if slots >= 1 -> wnt_clue_6_g
+  goto wnt_clue_6_t
+wnt_clue_6_g:
+  give fur 1
+  objbox fur "Savant transfers the item to you."
+  goto wnt_clue_6_t
+wnt_clue_6_t:
+  npc wanted_savant "It's... fur? Look, it has been prepared for sale..."
+  goto wnt_clue_end
+
+wnt_clue_7:
+  if slots >= 1 -> wnt_clue_7_g
+  goto wnt_clue_7_t
+wnt_clue_7_g:
+  give eye_patch 1
+  objbox eye_patch "Savant transfers the item to you."
+  goto wnt_clue_7_t
+wnt_clue_7_t:
+  npc wanted_savant "It's... an eye patch? He must be somewhere where there are a lot of people who wear eye patches..."
+  goto wnt_clue_end
+
+wnt_clue_8:
+  if slots >= 1 -> wnt_clue_8_g
+  goto wnt_clue_8_t
+wnt_clue_8_g:
+  give gnome_hat_cream 1
+  objbox gnome_hat_cream "Savant transfers the item to you."
+  goto wnt_clue_8_t
+wnt_clue_8_t:
+  npc wanted_savant "It's... a hat? Maybe somewhere where hats like this are common?"
+  goto wnt_clue_end
+
+wnt_clue_9:
+  if slots >= 1 -> wnt_clue_9_g
+  goto wnt_clue_9_t
+wnt_clue_9_g:
+  give castlewars_ticket 1
+  objbox castlewars_ticket "Savant transfers the item to you."
+  goto wnt_clue_9_t
+wnt_clue_9_t:
+  npc wanted_savant "It's... a ticket? Wherever it is that you have seen them, I would guess he is nearby!"
+  goto wnt_clue_end
+
+wnt_clue_10:
+  if slots >= 1 -> wnt_clue_10_g
+  goto wnt_clue_10_t
+wnt_clue_10_g:
+  give viking_cloak_brown 1
+  objbox viking_cloak_brown "Savant transfers the item to you."
+  goto wnt_clue_10_t
+wnt_clue_10_t:
+  npc wanted_savant "It's... a cloak? He might be nearby somewhere that sells this type of cloak."
+  goto wnt_clue_end
+
+wnt_clue_11:
+  if slots >= 1 -> wnt_clue_11_g
+  goto wnt_clue_11_t
+wnt_clue_11_g:
+  give horsey_black 1
+  objbox horsey_black "Savant transfers the item to you."
+  goto wnt_clue_11_t
+wnt_clue_11_t:
+  npc wanted_savant "It's... a toy horse? It might just be an object that was in the vicinity rather than something he was carrying..."
+  goto wnt_clue_end
+
+wnt_clue_12:
+  if slots >= 1 -> wnt_clue_12_g
+  goto wnt_clue_12_t
+wnt_clue_12_g:
+  give giant_frog_legs 1
+  objbox giant_frog_legs "Savant transfers the item to you."
+  goto wnt_clue_12_t
+wnt_clue_12_t:
+  npc wanted_savant "It's... some big frog legs? I have heard rumours of giant frogs in a subterranean area..."
+  goto wnt_clue_end
+
+wnt_clue_13:
+  if slots >= 1 -> wnt_clue_13_g
+  goto wnt_clue_13_t
+wnt_clue_13_g:
+  give blessedsnake 1
+  objbox blessedsnake "Savant transfers the item to you."
+  goto wnt_clue_13_t
+wnt_clue_13_t:
+  npc wanted_savant "It's... an Unholy Symbol! It must be somewhere of special significance to Zamorakians..."
+  goto wnt_clue_end
+
+wnt_clue_14:
+  if slots >= 1 -> wnt_clue_14_g
+  goto wnt_clue_14_t
+wnt_clue_14_g:
+  give red_vine_worm 1
+  objbox red_vine_worm "Savant transfers the item to you."
+  goto wnt_clue_14_t
+wnt_clue_14_t:
+  npc wanted_savant "It's... a worm? No, this is a very specific worm that is only found in one place..."
+  goto wnt_clue_end
+
+wnt_clue_15:
+  if slots >= 1 -> wnt_clue_15_g
+  goto wnt_clue_15_t
+wnt_clue_15_g:
+  give banana 1
+  objbox banana "Savant transfers the item to you."
+  goto wnt_clue_15_t
+wnt_clue_15_t:
+  npc wanted_savant "It's... a banana? It must be a place where there are many around..."
+  goto wnt_clue_end
+
+wnt_clue_end:
+  npc wanted_savant "I want you to search for him, and use your Comm-Orb to scan for him if you think he is nearby!"
+  player "Okay I'll head off immediately. Let's hope we're not too late."
+  end
+
+# ---------- Stop 7: Rune Essence Mine final confrontation with Solus Dellagar ----------
+
+wnt_scan_ess:
+  ifnot in wnt_ess_mine -> wnt_scan_fail
+  goto wnt_ess_enter
+
+wnt_ess_enter:
+  ifnot var progress == 9 -> end
+  if npc_near wanted_solus_attackable 20 -> end
+  npc wanted_savant "There he is! Okay, I've blocked all exits from this place except for Temple Knight teleports... I think we finally have him!"
+  npc wanted_solus "Argh! I am so sick of your interference! I think it is time we end this once and for all!"
+  player "Agreed. In the name of the White Knights of Falador, and of the Temple Knights of Saradomin, I am placing you under arrest!"
+  npc wanted_solus "Oh yes? You and what army?"
+  npc wanted_savant "This one, Solus!"
+  npc wanted_solus "Ha! You'll never take me alive!"
+  mes "Solus casts Ice Barrage, killing all of the Temple Knight rangers!"
+  npc wanted_solus "You... You meddlesome... You meddlesome freak!"
+  npc wanted_savant "Solus is very weakened, and we don't have any more men to spare! Take him out now! This might be your only chance!"
+  spawn wanted_solus_attackable here
+  mes "Solus Dellagar: YOU DIE NOW!"
+  end
+
+wnt_solus_kill:
+  ifnot var progress == 9 -> end
+  set progress 10
+  if slots >= 1 -> wnt_solus_give_hat
+  goto wnt_solus_after
+
+wnt_solus_give_hat:
+  give wanted_solus_trophy 1
+  goto wnt_solus_after
+
+wnt_solus_after:
+  npc wanted_savant "Now that Solus is defeated you should take his hat to Sir Amik to prove that you were responsible."
+  npc wanted_savant "Now let's head back... and may I say: VERY well done. Very well done indeed."
+  tele 3253 3401 0
+  end
+
+# ---------- Sir Vyvin (White Knight Armoury) ----------
+
+wnt_vyvin:
+  player "Hello."
+  npc "Greetings traveller."
+  menu "Select an option"
+    "Do you have anything to trade?" -> wnt_vyvin_trade
+    "Why are there so many knights in this city?" -> wnt_vyvin_why
+    "Can I just distract you for a minute?" -> wnt_vyvin_distract
+
+wnt_vyvin_trade:
+  player "Do you have anything to trade?"
+  ifnot status quest_wanted done -> wnt_vyvin_no
+  if var wanted_kills < 100 -> wnt_vyvin_unranked
+  if var wanted_kills >= 1300 -> wnt_vyvin_master
+  if var wanted_kills >= 800 -> wnt_vyvin_adept
+  if var wanted_kills >= 500 -> wnt_vyvin_noble
+  if var wanted_kills >= 300 -> wnt_vyvin_page
+  if var wanted_kills >= 200 -> wnt_vyvin_peon
+  npc "You are currently at Novice level within the White Knights, so your access to equipment is limited."
+  openshop
+  end
+
+wnt_vyvin_peon:
+  npc "You are at Peon level within the White Knights, not much to choose from I'm afraid."
+  openshop
+  end
+
+wnt_vyvin_page:
+  npc "You've reached Page level, that shows a bit of dedication you know! Your available equipment will reflect that!"
+  openshop
+  end
+
+wnt_vyvin_noble:
+  npc "And may I say what a pleasure it is to serve any Knight who has achieved Noble level!"
+  openshop
+  end
+
+wnt_vyvin_adept:
+  npc "And it is so very rare that I see any White Knight who has reached Adept level!"
+  openshop
+  end
+
+wnt_vyvin_master:
+  npc "Well of course! I AM the White Knights armourer after all! For a dedicated White Knight to have reached Master level like yourself, you get only the very best of all equipment available!"
+  openshop
+  end
+
+wnt_vyvin_no:
+  npc "No, I'm sorry."
+  end
+
+wnt_vyvin_unranked:
+  npc "Well, maybe I do, but you need to prove yourself worthy as a White Knight before I will sell you anything."
+  player "And how can I do that?"
+  npc "Kill Black Knights and make sure you don't kill any White Knights!"
+  player "Well, okay then."
+  end
+
+wnt_vyvin_why:
+  player "Why are there so many knights in this city?"
+  npc "We are the White Knights of Falador. We are the most powerful order of knights in the land. We are helping the king Vallance rule the kingdom as he is getting old and tired."
+  end
+
+wnt_vyvin_distract:
+  player "Can I just talk to you very slowly for a few minutes, while I distract you, so that my friend over there can do something while you're busy being distracted by me?"
+  npc "... ...what? I don't think I want to talk to you anymore."
+  player "Ok. My work here is done. 'Bye!"
+  end

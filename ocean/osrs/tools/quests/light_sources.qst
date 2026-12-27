@@ -1,0 +1,234 @@
+# Light sources: a tinderbox used on an unlit candle, torch, lamp or lantern lights it; the Rimmington Chemist's lamp oil still refines
+# swamp tar into lamp oil to fill empty lamps and lanterns; cut sapphire swaps into a bullseye lantern (Crafting 20) to make a sapphire
+# lantern (Firemaking 49 to light).
+on useheld tinderbox unlit_candle -> light_candle
+on useheld tinderbox unlit_black_candle -> light_black_candle
+on useheld tinderbox torch_unlit -> light_torch
+on useheld tinderbox oil_lamp_unlit -> light_oil_lamp
+on useheld tinderbox oil_lantern_unlit -> light_oil_lantern
+on useheld tinderbox bullseye_lantern_unlit -> light_bullseye_lantern
+on useheld tinderbox tog_sapphire_lantern_unlit -> light_sapphire_lantern
+on useheld tinderbox cave_goblin_mining_helmet_unlit -> light_mining_helmet
+on opheld oil_lamp_lit "Extinguish" -> extinguish_oil_lamp
+on opheld oil_lantern_lit "Extinguish" -> extinguish_oil_lantern
+on opheld bullseye_lantern_lit "Extinguish" -> extinguish_bullseye_lantern
+on opheld tog_sapphire_lantern_lit "Extinguish" -> extinguish_sapphire_lantern
+on opheld cave_goblin_mining_helmet_lit "Extinguish" -> extinguish_mining_helmet
+on useloc swamp_tar lamp_oil_still_0 -> oilstill_refine
+on useloc swamp_tar lamp_oil_still_1 -> oilstill_full
+on useloc oil_lamp_empty lamp_oil_still_0 -> oilstill_empty
+on useloc oil_lantern_empty lamp_oil_still_0 -> oilstill_empty
+on useloc bullseye_lantern_empty lamp_oil_still_0 -> oilstill_empty
+on useloc tog_sapphire_lantern_empty lamp_oil_still_0 -> oilstill_empty
+on useloc bullseye_lantern_empty_lunar_quest lamp_oil_still_0 -> oilstill_empty
+on useloc oil_lamp_empty lamp_oil_still_1 -> oilstill_fill_oil_lamp
+on useloc oil_lantern_empty lamp_oil_still_1 -> oilstill_fill_oil_lantern
+on useloc bullseye_lantern_empty lamp_oil_still_1 -> oilstill_fill_bullseye
+on useloc tog_sapphire_lantern_empty lamp_oil_still_1 -> oilstill_fill_sapphire
+on useloc bullseye_lantern_empty_lunar_quest lamp_oil_still_1 -> oilstill_fill_emerald
+on useheld sapphire bullseye_lantern_nolens -> sapphire_into_unf
+on useheld sapphire bullseye_lantern_empty -> sapphire_into_empty
+on useheld sapphire bullseye_lantern_unlit -> sapphire_into_unlit
+on useheld sapphire bullseye_lantern_lit -> lantern_too_hot
+on useheld bullseye_lantern_lens tog_sapphire_lantern_empty -> lens_into_sapphire_empty
+on useheld bullseye_lantern_lens tog_sapphire_lantern_unlit -> lens_into_sapphire_unlit
+on useheld bullseye_lantern_lens tog_sapphire_lantern_lit -> lantern_too_hot
+
+light_candle:
+  take unlit_candle 1
+  give lit_candle 1
+  end
+
+light_black_candle:
+  take unlit_black_candle 1
+  give lit_black_candle 1
+  end
+
+light_torch:
+  take torch_unlit 1
+  give torch_lit 1
+  mes "You light the lit torch."
+  end
+
+light_oil_lamp:
+  if boosted firemaking < 12 -> light_oil_lamp_low
+  swap oil_lamp_unlit oil_lamp_lit
+  mes "You light the oil lamp."
+  end
+
+light_oil_lamp_low:
+  mes "You need a Firemaking level of 12 to light the oil lamp."
+  end
+
+light_oil_lantern:
+  if boosted firemaking < 26 -> light_oil_lantern_low
+  swap oil_lantern_unlit oil_lantern_lit
+  mes "You light the oil lantern."
+  end
+
+light_oil_lantern_low:
+  mes "You need a Firemaking level of 26 to light the oil lantern."
+  end
+
+light_bullseye_lantern:
+  if boosted firemaking < 49 -> light_bullseye_low
+  swap bullseye_lantern_unlit bullseye_lantern_lit
+  mes "You light the bullseye lantern."
+  end
+
+light_bullseye_low:
+  mes "You need a Firemaking level of 49 to light the bullseye lantern."
+  end
+
+light_sapphire_lantern:
+  if boosted firemaking < 49 -> light_sapphire_low
+  swap tog_sapphire_lantern_unlit tog_sapphire_lantern_lit
+  mes "You light the sapphire lantern."
+  end
+
+light_sapphire_low:
+  mes "You need a Firemaking level of 49 to light the sapphire lantern."
+  end
+
+light_mining_helmet:
+  if boosted firemaking < 65 -> light_mining_helmet_low
+  take cave_goblin_mining_helmet_unlit 1
+  give cave_goblin_mining_helmet_lit 1
+  mes "You light the mining helmet."
+  end
+
+light_mining_helmet_low:
+  mes "You need a Firemaking level of 65 to light the mining helmet."
+  end
+
+extinguish_oil_lamp:
+  swap oil_lamp_lit oil_lamp_unlit
+  mes "You extinguish the oil lamp."
+  end
+
+extinguish_oil_lantern:
+  swap oil_lantern_lit oil_lantern_unlit
+  mes "You extinguish the lantern."
+  end
+
+extinguish_bullseye_lantern:
+  swap bullseye_lantern_lit bullseye_lantern_unlit
+  mes "You extinguish the lantern."
+  end
+
+extinguish_sapphire_lantern:
+  swap tog_sapphire_lantern_lit tog_sapphire_lantern_unlit
+  mes "You extinguish the lantern."
+  end
+
+extinguish_mining_helmet:
+  take cave_goblin_mining_helmet_lit 1
+  give cave_goblin_mining_helmet_unlit 1
+  mes "You extinguish the mining helmet."
+  end
+
+oilstill_refine:
+  take swamp_tar 1
+  delay 2
+  set lamp_oil_still_state 1
+  mes "You refine some swamp tar into lamp oil."
+  end
+
+oilstill_full:
+  mes "The still already has oil in it."
+  end
+
+oilstill_empty:
+  mes "The still has no oil in it."
+  end
+
+oilstill_fill_oil_lamp:
+  delay 2
+  swap oil_lamp_empty oil_lamp_unlit
+  set lamp_oil_still_state 0
+  mes "You fill the lamp with oil."
+  end
+
+oilstill_fill_oil_lantern:
+  delay 2
+  swap oil_lantern_empty oil_lantern_unlit
+  set lamp_oil_still_state 0
+  mes "You fill the lantern with oil."
+  end
+
+oilstill_fill_bullseye:
+  delay 2
+  swap bullseye_lantern_empty bullseye_lantern_unlit
+  set lamp_oil_still_state 0
+  mes "You fill the lantern with oil."
+  end
+
+oilstill_fill_sapphire:
+  delay 2
+  swap tog_sapphire_lantern_empty tog_sapphire_lantern_unlit
+  set lamp_oil_still_state 0
+  mes "You fill the lantern with oil."
+  end
+
+oilstill_fill_emerald:
+  delay 2
+  swap bullseye_lantern_empty_lunar_quest bullseye_lantern_unlit_lunar_quest
+  set lamp_oil_still_state 0
+  mes "You fill the lantern with oil."
+  end
+
+sapphire_into_unf:
+  if boosted crafting < 20 -> sapphire_craft_low
+  take sapphire 1
+  take bullseye_lantern_nolens 1
+  give tog_sapphire_lantern_empty 1
+  mes "You insert the sapphire into the lantern."
+  end
+
+sapphire_into_empty:
+  if stat crafting < 20 -> sapphire_craft_low
+  take sapphire 1
+  take bullseye_lantern_empty 1
+  give tog_sapphire_lantern_empty 1
+  give bullseye_lantern_lens 1
+  mes "You swap the lantern's lens for a sapphire."
+  end
+
+sapphire_into_unlit:
+  if stat crafting < 20 -> sapphire_craft_low
+  take sapphire 1
+  take bullseye_lantern_unlit 1
+  give tog_sapphire_lantern_unlit 1
+  give bullseye_lantern_lens 1
+  mes "You swap the lantern's lens for a sapphire."
+  end
+
+sapphire_craft_low:
+  mes "You need a Crafting level of 20 to do that."
+  end
+
+lens_into_sapphire_empty:
+  if stat crafting < 49 -> lens_craft_low
+  take bullseye_lantern_lens 1
+  take tog_sapphire_lantern_empty 1
+  give bullseye_lantern_empty 1
+  give sapphire 1
+  mes "You swap the lantern's sapphire for a lens."
+  end
+
+lens_into_sapphire_unlit:
+  if stat crafting < 49 -> lens_craft_low
+  take bullseye_lantern_lens 1
+  take tog_sapphire_lantern_unlit 1
+  give bullseye_lantern_unlit 1
+  give sapphire 1
+  mes "You swap the lantern's sapphire for a lens."
+  end
+
+lens_craft_low:
+  mes "You need a Crafting level of 49 to do that."
+  end
+
+lantern_too_hot:
+  mes "The lantern is too hot to do that while it is lit."
+  end

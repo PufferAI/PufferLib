@@ -1,0 +1,16 @@
+# course page	source
+# Obstacle order, links and xp per step come from the course page's experience table (fetch_wiki_skill_data.py -> wiki_agility_steps.tsv).
+Gnome Stronghold Agility Course	wiki Gnome Stronghold Agility Course
+Draynor Village Rooftop Course	wiki Draynor Village Rooftop Course
+Al Kharid Rooftop Course	wiki Al Kharid Rooftop Course
+Varrock Rooftop Course	wiki Varrock Rooftop Course
+Canifis Rooftop Course	wiki Canifis Rooftop Course
+Falador Rooftop Course	wiki Falador Rooftop Course
+Seers' Village Rooftop Course	wiki Seers' Village Rooftop Course
+Pollnivneach Rooftop Course	wiki Pollnivneach Rooftop Course
+Rellekka Rooftop Course	wiki Rellekka Rooftop Course
+Ardougne Rooftop Course	wiki Ardougne Rooftop Course
+Barbarian Outpost Agility Course	wiki Barbarian Outpost Agility Course
+Wilderness Agility Course	wiki Wilderness Agility Course
+Ape Atoll Agility Course	wiki Ape Atoll Agility Course
+Shayzien Agility Course	wiki Shayzien Agility Course

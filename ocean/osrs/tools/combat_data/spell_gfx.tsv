@@ -1,0 +1,42 @@
+name	seq	seq_staff	launch	launch_height	travel	impact	impact_height	proj	source
+Wind Strike	711	1162	90	92	91	92	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Water Strike	711	1162	93	92	94	95	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Earth Strike	711	1162	96	92	97	98	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Fire Strike	711	1162	99	92	100	101	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Wind Bolt	711	1162	117	92	118	119	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Water Bolt	711	1162	120	92	121	122	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Earth Bolt	711	1162	123	92	124	125	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Fire Bolt	711	1162	126	92	127	128	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Wind Blast	711	1162	132	92	133	134	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Water Blast	711	1162	135	92	136	137	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Earth Blast	711	1162	138	92	139	140	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Fire Blast	711	1162	129	92	130	131	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Wind Wave	727	1167	158	92	159	160	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Water Wave	727	1167	161	92	162	163	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Earth Wave	727	1167	164	92	165	166	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Fire Wave	727	1167	155	92	156	157	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Wind Surge	7855	7855	1455	92	1456	1457	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Water Surge	7855	7855	1458	92	1459	1460	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Earth Surge	7855	7855	1461	92	1462	1463	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Fire Surge	7855	7855	1464	92	1465	1466	124	172,124,51,16,-5,64,10	OpenRune ElementalSpells.kt
+Smoke Rush	10091	10091	65535	92	384	385	124	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Shadow Rush	10091	10091	65535	92	378	379	0	172,0,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Blood Rush	10091	10091	65535	92	65535	373	0	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Ice Rush	10091	10091	65535	92	360	361	0	172,0,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Smoke Burst	10092	10092	65535	92	65535	389	124	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Shadow Burst	10092	10092	65535	92	65535	382	0	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Blood Burst	10092	10092	65535	92	65535	376	0	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Ice Burst	10092	10092	65535	92	65535	363	0	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Smoke Blitz	10091	10091	65535	92	386	387	124	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Shadow Blitz	10091	10091	65535	92	380	381	0	172,0,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Blood Blitz	10091	10091	65535	92	374	375	0	172,0,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Ice Blitz	10091	10091	366	92	65535	367	0	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Smoke Barrage	10092	10092	65535	92	65535	391	124	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Shadow Barrage	10092	10092	65535	92	65535	383	0	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Blood Barrage	10092	10092	65535	92	65535	377	0	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Ice Barrage	10092	10092	65535	92	65535	369	0	172,124,51,16,-5,64,10	OpenRune AncientSpell.kt (Travel.FromTarget and None draw no travel)
+Bind	710	1161	177	92	178	181	124	180,0,75,16,-29,64,10	LostCity magic_spell_bind (magic_combat_spells.dbrow, player_magic.rs2 pvm_spell_cast), flight as projanim.bind
+Snare	710	1161	177	92	178	180	124	180,0,75,16,-29,64,10	LostCity magic_spell_snare (magic_combat_spells.dbrow, player_magic.rs2 pvm_spell_cast), flight as projanim.bind
+Entangle	710	1161	177	92	178	179	124	180,0,75,16,-29,64,10	LostCity magic_spell_entangle (magic_combat_spells.dbrow, player_magic.rs2 pvm_spell_cast), flight as projanim.bind
+Tele Block	1819	1820	65535	92	1300	345	124	172,124,51,16,-5,64,10	osrs-dumps seq.sym human_casting_tele_block(_staff), dump.spot tele_block_travel_forfail and tele_block_impact, projanim.magic_spell
+Crumble Undead	724	1166	145	92	146	147	124	172,124,51,16,-5,64,10	LostCity magic_spell_crumble_undead (magic_combat_spells.dbrow), projanim.magic_spell

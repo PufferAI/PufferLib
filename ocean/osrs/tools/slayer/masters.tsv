@@ -1,0 +1,18 @@
+# Slayer masters (OpenRune or-cache Slayer.kt db69cb0 dbtable slayer_masters; wiki Slayer reward point for points per task, wiki Slayer Master for the gates).
+# npcs: the gamevals of the world.bin spawns (OpenRune npc spawn tomls); a multinpc base shows its var 0 view: Nieve (slayer_master_6, Steve after
+# Monkey Madness II) and Duradel (slayer_master_5, Kuradal after While Guthix Sleeps), neither quest exists. Spria (slayer_master_9) is a pig farmer
+# until A Porcine of Interest (absent), so she assigns nothing. Mortimer (Wyrmscraig, no world.bin spawn) is not built.
+# kind: turael gives an easier task over another master's task, resetting the streak (wiki Slayer reward point: Turael, not Spria); wilderness: kills count only
+# in the Wilderness, own streak, no combat check (wiki Krystilia); konar: a standard master whose tasks name areas (konar_areas.tsv) and whose
+# task kills drop brimstone keys (wiki Konar quo Maten, Brimstone key; 18 points, combat 75).
+# ap range: 0 adjacent only; Krystilia is locked in the Edgeville jail cell (wiki Krystilia: "the guards locked her in the cell"), every tile
+# beside her spawn behind the cell wall, so she answers through the bars within 2 (as the trade_across counter npcs).
+# master_id	name	npcs (gamevals)	slayer level	combat level	points	kind	ap range
+1	Turael	slayer_master_1_tureal,slayer_master_1_aya	1	1	0	turael	0
+2	Mazchna	slayer_master_2_mazchna,slayer_master_2_achtryn_vis	1	20	6	standard	0
+3	Vannaka	slayer_master_3	1	40	8	standard	0
+4	Chaeldar	slayer_master_4	1	70	10	standard	0
+6	Nieve	slayer_master_6	1	85	12	standard	0
+5	Duradel	slayer_master_5	50	100	15	standard	0
+7	Krystilia	slayer_master_7	1	1	25	wilderness	2
+8	Konar	slayer_master_8	1	75	18	konar	0

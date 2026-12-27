@@ -1,0 +1,671 @@
+# Waterfall Quest. Ported from openrune-server db69cb0c1e89 content/quest/area/baxtorianfalls/waterfall (WaterfallQuest.kt stages,
+# BaxtorianFalls.kt, GlarialsTomb.kt, GnomeVillageDungeon.kt, WaterfallDungeon.kt, BookOnBaxtorian.kt, npcs/Almera.kt, Hudon.kt, Golrie.kt,
+# WaterfallSupport.kt coordinates), checked against wiki Waterfall Quest walkthrough. Stages: 1 started, 2 met Hudon, 3 read the book,
+# 4 entered Glarial's tomb, 5 entered the falls, 6 found the chalice, 8 floor risen, 10 done. Stage writes only move forward (advanceTo).
+# Fall damage 8, never lethal (FALL_DAMAGE). Raft 3 ticks, carried 2 ticks, tomb climb 2 ticks, whirlpool 9 ticks.
+# Rewards: wiki Waterfall Quest, Rewards: 2 diamonds, 2 gold bars, 40 mithril seeds (13,750 Attack and Strength XP from the cache row).
+# The six pillars are multilocs on varbit sote: a Waterfall-era player sees stonepillar_small_waterfall_quest_noop (cache multiloc table).
+# Pillars sit at x 2562 (west) and 2569 (east), y 9910/9912/9914. The raised chalice room is a copy at +38 x, -1 y.
+quest quest_waterfall
+var wf_met_golrie 1
+var wf_runes 5
+var wf_p0_air 1
+var wf_p0_water 1
+var wf_p0_earth 1
+var wf_p1_air 1
+var wf_p1_water 1
+var wf_p1_earth 1
+var wf_p2_air 1
+var wf_p2_water 1
+var wf_p2_earth 1
+var wf_p3_air 1
+var wf_p3_water 1
+var wf_p3_earth 1
+var wf_p4_air 1
+var wf_p4_water 1
+var wf_p4_earth 1
+var wf_p5_air 1
+var wf_p5_water 1
+var wf_p5_earth 1
+world rope airrune waterrune earthrune
+reward diamond 2
+reward gold_bar 2
+reward mithril_seed 40
+area hudon_island 2509 3476 2515 3485 0
+area tree_island 2512 3466 2513 3474 0
+
+# Approach triggers: Hudon.kt onApNpc1, BaxtorianFalls.kt onApLoc1 / onApLocT on the rock (lostcity hudon.rs2 apnpc1, quest_waterfall.rs2
+# aploc1 / aplocu): both stand in the river, out of op reach.
+on talk almera_waterfall_quest -> alm
+on talk hudon_waterfall_quest ap -> hud
+on talk golrie_waterfall_quest -> gol
+on oploc lograft_waterfall_quest "Board" -> raft
+on oploc waterfall_swim_point "Swim" -> swim
+on oploc crossing_rock_waterfall_quest "Swim to" ap -> rock
+on useloc rope crossing_rock_waterfall_quest ap -> rope_rock
+on oploc overhanging_tree1_waterfall_quest "Climb" -> tree_climb
+on useloc rope overhanging_tree1_waterfall_quest -> rope_tree
+on oploc waterfall_ledge_door "Open" -> ledge_door
+on oploc barrel_waterfall_quest "Get in" -> barrel
+on oploc bookcase_waterfall_quest "Search" -> bookcase
+on opheld baxtorian_book_waterfall_quest "Read" -> book
+on oploc golrie_crate_waterfall_quest "Search" -> golrie_crate
+on oploc golrie_gate_waterfall_quest "Open" -> golrie_gate
+on useloc golrie_key_waterfall_quest golrie_gate_waterfall_quest -> golrie_gate_key
+on oploc glarials_tombstone_waterfall_quest "Read" -> tombstone
+on useloc glarials_pebble_waterfall_quest glarials_tombstone_waterfall_quest -> pebble
+on oploc glarials_chest_closed_waterfall_quest "Open" -> chest
+on oploc glarials_chest_open_waterfall_quest "Search" -> chest
+on oploc glarials_tomb_waterfall_quest "Search" -> coffin
+on oploc baxtorian_door_waterfall_quest "Open" -> falls_exit
+on oploc baxtorian_crate_waterfall_quest "Search" -> falls_crate
+on oploc baxtorian_door_2_waterfall_quest "Open" at 2566 9901 0 -> chalice_door
+on oploc baxtorian_door_2_waterfall_quest "Open" at 2604 9900 0 -> raised_exit
+on oploc baxtorian_door_2_waterfall_quest "Open" -> tomb_door
+on useloc airrune stonepillar_small_waterfall_quest_noop at 2562 9910 0 -> p0_air
+on useloc waterrune stonepillar_small_waterfall_quest_noop at 2562 9910 0 -> p0_water
+on useloc earthrune stonepillar_small_waterfall_quest_noop at 2562 9910 0 -> p0_earth
+on useloc airrune stonepillar_small_waterfall_quest_noop at 2562 9912 0 -> p1_air
+on useloc waterrune stonepillar_small_waterfall_quest_noop at 2562 9912 0 -> p1_water
+on useloc earthrune stonepillar_small_waterfall_quest_noop at 2562 9912 0 -> p1_earth
+on useloc airrune stonepillar_small_waterfall_quest_noop at 2562 9914 0 -> p2_air
+on useloc waterrune stonepillar_small_waterfall_quest_noop at 2562 9914 0 -> p2_water
+on useloc earthrune stonepillar_small_waterfall_quest_noop at 2562 9914 0 -> p2_earth
+on useloc airrune stonepillar_small_waterfall_quest_noop at 2569 9910 0 -> p3_air
+on useloc waterrune stonepillar_small_waterfall_quest_noop at 2569 9910 0 -> p3_water
+on useloc earthrune stonepillar_small_waterfall_quest_noop at 2569 9910 0 -> p3_earth
+on useloc airrune stonepillar_small_waterfall_quest_noop at 2569 9912 0 -> p4_air
+on useloc waterrune stonepillar_small_waterfall_quest_noop at 2569 9912 0 -> p4_water
+on useloc earthrune stonepillar_small_waterfall_quest_noop at 2569 9912 0 -> p4_earth
+on useloc airrune stonepillar_small_waterfall_quest_noop at 2569 9914 0 -> p5_air
+on useloc waterrune stonepillar_small_waterfall_quest_noop at 2569 9914 0 -> p5_water
+on useloc earthrune stonepillar_small_waterfall_quest_noop at 2569 9914 0 -> p5_earth
+on useloc glarials_amulet_waterfall_quest statue_queen_waterfall_quest -> statue
+on oploc baxtorian_chalice_waterfall_quest "Take treasure" -> chalice_take
+on oploc baxtorian_chalice_waterfall_quest_ash "Take treasure" -> chalice_take
+on useloc glarials_urn_full_waterfall_quest baxtorian_chalice_waterfall_quest -> chalice_urn
+
+alm:
+  if status quest_waterfall unstarted -> alm_start
+  if var progress == 1 -> alm_1
+  if var progress == 2 -> alm_2
+  if var progress == 3 -> alm_3
+  player "Hello Almera."
+  npc "Hello adventurer, how's your treasure hunt going?"
+  player "Oh, I'm just sight seeing."
+  npc "No adventurer stays here this long just to sight see. But your business is yours alone, if you need to use the raft go ahead. But please try not crash it this time!"
+  player "Thanks Almera."
+  end
+
+alm_1:
+  player "Hello Almera."
+  npc "Hello brave adventurer, have you seen my boy yet?"
+  player "I'm afraid not, but I'm sure he hasn't gone far."
+  npc "I do hope so, you can't be too careful these days."
+  end
+
+alm_2:
+  player "Hello again."
+  npc "Well hello, you're still around then."
+  player "I saw Hudon by the river but he refused to come back with me."
+  npc "Yes he told me, the foolish lad came in drenched to the bone, he had fallen into the waterfall, lucky he wasn't killed! Now he can spend the rest of the summer in his room."
+  player "Any ideas what I could do while I'm here?"
+  npc "Why don't you visit the tourist centre south of the waterfall?"
+  end
+
+alm_3:
+  player "Hello again Almera."
+  npc "Well hello again brave adventurer, are you enjoying the tranquil scenery of these parts?"
+  player "Yes, very relaxing."
+  npc "Well I'm glad to hear it The authorities wanted to dig up this whole area for a mine, but the few locals who lived here wouldn't budge and they gave up."
+  player "Good for you."
+  npc "Good for all of us!"
+  end
+
+alm_start:
+  player "Hello."
+  npc "Ah, hello there. Nice to see an outsider for a change. Are you busy? I have a problem."
+  if combat >= 25 -> alm_ask
+  mesbox "Before starting this quest, be aware that your combat level is lower than the recommended level of 25."
+  goto alm_ask
+
+alm_ask:
+  menu "Start the Waterfall Quest?"
+    "Yes." -> alm_yes
+    "No." -> alm_no
+
+alm_no:
+  player "I'm afraid I'm in a rush."
+  npc "Oh okay, never mind."
+  end
+
+alm_yes:
+  player "How can I help?"
+  npc "It's my son Hudon, he's always getting into trouble. The boy's convinced there's hidden treasure in the river and I'm a bit worried about his safety, the poor lad can't even swim."
+  player "I could go and take a look for you if you like?"
+  set progress 1
+  npc "Would you? You are kind. You can use the small raft out back if you wish, do be careful, the current down stream is very strong."
+  end
+
+hud:
+  if status quest_waterfall done -> hud_done
+  if status quest_waterfall unstarted -> hud_far
+  ifnot in hudon_island -> hud_far
+  if var progress == 1 -> hud_first
+  if var progress == 2 -> hud_2
+  if var progress == 3 -> hud_3
+  if var progress == 4 -> hud_4
+  player "How are you doing, Hudon?"
+  npc "No luck yet I'm afraid."
+  player "Me neither. but I don't give up easily."
+  end
+
+hud_far:
+  mesbox "Hudon can't hear you because of the noise of the waterfall. Perhaps the acoustics would be better from that island?"
+  end
+
+hud_done:
+  player "Hello again."
+  npc "You stole my treasure. I saw you!"
+  player "I'll make sure it goes to a good cause."
+  npc "Hmmmm!"
+  end
+
+hud_first:
+  player "Hello son, are you okay? You need help?"
+  npc hudon_waterfall_quest "It looks like you need the help."
+  player "Your mum sent me to find you."
+  npc hudon_waterfall_quest "Don't play nice with me, I know you're looking for the treasure too."
+  player "Where is this treasure you talk of?"
+  npc hudon_waterfall_quest "Just because I'm small doesn't mean I'm dumb! If I told you, you would take it all for yourself."
+  player "Maybe I could help."
+  set progress 2
+  npc hudon_waterfall_quest "I'm fine alone."
+  player "Hmm... I wonder what this treasure is."
+  end
+
+hud_2:
+  player "So you're still here."
+  npc "I'll find that treasure soon, just you wait and see."
+  end
+
+hud_3:
+  player "Hello Hudon."
+  npc "Oh it's you, trying to find my treasure again are you?"
+  player "I didn't know it belonged to you."
+  npc "It will do when I find it. I just need to get into this blasted waterfall I've been washed downstream three times already."
+  end
+
+hud_4:
+  player "Hello again."
+  npc "Not you still, why don't you give up?"
+  player "And miss all the fun!"
+  npc "You do understand that anything you find you have to share with me."
+  player "Why's that?"
+  npc "Because I told you about the treasure."
+  player "Well, I wouldn't count on it."
+  npc "That's not fair."
+  player "Neither is life kid."
+  end
+
+raft:
+  if status quest_waterfall unstarted -> raft_unsafe
+  mesbox "You board the small raft and push off down stream..."
+  delay 3
+  tele 2512 3481 0
+  mesbox "...you crash into a small island."
+  if var progress == 1 -> hud_first
+  end
+
+raft_unsafe:
+  mesbox "You're not sure if the raft is safe to use. Best to leave it alone."
+  end
+
+swim:
+  mesbox "You swim out into the water..."
+  goto washed_away
+
+washed_away:
+  mesbox "...but the current is too strong, washing you downstream."
+  delay 2
+  tele 2527 3413 0
+  mesbox "...but the current is too strong, washing you downstream."
+  end
+
+rock:
+  if in tree_island -> rock_useless
+  goto swim
+
+rock_useless:
+  mes "You don't see that being any help."
+  end
+
+rope_rock:
+  ifnot in hudon_island -> rock_useless
+  tele 2513 3468 0
+  end
+
+tree_climb:
+  mesbox "You try to use the tree to climb down..."
+  goto fall_river
+
+fall_river:
+  delay 3
+  tele 2527 3413 0
+  mesbox "...but you slip and fall into the water."
+  damage 8
+  end
+
+rope_tree:
+  tele 2511 3463 0
+  mesbox "You tie the rope to the tree and climb down to the ledge below."
+  end
+
+ledge_door:
+  if status quest_waterfall done -> ledge_enter
+  if worn glarials_amulet_waterfall_quest -> ledge_enter
+  mesbox "You try to open the door, but the ledge is suddenly flooded with water..."
+  delay 3
+  tele 2527 3413 0
+  mesbox "...you are pushed over the waterfall and into the river."
+  damage 8
+  end
+
+ledge_enter:
+  mesbox "You enter the waterfall."
+  delay 2
+  tele 2575 9861 0
+  ifnot var progress >= 1 & var progress < 5 -> end
+  set progress 5
+  end
+
+barrel:
+  mesbox "You climb into the barrel and push off the edge. You are carried down the river."
+  delay 2
+  tele 2527 3413 0
+  end
+
+bookcase:
+  if var progress < 2 -> bookcase_dull
+  if has baxtorian_book_waterfall_quest -> bookcase_nothing
+  give baxtorian_book_waterfall_quest 1
+  objbox baxtorian_book_waterfall_quest "You find a book named 'Book on Baxtorian' on the bookcase."
+  end
+
+bookcase_dull:
+  mes "You search the books..."
+  mes "You find nothing to interest you."
+  end
+
+bookcase_nothing:
+  mes "You search the bookcase but find nothing of interest"
+  end
+
+book:
+  ifnot var progress == 2 -> end
+  set progress 3
+  end
+
+golrie_crate:
+  if var progress < 3 -> golrie_crate_nothing
+  if has golrie_key_waterfall_quest -> golrie_crate_nothing
+  give golrie_key_waterfall_quest 1
+  objbox golrie_key_waterfall_quest "You find a key in the crate."
+  end
+
+golrie_crate_nothing:
+  mes "You search the crate but find nothing of interest."
+  end
+
+golrie_gate:
+  ifnot side south -> golrie_gate_out
+  if has golrie_key_waterfall_quest -> golrie_gate_key
+  if status quest_waterfall unstarted -> golrie_gate_leave
+  if status quest_waterfall done -> golrie_gate_locked
+  player "Hello, are you okay?"
+  npc golrie_waterfall_quest "Oh, don't worry, I'm totally fine. I locked myself in here for protection, but I've left the key somewhere."
+  player "Okay... I'll have a look for a key."
+  end
+
+golrie_gate_out:
+  mes "You open the gate and walk through."
+  pass
+  end
+
+golrie_gate_leave:
+  npc golrie_waterfall_quest "What are you doing down here? Leave before you get yourself into trouble."
+  end
+
+golrie_gate_locked:
+  mesbox "Golrie has locked himself in."
+  end
+
+golrie_gate_key:
+  ifnot side south -> golrie_gate_out
+  mes "You use the key to unlock the gate."
+  pass
+  end
+
+gol:
+  if status quest_waterfall unstarted -> golrie_gate_leave
+  if var wf_met_golrie == 0 -> gol_first
+  if has glarials_pebble_waterfall_quest -> gol_has_pebble
+  player "Hello, Golrie."
+  npc "Hello again."
+  player "Do you mind if I have another look through this stuff?"
+  npc "No, of course not."
+  ifnot slots >= 1 -> gol_pebble_full
+  give glarials_pebble_waterfall_quest 1
+  objbox glarials_pebble_waterfall_quest "You look amongst the junk on the floor and find Glarial's pebble."
+  end
+
+gol_has_pebble:
+  player "Hello, Golrie."
+  npc "Hello again."
+  player "Any luck getting out?"
+  npc "Not yet, but don't worry. I'm sure I'll work something out. I just need some time to think."
+  player "Well good luck."
+  end
+
+gol_first:
+  player "Who are you, and what are you doing here?"
+  npc "I'm Golrie, and this is my home. Thing is, as you can see, I've got a small problem. Those hob-gobs are all over the place trying to steal my family's heirlooms. I've been stuck here for ages!"
+  player "Do you need some help?"
+  npc "Oh don't worry, I'm sure I'll work something out. I just need some time to think."
+  player "In that case, do you mind if I have a look around?"
+  npc "No, of course not."
+  ifnot slots >= 1 -> gol_pebble_full
+  give glarials_pebble_waterfall_quest 1
+  set wf_met_golrie 1
+  objbox glarials_pebble_waterfall_quest "You look amongst the junk on the floor and find Glarial's pebble."
+  player "Could I take this old pebble?"
+  npc "Oh that. Yes, have it. It's just some old elven junk I believe."
+  ifnot has golrie_key_waterfall_quest -> gol_bye
+  take golrie_key_waterfall_quest 1
+  objbox golrie_key_waterfall_quest "You give Golrie the key."
+  npc "Ah, thanks a lot for the key, traveller."
+  goto gol_bye
+
+gol_bye:
+  player "No problem. Take care, Golrie."
+  end
+
+gol_pebble_full:
+  mesbox "You look amongst the junk on the floor and find Glarial's pebble but you don't have enough room to take it."
+  end
+
+tombstone:
+  mesbox "Here lies Glarial, wife of Baxtorian, true friend of nature in life and death. May she now rest knowing only visitors with peaceful intent can enter."
+  end
+
+pebble:
+  ifnot carries_none glarial -> pebble_refused
+  mesbox "You place the pebble in the gravestone's small indent. The stone slab slides back revealing a ladder. You climb down it."
+  delay 2
+  tele 2555 9844 0
+  ifnot var progress >= 1 & var progress < 4 -> end
+  set progress 4
+  end
+
+pebble_refused:
+  mesbox "You place the pebble in the gravestone's small indent but nothing happens."
+  end
+
+chest:
+  if has glarials_amulet_waterfall_quest -> chest_nothing
+  if worn glarials_amulet_waterfall_quest -> chest_nothing
+  ifnot slots >= 1 -> chest_full
+  give glarials_amulet_waterfall_quest 1
+  objbox glarials_amulet_waterfall_quest "You find a small amulet in the chest."
+  end
+
+chest_nothing:
+  mes "You search the chest but find nothing."
+  end
+
+chest_full:
+  objbox glarials_amulet_waterfall_quest "You find a small amulet in the chest but you don't have enough room to take it."
+  end
+
+coffin:
+  if has glarials_urn_full_waterfall_quest -> coffin_nothing
+  ifnot slots >= 1 -> coffin_full
+  give glarials_urn_full_waterfall_quest 1
+  objbox glarials_urn_full_waterfall_quest "You find an urn full of ashes in the tomb."
+  end
+
+coffin_nothing:
+  mes "You search the tomb but find nothing."
+  end
+
+coffin_full:
+  objbox glarials_urn_full_waterfall_quest "You find an urn full of ashes in the tomb but you don't have enough room to take it."
+  end
+
+falls_exit:
+  tele 2511 3463 0
+  mesbox "You exit the dungeon."
+  end
+
+falls_crate:
+  if has baxtorian_key_waterfall_quest -> falls_crate_nothing
+  ifnot slots >= 1 -> falls_crate_full
+  give baxtorian_key_waterfall_quest 1
+  objbox baxtorian_key_waterfall_quest "You find a key in the crate."
+  end
+
+falls_crate_nothing:
+  mes "You search the crate but find nothing of interest."
+  end
+
+falls_crate_full:
+  objbox baxtorian_key_waterfall_quest "You find a key in the crate but you don't have enough room to take it."
+  end
+
+tomb_door:
+  ifnot side south -> tomb_door_pass
+  ifnot has baxtorian_key_waterfall_quest -> tomb_door_locked
+  mes "You use the key to unlock the door."
+  goto tomb_door_pass
+
+tomb_door_pass:
+  pass
+  end
+
+tomb_door_locked:
+  mes "The door is locked."
+  end
+
+chalice_door:
+  ifnot side south -> tomb_door_pass
+  ifnot has baxtorian_key_waterfall_quest -> tomb_door_locked
+  if var progress >= 8 -> chalice_door_raised
+  ifnot var progress >= 1 & var progress < 6 -> tomb_door_pass
+  set progress 6
+  goto tomb_door_pass
+
+chalice_door_raised:
+  pass
+  tele_rel 38 -1
+  end
+
+raised_exit:
+  tele_rel -38 1
+  end
+
+pillar_dup:
+  mes "You've already put that type of rune on this pillar."
+  end
+
+p0_air:
+  if var wf_p0_air == 1 -> pillar_dup
+  take airrune 1
+  set wf_p0_air 1
+  goto pillar_air
+
+p0_water:
+  if var wf_p0_water == 1 -> pillar_dup
+  take waterrune 1
+  set wf_p0_water 1
+  goto pillar_water
+
+p0_earth:
+  if var wf_p0_earth == 1 -> pillar_dup
+  take earthrune 1
+  set wf_p0_earth 1
+  goto pillar_earth
+
+p1_air:
+  if var wf_p1_air == 1 -> pillar_dup
+  take airrune 1
+  set wf_p1_air 1
+  goto pillar_air
+
+p1_water:
+  if var wf_p1_water == 1 -> pillar_dup
+  take waterrune 1
+  set wf_p1_water 1
+  goto pillar_water
+
+p1_earth:
+  if var wf_p1_earth == 1 -> pillar_dup
+  take earthrune 1
+  set wf_p1_earth 1
+  goto pillar_earth
+
+p2_air:
+  if var wf_p2_air == 1 -> pillar_dup
+  take airrune 1
+  set wf_p2_air 1
+  goto pillar_air
+
+p2_water:
+  if var wf_p2_water == 1 -> pillar_dup
+  take waterrune 1
+  set wf_p2_water 1
+  goto pillar_water
+
+p2_earth:
+  if var wf_p2_earth == 1 -> pillar_dup
+  take earthrune 1
+  set wf_p2_earth 1
+  goto pillar_earth
+
+p3_air:
+  if var wf_p3_air == 1 -> pillar_dup
+  take airrune 1
+  set wf_p3_air 1
+  goto pillar_air
+
+p3_water:
+  if var wf_p3_water == 1 -> pillar_dup
+  take waterrune 1
+  set wf_p3_water 1
+  goto pillar_water
+
+p3_earth:
+  if var wf_p3_earth == 1 -> pillar_dup
+  take earthrune 1
+  set wf_p3_earth 1
+  goto pillar_earth
+
+p4_air:
+  if var wf_p4_air == 1 -> pillar_dup
+  take airrune 1
+  set wf_p4_air 1
+  goto pillar_air
+
+p4_water:
+  if var wf_p4_water == 1 -> pillar_dup
+  take waterrune 1
+  set wf_p4_water 1
+  goto pillar_water
+
+p4_earth:
+  if var wf_p4_earth == 1 -> pillar_dup
+  take earthrune 1
+  set wf_p4_earth 1
+  goto pillar_earth
+
+p5_air:
+  if var wf_p5_air == 1 -> pillar_dup
+  take airrune 1
+  set wf_p5_air 1
+  goto pillar_air
+
+p5_water:
+  if var wf_p5_water == 1 -> pillar_dup
+  take waterrune 1
+  set wf_p5_water 1
+  goto pillar_water
+
+p5_earth:
+  if var wf_p5_earth == 1 -> pillar_dup
+  take earthrune 1
+  set wf_p5_earth 1
+  goto pillar_earth
+
+pillar_air:
+  add wf_runes 1
+  objbox airrune "You place the rune on the pillar. It disappears in a puff of smoke."
+  end
+
+pillar_water:
+  add wf_runes 1
+  objbox waterrune "You place the rune on the pillar. It disappears in a puff of smoke."
+  end
+
+pillar_earth:
+  add wf_runes 1
+  objbox earthrune "You place the rune on the pillar. It disappears in a puff of smoke."
+  end
+
+statue:
+  if var wf_runes == 18 -> statue_rise
+  take glarials_amulet_waterfall_quest 1
+  mesbox "You go to place the amulet around the neck of the statue. However, water floods into the room as you do..."
+  mesbox "...you are washed out of the cave and down the river."
+  tele 2527 3413 0
+  end
+
+statue_rise:
+  mesbox "You place the amulet around the neck of the statue. You hear a loud rumble from beneath as the floor rises."
+  delay 2
+  take glarials_amulet_waterfall_quest 1
+  tele_rel 38 -1
+  ifnot var progress >= 1 & var progress < 8 -> end
+  set progress 8
+  end
+
+chalice_take:
+  if status quest_waterfall done -> chalice_ashes
+  mesbox "You go to take the treasure from the chalice. However, water floods into the room as you do..."
+  delay 2
+  tele 2540 9911 2
+  delay 9
+  mesbox "...you are washed out of the cave and down the river."
+  delay 2
+  tele 2527 3413 0
+  end
+
+chalice_ashes:
+  mesbox "The chalice only contains some old ashes."
+  end
+
+chalice_urn:
+  if status quest_waterfall done -> chalice_ashes
+  if var progress < 8 -> chalice_reach
+  ifnot slots >= 5 -> chalice_space
+  mesbox "You carefully pour the ashes into the chalice and remove Baxtorian's treasure..."
+  take glarials_urn_full_waterfall_quest 1
+  give glarials_urn_empty_waterfall_quest 1
+  complete
+  end
+
+chalice_reach:
+  mes "You can't reach the chalice from here."
+  end
+
+chalice_space:
+  mesbox "You do not have enough space to do that. You will need five free slots."
+  end

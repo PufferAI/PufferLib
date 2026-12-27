@@ -1,0 +1,4 @@
+# uncooked obj (gameval)	cooked obj (gameval)	Cooking level	xp	ticks	source
+# Cooking rows lostcity has and the wiki's recipes give no skill for: cooked on a fire or a range, never burnt (successchance 1,1).
+tbwt_burnt_jogre_bones_in_raw_karambwanji_paste	tbwt_burnt_jogre_bones_marinated_in_karambwanji	30	100	4	lostcity cooking_generic.dbrow cooking_generic_burnt_jogre_bones_in_raw_karambwanji_paste (levelrequired 30, experience 1000 tenths, successchance 1,1); wiki Marinated j' bones Recipe (Cooking range, no skill); ticks: the standard 4-tick cook (wiki Karambwanji recipe)
+tbwt_jogre_bones_in_raw_karambwanji_paste	tbwt_jogre_bones_marinated_in_karambwanji	30	100	4	lostcity cooking_generic.dbrow cooking_generic_jogre_bones_in_raw_karambwanji_paste (levelrequired 30, experience 1000 tenths, successchance 1,1); wiki Marinated j' bones Recipe (Cooking range, no skill)

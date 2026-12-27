@@ -1,0 +1,1804 @@
+# Underground Pass. Dialogue and flow: lostcity-content quest_upass (scripts/quests/quest_upass/*.rs2) and areas/area_ardougne_east/scripts/
+# king_lathas.rs2, checked against wiki Underground Pass. Progress is lostcity's plus one: lostcity keeps 0 until Koftik behind a started bit
+# of ibanmulti and sends 1 to the quest list, the live endstate is 11 (lostcity 10), so 1 started, 2 Koftik, 3 over the bridge, 4 down the
+# well, 5 unicorn dead, 6 in Iban's cavern, 7 Niloof, 8 the doll, 9 Iban confronted, 10 Iban dead, 11 done. OSRS where it differs (live cache
+# varbits of ibanmulti, wiki quick guide): the orbs of light are the multilocs caveorb..caveorb4 on upass_caveorb_1..4 (a destroyed orb's loc is
+# gone), Kalrag's venom and Iban's dove go onto the doll themselves (upass_venom_on_doll hides Kalrag, the dove needs the doll held), the
+# badges and horn thrown in the well are upass_paladinbadge_1..3 (the knight is gone) and upass_cave_unicorn, the witch's cat upass_gavecat,
+# the brewed tomb upass_brew_tomb, the food crates upass_crate_food and upass_paladin_food. The grid's safe path is lostcity's (JagexOrion's
+# layout: a row of five per safe column, each within one row of the last, rolled at King Lathas, server vars up_grid1..3, exported).
+# Landings from shortest-path transports.tsv where it has the move, else lostcity's coordinates on the same map. The ledges cross on the
+# approach (the engine reach misses the diagonal tile shortest-path crosses from), with lostcity's 200/260 Agility roll, a slip costing 5
+# Hitpoints where the agent stands (lostcity drops it into the rat pit). Kept from transports (no quest gate, no failure roll): the pipes,
+# the portcullis lever, the stone bridges, the 50 Thieving gates, the cave tunnel
+# into the cells, the second pipe, the Ascend caves, the cavern bridges. A fire arrow at the guide rope is not used up (no worn-ammo effect). A slip off the swamp or the rope swing lands on the live map's crevasse
+# floor by the rock pile (2445 9650; lostcity's 2485 9649 is on its older map). The railing goes on the boulder on the approach: world.bin
+# spawns the boulder at size 1 with the default wander 5 (lostcity boulder_upass: size 2, wanderrange 0, moverestrict nomove) and it wanders
+# into a pocket no agent reaches. The cave exit lands where lostcity puts it (0_38_51_4_51): shortest-path's 2433 3312 is a pocket south of the
+# entrance that walks nowhere. The demons' kill entries do nothing but name their views: a multinpc only shows its combat view when some
+# trigger names it (lostcity drops the amulets itself, here the wiki drop tables do).
+# The Doll of Iban dropped in the temple well clears the temple; Iban's own bolts and spells are not modelled. Rewards: wiki Underground Pass
+# (5 QP, 3,000 Attack and 3,000 Agility XP, Iban's staff, 15 death and 30 fire runes with the staff). A knight drops his badge when the
+# killer holds none (lostcity sir_*.rs2; the wiki drop tables leave it out); the demons' amulets and the disciples' robes are their wiki drops.
+quest quest_undergroundpass
+world shortbow longbow oak_shortbow oak_longbow willow_shortbow willow_longbow maple_shortbow maple_longbow yew_shortbow yew_longbow magic_shortbow magic_longbow
+world bronze_arrow iron_arrow steel_arrow mithril_arrow adamant_arrow rune_arrow tinderbox rope spade woodplank bucket_empty
+world damp_cloth unlitarrow litarrow iron_unlitarrow iron_litarrow steel_unlitarrow steel_litarrow mithril_unlitarrow mithril_litarrow adamant_unlitarrow adamant_litarrow rune_unlitarrow rune_litarrow
+world paladinbadge1 paladinbadge2 paladinbadge3 doomion_amulet othainian_amulet holthion_amulet zamrobetop zamrobebottom
+var up_grid1 3
+var up_grid2 3
+var up_grid3 3
+export up_grid1 up_grid1
+export up_grid2 up_grid2
+export up_grid3 up_grid3
+export up_venom upass_venom_on_doll
+area up_k_out 2420 3300 2450 3330 0
+area up_k_bridge 2440 9705 2465 9730 0
+area up_k_grid 2470 9665 2490 9690 0
+area up_k_temple 2100 4540 2200 4740 1
+area up_orb_zone 2370 9660 2420 9700 0
+area up_tunnel_north 2369 9664 2372 9666 0
+area up_rope_spot 2443 9720 2460 9730 0
+area up_descend_north 2100 4720 2120 4740 1
+area up_ledge_s 2374 9639 2374 9639 0
+area up_ledge_ne 2375 9643 2375 9645 0
+area up_ledge_nw 2373 9643 2373 9645 0
+area up_ledge_s_top 2373 9640 2375 9641 0
+area up_ledge_s_bottom 2373 9637 2375 9638 0
+area up_ga1 2475 9673 2476 9674 0
+area up_ga2 2475 9675 2476 9676 0
+area up_ga3 2475 9677 2476 9678 0
+area up_ga4 2475 9679 2476 9680 0
+area up_ga5 2475 9681 2476 9682 0
+area up_gb1 2473 9673 2474 9674 0
+area up_gb2 2473 9675 2474 9676 0
+area up_gb3 2473 9677 2474 9678 0
+area up_gb4 2473 9679 2474 9680 0
+area up_gb5 2473 9681 2474 9682 0
+area up_gc1 2471 9673 2472 9674 0
+area up_gc2 2471 9675 2472 9676 0
+area up_gc3 2471 9677 2472 9678 0
+area up_gc4 2471 9679 2472 9680 0
+area up_gc5 2471 9681 2472 9682 0
+area up_gd1 2469 9673 2470 9674 0
+area up_gd2 2469 9675 2470 9676 0
+area up_gd3 2469 9677 2470 9678 0
+area up_gd4 2469 9679 2470 9680 0
+area up_gd5 2469 9681 2470 9682 0
+area up_ge1 2467 9673 2468 9674 0
+area up_ge2 2467 9675 2468 9676 0
+area up_ge3 2467 9677 2468 9678 0
+area up_ge4 2467 9679 2468 9680 0
+area up_ge5 2467 9681 2468 9682 0
+area up_spear0 2430 9675 2431 9676 0
+area up_spear1 2432 9675 2433 9676 0
+area up_spear2 2435 9675 2436 9676 0
+area up_spear3 2440 9677 2441 9678 0
+area up_spear4 2443 9677 2444 9678 0
+area up_flat0 2393 9676 2393 9676 0
+area up_flat1 2396 9677 2396 9677 0
+area up_flat2 2401 9675 2401 9675 0
+area up_flat3 2404 9675 2404 9675 0
+area up_flat4 2406 9719 2406 9719 0
+area up_flat5 2406 9725 2406 9725 0
+area up_flat6 2408 9674 2408 9674 0
+area up_flat7 2418 9681 2418 9681 0
+area up_flat8 2418 9685 2418 9685 0
+area up_flat9 2416 9689 2416 9689 0
+
+on oploc upass_caveentrance2 "Enter" -> upass_enter
+on oploc cave_exit_upass "Leave" -> up_leave
+on talk caveguide_vis -> up_koftik
+on useheld damp_cloth bronze_arrow -> up_cloth_bronze
+on useheld tinderbox unlitarrow -> up_light_bronze
+on useheld damp_cloth iron_arrow -> up_cloth_iron
+on useheld tinderbox iron_unlitarrow -> up_light_iron
+on useheld damp_cloth steel_arrow -> up_cloth_steel
+on useheld tinderbox steel_unlitarrow -> up_light_steel
+on useheld damp_cloth mithril_arrow -> up_cloth_mithril
+on useheld tinderbox mithril_unlitarrow -> up_light_mithril
+on useheld damp_cloth adamant_arrow -> up_cloth_adamant
+on useheld tinderbox adamant_unlitarrow -> up_light_adamant
+on useheld damp_cloth rune_arrow -> up_cloth_rune
+on useheld tinderbox rune_unlitarrow -> up_light_rune
+on oploc oldbridge_guiderope "Fire-at" ap -> up_rope
+on oploc upass_lever_up "Pull" -> up_lever
+on oploc upass_swampbubbles1 "Cross" -> up_swamp
+on oploc caverockpile "Climb" -> up_rockpile
+on useloc rope obstical_rockswing_norope -> up_swing
+on useloc rope obstical_rockswing_middle -> up_swing
+on oploc obstical_rockswing_withrope2 "Swing-on" -> up_swing_back
+on enter up_ga1 -> up_grid_a1
+on enter up_ga2 -> up_grid_a2
+on enter up_ga3 -> up_grid_a3
+on enter up_ga4 -> up_grid_a4
+on enter up_ga5 -> up_grid_a5
+on enter up_gb1 -> up_grid_b1
+on enter up_gb2 -> up_grid_b2
+on enter up_gb3 -> up_grid_b3
+on enter up_gb4 -> up_grid_b4
+on enter up_gb5 -> up_grid_b5
+on enter up_gc1 -> up_grid_c1
+on enter up_gc2 -> up_grid_c2
+on enter up_gc3 -> up_grid_c3
+on enter up_gc4 -> up_grid_c4
+on enter up_gc5 -> up_grid_c5
+on enter up_gd1 -> up_grid_d1
+on enter up_gd2 -> up_grid_d2
+on enter up_gd3 -> up_grid_d3
+on enter up_gd4 -> up_grid_d4
+on enter up_gd5 -> up_grid_d5
+on enter up_ge1 -> up_grid_e1
+on enter up_ge2 -> up_grid_e2
+on enter up_ge3 -> up_grid_e3
+on enter up_ge4 -> up_grid_e4
+on enter up_ge5 -> up_grid_e5
+on oploc upass_grilltrap_hand_holds "Climb" -> up_handholds
+on oploc caveorb_vis "Take" at 2382 9668 0 -> up_orb1_trap
+on oploc caveorb_vis "Take" at 2386 9677 0 -> up_orb2
+on oploc caveorb_vis "Take" at 2385 9685 0 -> up_orb3
+on oploc caveorb_vis "Take" at 2416 9698 0 -> up_orb4
+on oploc upass_logtrap_trigger "Search" -> up_logtrap
+on useloc caveorb1 furnace_upass -> up_furnace1
+on useloc caveorb1 cave_well -> up_well_orb
+on useloc caveorb2 furnace_upass -> up_furnace2
+on useloc caveorb2 cave_well -> up_well_orb
+on useloc caveorb3 furnace_upass -> up_furnace3
+on useloc caveorb3 cave_well -> up_well_orb
+on useloc caveorb4 furnace_upass -> up_furnace4
+on useloc caveorb4 cave_well -> up_well_orb
+on oploc upass_speartrap "Search" -> up_spear_search
+on oploc upass_double_springtrap_trigger "Search" -> up_flat_search
+on useloc woodplank upass_double_springtrap_trigger -> up_flat_plank
+on enter up_spear0 -> up_spear_hit
+on enter up_spear1 -> up_spear_hit
+on enter up_spear2 -> up_spear_hit
+on enter up_spear3 -> up_spear_hit
+on enter up_spear4 -> up_spear_hit
+on enter up_flat0 -> up_flat_hit
+on enter up_flat1 -> up_flat_hit
+on enter up_flat2 -> up_flat_hit
+on enter up_flat3 -> up_flat_hit
+on enter up_flat4 -> up_flat_hit
+on enter up_flat5 -> up_flat_hit
+on enter up_flat6 -> up_flat_hit
+on enter up_flat7 -> up_flat_hit
+on enter up_flat8 -> up_flat_hit
+on enter up_flat9 -> up_flat_hit
+on oploc cave_well "Climb-down" -> up_well
+on oploc cavefood1 "Search" -> up_crate
+on oploc cave_railings2 "Picklock" -> up_picklock
+on oploc upass_ledge "Cross" ap -> up_ledge
+on useloc spade upass_mud -> up_mud
+on oploc cave_railings3 "Search" -> up_railing
+on opnpc boulder_upass "Push" -> up_boulder
+on usenpc caverailing boulder_upass ap -> up_boulder_railing
+on oploc unicorncage_destroyed_upass "Search" -> up_unicorn_cage
+on oploc upass_unicorn_doorr "Pass-through" -> up_tunnel
+on oploc upass_unicorn_doorl "Pass-through" -> up_tunnel
+on talk upass_paladin1_vis -> up_jerro
+on kill upass_paladin1_vis -> up_badge1
+on kill upass_paladin2_vis -> up_badge2
+on kill upass_paladin3_vis -> up_badge3
+on talk upass_paladin2_vis -> up_carl
+on talk upass_paladin3_vis -> up_harry
+on oploc bloodwell_upass "Search" -> up_bloodwell
+on useloc cave_unicorn_horn bloodwell_upass -> up_well_horn
+on useloc paladinbadge1 bloodwell_upass -> up_well_badge1
+on useloc paladinbadge2 bloodwell_upass -> up_well_badge2
+on useloc paladinbadge3 bloodwell_upass -> up_well_badge3
+on oploc cavetempledoor2l "Open" -> up_cavern_door
+on oploc cavetempledoor2r "Open" -> up_cavern_door
+on oploc cavewalltunnel_upass_down "Descend" -> up_descend
+on talk upassdwarf1 -> up_niloof
+on talk upassdwarf2 -> up_klank
+on oploc upass_witchwindow "Search" -> up_window
+on opnpc cavewitchcat_vis "Pick-up" -> up_cat
+on useloc cavewitchcat cavewitch_door -> up_cat_door
+on oploc cavewitch_door "Open" -> up_witch_door
+on oploc cavewitchchest "Open" -> up_witch_chest
+on talk cavewitch_vis -> up_kardia
+on oploc upassshutchest1 "Open" -> up_shadow_chest
+on useheld ibansshadow ibandoll -> up_doll_shadow
+on useheld ibans_ashes ibandoll -> up_doll_ashes
+on opheld ibandoll "Search" -> up_doll_search
+on useloc bucket_empty upassdwarfbrewbarrel -> up_brew
+on oploc ibantomb_left "Search" -> up_tomb
+on oploc ibantomb_right "Search" -> up_tomb
+on useloc upassdwarfbrew ibantomb_left -> up_tomb_brew
+on useloc upassdwarfbrew ibantomb_right -> up_tomb_brew
+on useloc tinderbox ibantomb_left -> up_tomb_light
+on useloc tinderbox ibantomb_right -> up_tomb_light
+on kill kalrag_vis -> up_kalrag
+on kill othainian_vis -> up_demon
+on kill doomion_vis -> up_demon
+on kill holthion_vis -> up_demon
+on talk ibanmonk_vis -> up_disciple
+on oploc upass_cage_dummy "Search" -> up_soulless
+on oploc upass_cage_dummy_dummy "Search" -> up_soulless_empty
+on oploc upass_templedoor_closed_right "Open" -> up_temple_door
+on oploc upass_templedoor_closed_left "Open" -> up_temple_door
+on useloc ibandoll cave_temple_altar -> up_altar
+on oploc upass_last_out "Enter" -> up_last_out
+
+upass_enter:
+  ifnot status quest_biohazard done -> upass_biohazard
+  ifnot var progress >= 1 -> upass_lathas
+  if var progress == 1 -> up_koftik_first
+  mes "You cautiously enter the cave..."
+  delay 3
+  tele 2495 9714 0
+  end
+
+up_leave:
+  mes "You leave the underground pass."
+  delay 3
+  tele 2436 3315 0
+  end
+
+upass_biohazard:
+  mesbox "You must complete the Biohazard quest before you can enter."
+  end
+
+upass_lathas:
+  mes "You must talk to King Lathas before you can enter."
+  end
+
+up_nothing:
+  mes "Nothing interesting happens."
+  end
+
+up_koftik:
+  if in up_k_out -> up_koftik_out
+  if in up_k_bridge -> up_koftik_bridge
+  if in up_k_grid -> up_koftik_grid
+  if in up_k_temple -> up_koftik_temple
+  player "Hello Koftik."
+  npc "Hello, how's things?"
+  player "Not bad, yourself?"
+  npc "I'm good... just keeping an eye out."
+  end
+
+up_koftik_out:
+  if var progress == 1 -> up_koftik_first
+  if var progress >= 11 -> up_koftik_done
+  if var progress == 10 -> up_koftik_thanks
+  if var progress >= 3 -> up_koftik_scared
+  if var progress == 2 -> up_koftik_alone
+  mes "Koftik doesn't seem interested in talking."
+  end
+
+up_koftik_done:
+  player "Hello Koftik."
+  npc "Hello Adventurer, how's things?"
+  player "Not bad, yourself?"
+  npc "I'm good... just keeping an eye out."
+  end
+
+up_koftik_thanks:
+  player "Thanks for getting me out Koftik."
+  npc "Always a pleasure squire. Have you informed the king about Iban?"
+  menu
+    "No, not yet." -> up_koftik_notyet
+    "Yes, I've told him." -> up_koftik_told
+
+up_koftik_notyet:
+  player "No, not yet."
+  npc "Traveller, this is no time to linger. The King must know that Iban is dead. This is a truly historical moment for Ardougne."
+  end
+
+up_koftik_told:
+  player "Yes, I've told him."
+  npc "Good to hear, the sooner we find King Tyras the better."
+  end
+
+up_koftik_scared:
+  player "Hello Koftik."
+  npc "It scares me in there, ... The voices, don't you hear them?"
+  player "You'll be okay Koftik..."
+  end
+
+up_koftik_alone:
+  npc "I know it's scary in there, but you'll have to go in alone. I'll catch up as soon as I can."
+  end
+
+up_koftik_first:
+  player "Hello there, are you the King's scout?"
+  npc caveguide_vis "That I am, brave adventurer. King Lathas informed me that you need to cross these mountains."
+  npc caveguide_vis "I'm afraid you'll have to go through the ancient underground pass..."
+  player "That's OK, I've travelled through many a cave in my time."
+  npc caveguide_vis "These caves are different... They're filled with the spirit of Zamorak!"
+  npc caveguide_vis "You can feel it as you wind your way round the stalagmites.. an icy chill that penetrates the very fabric of your being..."
+  npc caveguide_vis "Not so many travellers come down here these days, ...but there are some who are still foolhardy enough."
+  set progress 2
+  menu
+    "I'll take my chances." -> up_koftik_chances
+    "Tell me more..." -> up_koftik_more
+
+up_koftik_chances:
+  player "I'll take my chances."
+  npc caveguide_vis "Okay traveller, I'll catch up with you by the bridge."
+  end
+
+up_koftik_more:
+  player "Tell me more..."
+  npc caveguide_vis "I remember seeing one such warrior. Going by the name of Randas... ..he stood tall and proud like an Elven King..."
+  npc caveguide_vis "...That same pride made him vulnerable to Zamorak's calls. Randas' worthy desire to be a great and mighty warrior also made him corruptible to Zamorak's promises of glory."
+  npc caveguide_vis "..Zamorak showed him a way to achieve his goals by appealing to that most base and dark nature ...that resides in all of us."
+  player "What happened to him?"
+  npc caveguide_vis "No one knows..."
+  end
+
+up_koftik_bridge:
+  if var progress >= 10 -> up_koftik_bridge_after
+  ifnot var progress == 2 -> up_koftik_bridge_hi
+  player "Koftik, how can we cross the bridge?"
+  npc "I'm not sure, seems as if others were here before us though..."
+  if has damp_cloth -> up_koftik_book
+  npc "I found this cloth amongst the charred remains of some arrows."
+  player "Charred arrows? They must have been trying to burn something. Or someone!"
+  give damp_cloth 1
+  mes "Koftik gives you a damp cloth..."
+  goto up_koftik_book
+
+up_koftik_book:
+  player "Interesting... we better keep our eyes open."
+  npc "I have also found the remains of a book..."
+  menu
+    "Not to worry, probably just litter." -> up_koftik_litter
+    "What does it say?" -> up_koftik_diary
+
+up_koftik_litter:
+  player "Not to worry, probably just litter."
+  npc "Well.. maybe?"
+  end
+
+up_koftik_diary:
+  player "What does it say?"
+  npc "It seems to be written by the adventurer Randas. It reads..."
+  mesbox "It began as a whisper in my ears. Dismissing the sounds as the whistling of the wind, I steeled myself against these forces, and continued on my way. But the whispers became moans... At once fearsome and enticing like the call of some beautiful siren. Join us! Our greatness lies within you, but only Zamorak can unlock your potential..."
+  end
+
+up_koftik_bridge_hi:
+  player "Hi Koftik."
+  if has damp_cloth -> end
+  npc "Hi - I found this cloth amongst the charred remains of some arrows, perhaps you need it?"
+  give damp_cloth 1
+  objbox damp_cloth "Koftik gives you a damp cloth."
+  end
+
+up_koftik_bridge_after:
+  player "Thanks for getting me out Koftik."
+  npc "Always a pleasure squire."
+  if has damp_cloth -> end
+  npc "I found this cloth amongst the charred remains of some arrows, perhaps you need it?"
+  give damp_cloth 1
+  objbox damp_cloth "Koftik gives you a damp cloth."
+  end
+
+up_koftik_grid:
+  if var progress >= 10 -> up_koftik_done
+  player "Hello Koftik."
+  npc "Do you hear them? The voices tell me things."
+  player "Are you OK?"
+  npc "The path of the righteous man is beset on all sides by the iniquities of the selfish and the tyranny of evil men."
+  player "Tyranny of the righteous? What?"
+  npc "So many paths to choose... Here we must all take our own path."
+  end
+
+up_koftik_temple:
+  ifnot var progress >= 10 -> up_koftik_scared
+  goto up_whereami
+
+up_last_out:
+  ifnot var progress >= 10 -> end
+  goto up_whereami
+
+up_whereami:
+  npc caveguide_vis "Traveller, where am I? I can't remember a thing!"
+  player "We were losing you to Iban's influence..."
+  npc caveguide_vis "What?..of course, the voices. ...But they've stopped. What happened?"
+  player "Iban's dead, I destroyed him."
+  npc caveguide_vis "You've done well, now we must inform the King. He'll have to send in some high mages to resurrect the Well of Voyage. Follow me, I'll lead you out."
+  player "At last! I've had enough of caves."
+  mes "Koftik leads you back up through the winding caverns..."
+  delay 2
+  tele 2481 9717 0
+  mes "...and back to the cave entrance."
+  end
+
+up_cloth_bronze:
+  take damp_cloth 1
+  take bronze_arrow 1
+  give unlitarrow 1
+  mes "\"You wrap the damp cloth around the arrow head.\"..."
+  end
+
+up_light_bronze:
+  take unlitarrow 1
+  give litarrow 1
+  mes "You light the cloth wrapped arrow head."
+  end
+
+up_cloth_iron:
+  take damp_cloth 1
+  take iron_arrow 1
+  give iron_unlitarrow 1
+  mes "\"You wrap the damp cloth around the arrow head.\"..."
+  end
+
+up_light_iron:
+  take iron_unlitarrow 1
+  give iron_litarrow 1
+  mes "You light the cloth wrapped arrow head."
+  end
+
+up_cloth_steel:
+  take damp_cloth 1
+  take steel_arrow 1
+  give steel_unlitarrow 1
+  mes "\"You wrap the damp cloth around the arrow head.\"..."
+  end
+
+up_light_steel:
+  take steel_unlitarrow 1
+  give steel_litarrow 1
+  mes "You light the cloth wrapped arrow head."
+  end
+
+up_cloth_mithril:
+  take damp_cloth 1
+  take mithril_arrow 1
+  give mithril_unlitarrow 1
+  mes "\"You wrap the damp cloth around the arrow head.\"..."
+  end
+
+up_light_mithril:
+  take mithril_unlitarrow 1
+  give mithril_litarrow 1
+  mes "You light the cloth wrapped arrow head."
+  end
+
+up_cloth_adamant:
+  take damp_cloth 1
+  take adamant_arrow 1
+  give adamant_unlitarrow 1
+  mes "\"You wrap the damp cloth around the arrow head.\"..."
+  end
+
+up_light_adamant:
+  take adamant_unlitarrow 1
+  give adamant_litarrow 1
+  mes "You light the cloth wrapped arrow head."
+  end
+
+up_cloth_rune:
+  take damp_cloth 1
+  take rune_arrow 1
+  give rune_unlitarrow 1
+  mes "\"You wrap the damp cloth around the arrow head.\"..."
+  end
+
+up_light_rune:
+  take rune_unlitarrow 1
+  give rune_litarrow 1
+  mes "You light the cloth wrapped arrow head."
+  end
+
+up_rope:
+  if side west -> up_rope_side
+  ifnot var progress >= 2 -> up_rope_side
+  ifnot in up_rope_spot -> up_rope_clear
+  if worn shortbow -> up_rope_ammo
+  if worn longbow -> up_rope_ammo
+  if worn oak_shortbow -> up_rope_ammo
+  if worn oak_longbow -> up_rope_ammo
+  if worn willow_shortbow -> up_rope_ammo
+  if worn willow_longbow -> up_rope_ammo
+  if worn maple_shortbow -> up_rope_ammo
+  if worn maple_longbow -> up_rope_ammo
+  if worn yew_shortbow -> up_rope_ammo
+  if worn yew_longbow -> up_rope_ammo
+  if worn magic_shortbow -> up_rope_ammo
+  if worn magic_longbow -> up_rope_ammo
+  goto up_rope_bow
+
+up_rope_ammo:
+  if worn litarrow -> up_rope_fire
+  if worn iron_litarrow -> up_rope_fire
+  if worn steel_litarrow -> up_rope_fire
+  if worn mithril_litarrow -> up_rope_fire
+  if worn adamant_litarrow -> up_rope_fire
+  if worn rune_litarrow -> up_rope_fire
+  mes "You need something to fire that will make the bridge drop."
+  end
+
+up_rope_side:
+  mes "You don't need to shoot the bridge from this side."
+  end
+
+up_rope_clear:
+  mes "You can't get a clear shot from here."
+  end
+
+up_rope_bow:
+  mes "You'll need to equip a bow before you can fire arrows at the rope."
+  end
+
+up_rope_fire:
+  mes "You fire your arrow at the rope supporting the bridge..."
+  delay 0
+  ifnot chance ranged 160 300 -> up_rope_miss
+  mes "The arrow impales the rope support."
+  delay 2
+  mes "The bridge falls."
+  mes "You rush across the bridge."
+  delay 3
+  tele 2442 9717 0
+  ifnot var progress == 2 -> end
+  set progress 3
+  set upass_found_bridge 1
+  end
+
+up_rope_miss:
+  mes "The arrow just misses the rope."
+  end
+
+up_lever:
+  mes "You pull the old lever..."
+  delay 2
+  mes "You cross the lowered bridge."
+  tele 2447 9717 0
+  end
+
+up_swamp:
+  mes "You try to cross the swamp..."
+  delay 0
+  mes "The swamp seems to cling to your legs."
+  delay 0
+  mes "You feel yourself being slowly dragged below..."
+  delay 2
+  mes "You tumble deep into the crevasse."
+  mes "You land battered and bruised at the base."
+  tele 2445 9650 0
+  damage 0 15
+  end
+
+up_rockpile:
+  mes "You climb up the pile of mud..."
+  delay 3
+  tele 2482 9715 0
+  mes "It leads into darkness, the stench is unbearable."
+  mes "You surface by the swamp, covered in muck."
+  end
+
+up_swing:
+  delay 0
+  mes "You tie the rope to the rock..."
+  take rope 1
+  delay 0
+  ifnot chance agility 100 410 -> up_swing_fall
+  delay 1
+  tele 2466 9699 0
+  mes "You skillfully swing across."
+  mes "The rope gets tangled in some stalagmites."
+  delay 1
+  mes "You've lost your rope."
+  end
+
+up_swing_fall:
+  mes "You try to swing but fall in to the darkness."
+  tele 2445 9650 0
+  delay 1
+  damage 1 15
+  mes "You've lost your rope."
+  end
+
+up_swing_back:
+  delay 1
+  tele 2460 9692 0
+  mes "You skillfully swing across."
+  end
+
+up_grid_a1:
+  if var up_grid1 == 1 -> end
+  goto up_grid_fall
+
+up_grid_a2:
+  if var up_grid1 == 2 -> end
+  goto up_grid_fall
+
+up_grid_a3:
+  if var up_grid1 == 3 -> end
+  goto up_grid_fall
+
+up_grid_a4:
+  if var up_grid1 == 4 -> end
+  goto up_grid_fall
+
+up_grid_a5:
+  if var up_grid1 == 5 -> end
+  goto up_grid_fall
+
+up_grid_b1:
+  if var up_grid1 == 1 -> end
+  if var up_grid2 == 1 -> end
+  goto up_grid_fall
+
+up_grid_b2:
+  if var up_grid1 == 2 -> end
+  if var up_grid2 == 2 -> end
+  goto up_grid_fall
+
+up_grid_b3:
+  if var up_grid1 == 3 -> end
+  if var up_grid2 == 3 -> end
+  goto up_grid_fall
+
+up_grid_b4:
+  if var up_grid1 == 4 -> end
+  if var up_grid2 == 4 -> end
+  goto up_grid_fall
+
+up_grid_b5:
+  if var up_grid1 == 5 -> end
+  if var up_grid2 == 5 -> end
+  goto up_grid_fall
+
+up_grid_c1:
+  if var up_grid2 == 1 -> end
+  goto up_grid_fall
+
+up_grid_c2:
+  if var up_grid2 == 2 -> end
+  goto up_grid_fall
+
+up_grid_c3:
+  if var up_grid2 == 3 -> end
+  goto up_grid_fall
+
+up_grid_c4:
+  if var up_grid2 == 4 -> end
+  goto up_grid_fall
+
+up_grid_c5:
+  if var up_grid2 == 5 -> end
+  goto up_grid_fall
+
+up_grid_d1:
+  if var up_grid2 == 1 -> end
+  if var up_grid3 == 1 -> end
+  goto up_grid_fall
+
+up_grid_d2:
+  if var up_grid2 == 2 -> end
+  if var up_grid3 == 2 -> end
+  goto up_grid_fall
+
+up_grid_d3:
+  if var up_grid2 == 3 -> end
+  if var up_grid3 == 3 -> end
+  goto up_grid_fall
+
+up_grid_d4:
+  if var up_grid2 == 4 -> end
+  if var up_grid3 == 4 -> end
+  goto up_grid_fall
+
+up_grid_d5:
+  if var up_grid2 == 5 -> end
+  if var up_grid3 == 5 -> end
+  goto up_grid_fall
+
+up_grid_e1:
+  if var up_grid3 == 1 -> end
+  goto up_grid_fall
+
+up_grid_e2:
+  if var up_grid3 == 2 -> end
+  goto up_grid_fall
+
+up_grid_e3:
+  if var up_grid3 == 3 -> end
+  goto up_grid_fall
+
+up_grid_e4:
+  if var up_grid3 == 4 -> end
+  goto up_grid_fall
+
+up_grid_e5:
+  if var up_grid3 == 5 -> end
+  goto up_grid_fall
+
+up_grid_fall:
+  mes "It's a trap!"
+  delay 0
+  mes "You fall onto the spikes."
+  tele 2395 9559 0
+  damage 15
+  end
+
+up_handholds:
+  delay 0
+  mes "You crawl out of the pit."
+  tele 2477 9677 0
+  end
+
+up_orb1_trap:
+  delay 0
+  tele_rel 5 0
+  damage 5
+  end
+
+up_logtrap:
+  mesbox "The rock appears to move slightly as you touch it... It's a trap!"
+  menu "Do you want to try and disarm it?"
+    "Yes, I'll give it a go." -> up_logtrap_try
+    "No thanks, I'll leave it alone." -> end
+
+up_logtrap_try:
+  mes "You try to disarm the trap..."
+  delay 1
+  ifnot chance thieving 160 300 -> up_logtrap_fail
+  if has caveorb1 -> up_logtrap_reset
+  if var upass_caveorb_1 == 1 -> up_logtrap_reset
+  ifnot slots >= 1 -> up_logtrap_reset
+  give caveorb1 1
+  mes "...and succeed long enough to take the Orb."
+  end
+
+up_logtrap_reset:
+  mes "...and succeed, you hear it resetting after a few seconds."
+  end
+
+up_logtrap_fail:
+  mes "...and fail, activating the trap!"
+  goto up_orb1_trap
+
+up_orb2:
+  if has caveorb2 -> up_orb_carry
+  give caveorb2 1
+  end
+
+up_orb3:
+  if has caveorb3 -> up_orb_carry
+  give caveorb3 1
+  end
+
+up_orb4:
+  if has caveorb4 -> up_orb_carry
+  give caveorb4 1
+  end
+
+up_orb_carry:
+  mes "You are already carrying this orb."
+  end
+
+up_furnace1:
+  mes "You throw the glowing orb into the furnace..."
+  delay 2
+  take caveorb1 1
+  set upass_caveorb_1 1
+  mes "Its light quickly dims and then dies."
+  delay 2
+  mes "You feel a cold shudder run down your spine."
+  end
+
+up_furnace2:
+  mes "You throw the glowing orb into the furnace..."
+  delay 2
+  take caveorb2 1
+  set upass_caveorb_2 1
+  mes "Its light quickly dims and then dies."
+  delay 2
+  mes "You feel a cold shudder run down your spine."
+  end
+
+up_furnace3:
+  mes "You throw the glowing orb into the furnace..."
+  delay 2
+  take caveorb3 1
+  set upass_caveorb_3 1
+  mes "Its light quickly dims and then dies."
+  delay 2
+  mes "You feel a cold shudder run down your spine."
+  end
+
+up_furnace4:
+  mes "You throw the glowing orb into the furnace..."
+  delay 2
+  take caveorb4 1
+  set upass_caveorb_4 1
+  mes "Its light quickly dims and then dies."
+  delay 2
+  mes "You feel a cold shudder run down your spine."
+  end
+
+up_well_orb:
+  mes "You place the orb in the well..."
+  delay 2
+  mes "A mystical force blasts the orb back out."
+  damage 3
+  end
+
+up_spear_search:
+  mesbox "The markings appear to be holes in the wall... It's a trap!"
+  menu "Do you want to try and disarm it?"
+    "Yes, I'll give it a go." -> up_spear_try
+    "No thanks, I'll leave it alone." -> end
+
+up_spear_try:
+  mes "You try to disarm the trap..."
+  delay 1
+  ifnot chance thieving 160 300 -> up_spear_fail
+  mes "...and succeed, you quickly walk past."
+  if side east -> up_spear_west
+  tele_rel 2 0
+  end
+
+up_spear_west:
+  tele_rel -2 0
+  end
+
+up_spear_fail:
+  mes "...and fail, activating the trap!"
+  damage 1 10
+  end
+
+up_spear_hit:
+  damage 1 10
+  end
+
+up_flat_search:
+  mesbox "The rock appears to move slightly as you touch it... It's a trap! You don't see any way to disarm it, maybe you can find a way to cross over it..."
+  end
+
+up_flat_plank:
+  mes "You place the plank across the flat rock..."
+  delay 1
+  mes "...and quickly walk over."
+  pass
+  end
+
+up_flat_hit:
+  damage 1 8
+  end
+
+up_well:
+  mes "You climb into the well..."
+  ifnot var upass_caveorb_1 == 1 -> up_well_blast
+  ifnot var upass_caveorb_2 == 1 -> up_well_blast
+  ifnot var upass_caveorb_3 == 1 -> up_well_blast
+  ifnot var upass_caveorb_4 == 1 -> up_well_blast
+  delay 0
+  mes "You feel the grip of icy hands all around you..."
+  delay 0
+  tele 2420 9660 0
+  mes "... slowly dragging you further down into the caverns."
+  ifnot var progress == 3 -> end
+  set progress 4
+  end
+
+up_well_blast:
+  delay 1
+  mes "... A mystical force seems to blast you out of the well!"
+  delay 1
+  mes "... There must be some positive force nearby."
+  delay 1
+  damage 10
+  end
+
+up_crate:
+  mes "You search the crate..."
+  delay 2
+  if var upass_crate_food == 1 -> up_crate_none
+  mes "...inside you find some food."
+  give salmon 2
+  give meat_pie 2
+  set upass_crate_food 1
+  end
+
+up_crate_none:
+  mes "...but you find nothing."
+  end
+
+up_picklock:
+  mes "You attempt to pick the lock..."
+  ifnot chance thieving 128 400 -> up_picklock_fail
+  mes "You manage to pick the lock."
+  delay 2
+  xp thieving 3
+  mes "You walk through."
+  pass
+  mes "The cage slams shut behind you."
+  end
+
+up_picklock_fail:
+  mes "You fail to pick the lock."
+  end
+
+up_ledge:
+  if loc_in up_ledge_s -> up_ledge_south
+  if in up_ledge_ne -> up_ledge_west
+  if in up_ledge_nw -> up_ledge_east
+  mes "You can't do that from here."
+  end
+
+up_ledge_west:
+  mes "You put your foot on the ledge and try to edge across..."
+  ifnot chance agility 200 260 -> up_ledge_fall
+  delay 2
+  tele 2373 9644 0
+  end
+
+up_ledge_east:
+  mes "You put your foot on the ledge and try to edge across..."
+  ifnot chance agility 200 260 -> up_ledge_fall
+  delay 2
+  tele 2375 9644 0
+  end
+
+up_ledge_south:
+  if in up_ledge_s_top -> up_ledge_down
+  if in up_ledge_s_bottom -> up_ledge_up
+  mes "You can't do that from here."
+  end
+
+up_ledge_down:
+  mes "You put your foot on the ledge and try to edge across..."
+  ifnot chance agility 200 260 -> up_ledge_fall
+  delay 2
+  tele 2374 9638 0
+  end
+
+up_ledge_up:
+  mes "You put your foot on the ledge and try to edge across..."
+  ifnot chance agility 200 260 -> up_ledge_fall
+  delay 2
+  tele 2373 9640 0
+  end
+
+up_ledge_fall:
+  mes "You fall in to the rat pit."
+  delay 0
+  damage 5
+  end
+
+up_mud:
+  mes "You dig into the pile of mud..."
+  mes "...and find it's a filled in tunnel!"
+  delay 1
+  mes "You push your way through the tunnel."
+  delay 0
+  tele 2392 9646 0
+  end
+
+up_railing:
+  mes "You search the cage..."
+  delay 2
+  if has caverailing -> up_railing_none
+  mes "You find a loose railing lying on the floor."
+  give caverailing 1
+  end
+
+up_railing_none:
+  mes "But find nothing."
+  end
+
+up_boulder:
+  player "It's too heavy to move with just my hands."
+  end
+
+up_boulder_railing:
+  ifnot var progress == 4 -> up_nothing
+  delay 1
+  set progress 5
+  tele_rel -25 0
+  player "I heard something breaking."
+  end
+
+up_unicorn_cage:
+  if var progress >= 6 -> up_unicorn_cage_none
+  mes "The unicorn was killed by the boulder."
+  if has cave_unicorn_horn -> up_unicorn_cage_gone
+  player "All that remains is a damaged horn."
+  give cave_unicorn_horn 1
+  end
+
+up_unicorn_cage_none:
+  mes "You search the cage remains..."
+  delay 2
+  mes "But find nothing."
+  end
+
+up_unicorn_cage_gone:
+  mes "Nothing remains."
+  end
+
+up_tunnel:
+  if loc_in up_tunnel_north -> up_tunnel_back
+  tele 2371 9666 0
+  end
+
+up_tunnel_back:
+  ifnot var progress >= 5 -> up_tunnel_cage
+  tele 2376 9610 0
+  end
+
+up_tunnel_cage:
+  tele 2401 9610 0
+  end
+
+up_jerro:
+  if var progress >= 6 -> up_paladin_scum
+  player "Hello Paladin."
+  if var upass_paladin_food == 1 -> up_jerro_leave
+  npc "Traveller, what are you doing in this most unholy place?"
+  player "I'm looking for safe route through the caverns, under order of King Lathas."
+  npc "You've done well to get this far traveller, here eat..."
+  give meat_pie 2
+  give stew 1
+  give 2dose1attack 1
+  give bread 2
+  give 2doseprayerrestore 1
+  mes "The Paladin gives you some food."
+  set upass_paladin_food 1
+  player "Great, thanks a lot."
+  end
+
+up_jerro_leave:
+  npc "You should leave this place now traveller, I heard the crashing of rocks further down the cavern. Iban must be restless."
+  npc "I doubt not that Zamorak still influences these caverns. A little further on lies the great door of Iban. We've tried everything, but it will not let us enter. Leave now before you are corrupted too."
+  end
+
+up_carl:
+  if var progress >= 6 -> up_paladin_scum
+  player "Hello there."
+  npc "Take care down here, Evil things are abroad..."
+  end
+
+up_harry:
+  if var progress >= 6 -> up_paladin_scum
+  player "Hello there."
+  npc "Take care down here, Evil things are abroad..."
+  end
+
+up_paladin_scum:
+  player "Hello."
+  mes "You again... die Zamorakian scum!"
+  engage
+  end
+
+up_badge1:
+  if has paladinbadge1 -> end
+  drop paladinbadge1 1
+  end
+
+up_badge2:
+  if has paladinbadge2 -> end
+  drop paladinbadge2 1
+  end
+
+up_badge3:
+  if has paladinbadge3 -> end
+  drop paladinbadge3 1
+  end
+
+up_bloodwell:
+  mes "You search the stone structure..."
+  delay 0
+  mes "On the side you find an old inscription,"
+  mes "It reads..."
+  delay 1
+  set upass_read_well 1
+  mesbox "Ye who seek to enter the temple of Iban... first must pay in blood and bone."
+  end
+
+up_well_horn:
+  mes "You throw the unicorn horn into the flames..."
+  delay 1
+  take cave_unicorn_horn 1
+  set upass_cave_unicorn 1
+  mes "You hear a howl in the distance."
+  goto up_well_click
+
+up_well_badge1:
+  mes "You throw the coat of arms into the flames..."
+  delay 1
+  take paladinbadge1 1
+  set upass_paladinbadge_1 1
+  mes "You hear a howl in the distance."
+  goto up_well_click
+
+up_well_badge2:
+  mes "You throw the coat of arms into the flames..."
+  delay 1
+  take paladinbadge2 1
+  set upass_paladinbadge_2 1
+  mes "You hear a howl in the distance."
+  goto up_well_click
+
+up_well_badge3:
+  mes "You throw the coat of arms into the flames..."
+  delay 1
+  take paladinbadge3 1
+  set upass_paladinbadge_3 1
+  mes "You hear a howl in the distance."
+  goto up_well_click
+
+up_well_click:
+  ifnot var upass_paladinbadge_1 == 1 -> end
+  ifnot var upass_paladinbadge_2 == 1 -> end
+  ifnot var upass_paladinbadge_3 == 1 -> end
+  ifnot var upass_cave_unicorn == 1 -> end
+  mes "You hear a click from nearby..."
+  mes "It sounded like it came from the skull above the door"
+  end
+
+up_cavern_door:
+  if in up_k_temple -> up_cavern_door_out
+  ifnot var upass_paladinbadge_1 == 1 -> up_cavern_door_locked
+  ifnot var upass_paladinbadge_2 == 1 -> up_cavern_door_locked
+  ifnot var upass_paladinbadge_3 == 1 -> up_cavern_door_locked
+  ifnot var upass_cave_unicorn == 1 -> up_cavern_door_locked
+  tele 2173 4725 1
+  ifnot var progress == 5 -> end
+  set progress 6
+  end
+
+up_cavern_door_locked:
+  mes "The door is locked."
+  end
+
+up_cavern_door_out:
+  tele 2370 9719 0
+  end
+
+up_descend:
+  if loc_in up_descend_north -> up_descend_north
+  tele 2336 9794 0
+  end
+
+up_descend_north:
+  tele 2305 9915 0
+  end
+
+up_niloof:
+  if var progress >= 10 -> up_niloof_busy
+  if var progress == 9 -> up_niloof_confronted
+  if var progress == 8 -> up_niloof_doll
+  if var progress == 7 -> up_niloof_again
+  ifnot var progress == 6 -> end
+  npc "Back away! Back away! ....Wait. ...You're human!"
+  player "That's right, I'm on a quest for King Lathas. We need to find a way through these caverns."
+  npc "Ha ha, listen up. We came here as miners decades ago, completely unaware of the evil that lurked here. There's no way through, not while Iban still rules. He controls the gateway, the only way to the other side."
+  player "What gateway?"
+  npc "It once stood as the 'Well of Voyage'. A gateway to the West. Now Iban's moulded it into a pit of the damned, a portal to Zamorak's darkest realms."
+  npc "He sends his followers there, never to return. Only once Iban is destroyed can the well be restored."
+  player "But how?"
+  npc "If I knew, I would have slain him already. Seek out the Witch, his guide, his only confidante. Only she knows how to rid us of Iban."
+  npc "She lives on the platforms above, we dare not go there. Here, take some food to aid your journey."
+  mes "Niloof gives you some food..."
+  give meat_pie 2
+  give meat_pizza 1
+  delay 2
+  set progress 7
+  set upass_dwarf_food 1
+  player "Thanks Niloof, take care."
+  end
+
+up_niloof_again:
+  player "Hello Niloof."
+  npc "So you still live, not many survive down here."
+  player "As I can see."
+  npc "Don't stay too long traveller. Iban's calls will soon penetrate your delicate human mind."
+  npc "You'll also become one of his minions... You must go above and find the witch Kardia. She holds the secret to Iban's destruction."
+  end
+
+up_niloof_doll:
+  player "Niloof, I found the Witch's house."
+  npc "And...?"
+  if has ibandoll -> up_niloof_doll_held
+  player "I found a strange doll and a book, but I've lost the doll."
+  npc "Well it's a good job I found it."
+  give ibandoll 1
+  goto up_niloof_doll_tell
+
+up_niloof_doll_held:
+  player "I found a strange doll."
+  goto up_niloof_doll_tell
+
+up_niloof_doll_tell:
+  npc "The witch's rag doll. This here be black magic traveller. Iban was magically conjured in that very item. His four elements of being are guarded somewhere in this cave..."
+  npc "His shadow, his flesh, his conscience and his blood. If you can retrieve these, with the flask, you will be able destroy Iban and resurrect the 'Well of Voyage'."
+  if has old_journal -> end
+  npc "I found this old book... I'm not sure if it's of any use to you traveller."
+  give old_journal 1
+  end
+
+up_niloof_confronted:
+  player "Hi Niloof."
+  npc "Traveller, thank the stars you're still around! ...I thought your time had come."
+  player "I've still a few years in me yet."
+  if has ibandoll -> end
+  npc "I found something I think you need traveller..."
+  player "The doll?"
+  npc "I found it while slaying some of the soulless. Here you go."
+  give ibandoll 1
+  mes "Niloof gives you the doll of Iban"
+  end
+
+up_niloof_busy:
+  mes "The Dwarf seems to be busy..."
+  end
+
+up_klank:
+  if var progress >= 9 -> up_klank_again
+  if var progress == 8 -> up_klank_gift
+  ifnot var progress >= 6 -> end
+  player "Hello my good man."
+  npc "Good day to you outsider. I'm Klank, I'm the only blacksmith still alive down here. In fact we're the only ones that haven't yet turned."
+  npc "If you're not careful you'll become one of them too!"
+  player "Who?.. Iban's followers?"
+  npc "They're not followers, they're slaves, they're the Soulless..."
+  menu
+    "What happened to them?" -> up_klank_what
+    "No wonder their breath was so bad!" -> up_klank_breath
+
+up_klank_what:
+  player "What happened to them?"
+  npc "They were normal once, adventurers, treasure hunters. But men are weak, they couldn't ignore the voices."
+  npc "Now they all seem to think with one conscience... As if they're being controlled by one being..."
+  player "Iban?"
+  npc "Maybe... maybe Zamorak himself. Those who try and fight it Iban locks in cages, until their minds are too weak to resist."
+  npc "Eventually they all fall to his control..."
+  goto up_klank_tinderbox
+
+up_klank_breath:
+  player "No wonder their breath was so bad!"
+  npc "You think this is funny... Eh?"
+  player "Not really, just trying to lighten up the conversation."
+  npc "Hmph!"
+  goto up_klank_tinderbox
+
+up_klank_tinderbox:
+  if has tinderbox -> end
+  npc "Here take this, I don't need it."
+  mes "Klank gives you a tinderbox."
+  give tinderbox 1
+  end
+
+up_klank_gift:
+  player "Hi Klank."
+  npc "Traveller, I hear you plan to destroy Iban?"
+  player "That's right."
+  npc "I have a gift for you, they may help. I crafted these long ago to protect myself from the teeth of the Soulless, their bite is vicious."
+  npc "I haven't seen another pair which can withstand their jaws..."
+  if has tinderbox -> up_klank_gauntlets
+  mes "Klank gives you a tinderbox."
+  give tinderbox 1
+  goto up_klank_gauntlets
+
+up_klank_gauntlets:
+  if has klanks_gauntlets -> up_klank_have
+  if worn klanks_gauntlets -> up_klank_have
+  mes "Klank gives you a pair of gauntlets."
+  give klanks_gauntlets 1
+  player "Thanks Klank."
+  npc "Good luck traveller, give Iban a slap for me!"
+  end
+
+up_klank_have:
+  npc "Oh... you have a pair of my gauntlets, look after them."
+  player "Thanks Klank."
+  npc "Good luck traveller, give Iban a slap for me!"
+  end
+
+up_klank_again:
+  player "Hello Klank."
+  npc "Hello again adventurer, so you're still around?"
+  player "Still here!"
+  menu
+    "Have you anymore gauntlets?" -> up_klank_more
+    "Take care Klank." -> up_klank_care
+
+up_klank_care:
+  player "Take care Klank."
+  npc "You too adventurer..."
+  end
+
+up_klank_more:
+  player "Have you any more gauntlets?"
+  npc "Well..yes, but they're not cheap to make. I'll have to sell you a pair..."
+  player "How much?"
+  npc "5000 coins."
+  menu
+    "5000, you must be joking!" -> up_klank_joking
+    "Okay then, I'll take a pair." -> up_klank_buy
+
+up_klank_joking:
+  player "5000, you must be joking!"
+  npc "We don't joke down here friend..."
+  end
+
+up_klank_buy:
+  player "Okay then, I'll take a pair."
+  ifnot has coins 5000 -> up_klank_poor
+  take coins 5000
+  give klanks_gauntlets 1
+  mes "You give Klank 5000 coins..."
+  delay 3
+  npc "There you go... I hope they help."
+  player "I'll see you around Klank."
+  end
+
+up_klank_poor:
+  player "Oh dear, I haven't enough money..."
+  npc "Sorry, I can't sell them any cheaper than that."
+  end
+
+up_window:
+  mes "Inside you see a witch, she appears to be looking for something."
+  end
+
+up_cat:
+  ifnot var progress >= 7 -> up_cat_satchel
+  if has cavewitchcat -> up_cat_two
+  ifnot slots >= 1 -> up_cat_space
+  give cavewitchcat 1
+  end
+
+up_cat_satchel:
+  mes "It's not very nice to squeeze a cat into a satchel."
+  mes "...if you don't need to."
+  end
+
+up_cat_two:
+  mes "It's not very nice to squeeze a cat into a satchel."
+  mes "... Two is just plain cruel!"
+  end
+
+up_cat_space:
+  mes "You don't have enough inventory space to hold that item."
+  end
+
+up_cat_door:
+  if var upass_gavecat == 1 -> up_cat_door_busy
+  mes "... You place the cat by the door."
+  delay 2
+  take cavewitchcat 1
+  mes "You knock the door and hide around the corner."
+  delay 5
+  set upass_gavecat 1
+  mes "The witch takes the cat inside."
+  end
+
+up_cat_door_busy:
+  mesbox "The witch is busy playing with her other cat..."
+  end
+
+up_witch_door:
+  ifnot var upass_gavecat == 1 -> up_witch_door_away
+  mes "You open the door..."
+  pass
+  delay 3
+  mes "The Witch is busy talking to the cat."
+  end
+
+up_witch_door_away:
+  mes "You reach to open the door..."
+  npc cavewitch_vis "Get away... Far away from here!"
+  damage 1 25
+  end
+
+up_kardia:
+  mes "Kardia doesn't seem interested in talking."
+  end
+
+up_witch_chest:
+  mesbox "You search the chest..."
+  delay 2
+  if var progress >= 8 -> up_witch_chest_gone
+  ifnot var progress == 7 -> end
+  mesbox "Inside you find a book, a wooden doll and two potions."
+  set progress 8
+  give ibandoll 1
+  give old_journal 1
+  give 3dose2attack 1
+  give 3dosestatrestore 1
+  end
+
+up_witch_chest_gone:
+  mesbox "... but the doll's gone."
+  if has ibandoll -> up_witch_chest_creeps
+  player "Oh great, I've lost the doll of Iban."
+  player "Now, who in this blasted cave might have found it for me?"
+  end
+
+up_witch_chest_creeps:
+  player "This doll's giving me the creeps. I don't want another one!"
+  end
+
+up_shadow_chest:
+  mes "You attempt to open the chest..."
+  ifnot has doomion_amulet -> up_shadow_sealed
+  ifnot has othainian_amulet -> up_shadow_sealed
+  ifnot has holthion_amulet -> up_shadow_sealed
+  mes "The three amulets glow red in your backpack..."
+  take doomion_amulet 1
+  take othainian_amulet 1
+  take holthion_amulet 1
+  delay 1
+  mes "...You place them on the chest and it opens."
+  delay 1
+  if has ibansshadow -> up_shadow_none
+  mes "Inside you find a strange dark liquid."
+  give ibansshadow 1
+  end
+
+up_shadow_none:
+  mes "But you find nothing."
+  end
+
+up_shadow_sealed:
+  mes "But it's magically sealed."
+  end
+
+up_doll_shadow:
+  delay 1
+  mes "You pour the strange liquid over the doll..."
+  delay 1
+  take ibansshadow 1
+  set upass_shadow_on_doll 1
+  mes "...It seeps into the cloth."
+  end
+
+up_doll_ashes:
+  delay 7
+  take ibans_ashes 1
+  set upass_ashes_on_doll 1
+  mes "You rub the ashes into the doll."
+  end
+
+up_doll_search:
+  mes "You carefully search the doll..."
+  delay 1
+  ifnot var upass_venom_on_doll == 1 -> up_doll_search2
+  mes "Blood has been smeared onto the doll."
+  goto up_doll_search2
+
+up_doll_search2:
+  ifnot var upass_dove_on_doll == 1 -> up_doll_search3
+  mes "Crushed bones have been spread onto the doll."
+  goto up_doll_search3
+
+up_doll_search3:
+  ifnot var upass_ashes_on_doll == 1 -> up_doll_search4
+  mes "Burnt ash has been smeared onto the doll."
+  goto up_doll_search4
+
+up_doll_search4:
+  ifnot var upass_shadow_on_doll == 1 -> up_doll_search5
+  mes "Dark liquid has been smeared onto the doll."
+  goto up_doll_search5
+
+up_doll_search5:
+  mes "The doll is made from old wood and cloth."
+  end
+
+up_brew:
+  mes "You fill the bucket with dwarf brew."
+  take bucket_empty 1
+  give upassdwarfbrew 1
+  end
+
+up_tomb:
+  mes "You try to open the lid of the tomb."
+  delay 0
+  mes "But it refuses to open."
+  delay 0
+  mes "You hear a noise from below."
+  delay 0
+  mes "Leave me be!"
+  delay 2
+  damage 10
+  end
+
+up_tomb_brew:
+  ifnot var progress == 8 -> up_tomb_waste
+  mes "You pour the strong alcohol over the tomb."
+  take upassdwarfbrew 1
+  give bucket_empty 1
+  set upass_brew_tomb 1
+  end
+
+up_tomb_waste:
+  mes "You consider pouring the brew over the grave..."
+  delay 2
+  mes "... but it seems such a waste."
+  end
+
+up_tomb_light:
+  mes "You try to set light to the tomb."
+  ifnot var upass_brew_tomb == 1 -> up_tomb_nolight
+  mes "It bursts into flames."
+  delay 2
+  mes "You search through the remains."
+  if has ibans_ashes -> up_tomb_none
+  if var upass_ashes_on_doll == 1 -> up_tomb_none
+  mes "You find the ashes of Iban's corpse."
+  give ibans_ashes 1
+  end
+
+up_tomb_none:
+  mes "But find nothing."
+  end
+
+up_tomb_nolight:
+  mes "But it will not light."
+  end
+
+up_kalrag:
+  mes "Kalrag slumps to the floor..."
+  ifnot var progress == 8 -> end
+  delay 1
+  mes "poison flows from the corpse over the soil."
+  delay 1
+  ifnot has ibandoll -> up_kalrag_nodoll
+  mes "You smear the doll of Iban in the poisoned blood..."
+  delay 1
+  set upass_venom_on_doll 1
+  mes "It smells horrific."
+  end
+
+up_kalrag_nodoll:
+  mes "It quickly seeps away into the earth."
+  delay 1
+  mes "You dare not collect any without Iban's doll."
+  end
+
+up_demon:
+  end
+
+up_disciple:
+  player "Hi."
+  ifnot worn zamrobetop -> up_disciple_impostor
+  ifnot worn zamrobebottom -> up_disciple_impostor
+  npc "Hail the great one, my lord Iban. I die for you again and again."
+  player "Is that possible ?"
+  npc "Under Iban anything is possible. Death is only the beginning."
+  end
+
+up_disciple_impostor:
+  npc "An impostor... Die, scum!"
+  engage
+  end
+
+up_soulless:
+  mes "The man seems to be entranced."
+  delay 1
+  mes "You search through the bottom of the cage..."
+  delay 1
+  if var upass_dove_on_doll == 1 -> up_soulless_none
+  ifnot has ibandoll -> up_soulless_none
+  mes "...and find Iban's dove. Its bones crumble into the doll."
+  set upass_dove_on_doll 1
+  goto up_soulless_bite
+
+up_soulless_none:
+  mes "...But you find nothing."
+  goto up_soulless_bite
+
+up_soulless_empty:
+  mes "The man seems to be entranced."
+  delay 1
+  mes "You search through the bottom of the cage..."
+  delay 1
+  mes "...But you find nothing."
+  goto up_soulless_bite
+
+up_soulless_bite:
+  delay 1
+  mes "The soulless being bites into your arm."
+  ifnot worn klanks_gauntlets -> up_soulless_hurt
+  delay 1
+  mes "Klank's gauntlets protect you."
+  end
+
+up_soulless_hurt:
+  damage 10
+  end
+
+up_temple_door:
+  ifnot side east -> up_temple_out
+  if var regicide_quest >= 2 -> reg_temple_in
+  ifnot worn zamrobetop -> up_temple_refuse
+  ifnot worn zamrobebottom -> up_temple_refuse
+  if var progress >= 11 -> up_temple_ruins
+  mes "You pull open the large doors..."
+  pass
+  ifnot var progress == 8 -> end
+  ifnot has ibandoll -> end
+  ifnot var upass_venom_on_doll == 1 -> end
+  ifnot var upass_dove_on_doll == 1 -> end
+  ifnot var upass_ashes_on_doll == 1 -> end
+  ifnot var upass_shadow_on_doll == 1 -> end
+  set progress 9
+  mes "Iban seems to sense danger."
+  mes "Iban: Who dares to bring the witch's magic into my temple?"
+  mes "Iban: An imposter dares desecrate this sacred place!"
+  delay 1
+  mes "Iban: ...Home to the only true child of Zamorak."
+  delay 1
+  mes "Iban: Join the damned, mortal!"
+  end
+
+up_temple_refuse:
+  mes "The door refuses to open..."
+  delay 1
+  mes "Only followers of Zamorak may enter."
+  end
+
+up_temple_ruins:
+  mes "The temple is in ruins..."
+  delay 2
+  mes "...You cannot enter."
+  end
+
+up_temple_out:
+  if var regicide_quest >= 2 & in reg_voyage -> reg_temple_out
+  mes "You pull open the large doors."
+  pass
+  mes "...And walk out of the temple."
+  end
+
+up_altar:
+  if var progress >= 10 -> up_altar_dead
+  ifnot var upass_venom_on_doll == 1 -> up_altar_incomplete
+  ifnot var upass_dove_on_doll == 1 -> up_altar_incomplete
+  ifnot var upass_ashes_on_doll == 1 -> up_altar_incomplete
+  ifnot var upass_shadow_on_doll == 1 -> up_altar_incomplete
+  mes "You throw the doll of Iban into the pit..."
+  delay 1
+  mes "Iban: What's happening? It's dark here...so dark!"
+  delay 1
+  mes "Iban: I'm falling into the dark, what have you done?"
+  mes "Iban falls to his knees clutching his throat..."
+  delay 1
+  mes "Iban: Noooooooo!"
+  mes "Iban slumps motionless to the floor..."
+  delay 1
+  mes "A roar comes from the pit of the damned."
+  mes "The infamous Iban has finally gone to rest."
+  delay 1
+  set progress 10
+  take ibandoll 1
+  give ibanstaff 1
+  give deathrune 15
+  give firerune 30
+  mes "Amongst Ibans remains you find his staff and some runes."
+  delay 2
+  mes "Suddenly around you rocks crash to the floor"
+  mes "as the ground begins to shake..."
+  delay 1
+  mes "...The temple walls begin to collapse in..."
+  delay 1
+  mes "...And you're thrown from the temple platform."
+  tele 2482 9607 0
+  end
+
+up_altar_dead:
+  mes "Iban is already dead..."
+  end
+
+up_altar_incomplete:
+  mes "The doll is still incomplete."
+  end
+
+# King Lathas after Biohazard (lostcity king_lathas.rs2, reached from biohazard.qst's handler): 25 Ranged to hear of Iban (lostcity's own
+# check, the cache does not check skills on start), then the quest starts at progress 1 with the cache bit upass_lathas_met (lostcity keeps
+# progress 0 behind a bit of ibanmulti and sends 1 to the quest list; the live endstate 11 is lostcity's 10 plus that first stage).
+up_lathas:
+  if var progress >= 11 -> reg_lathas
+  if var progress == 10 -> up_lathas_report
+  if var progress >= 1 -> up_lathas_managing
+  player "Hello King Lathas."
+  npc "Adventurer, thank Saradomin for your arrival!"
+  player "Have your scouts found a way through the mountains?"
+  ifnot stat ranged >= 25 -> up_lathas_ready
+  npc "Not quite, we found a path to where we expected to find the Well of Voyage, an ancient portal to the west RuneScape."
+  npc "However during recent times a cluster of cultists have settled there, run by a madman named Iban."
+  player "Iban?"
+  npc "A crazy loon who claims to be the son of Zamorak."
+  set progress 1
+  set upass_lathas_met 1
+  roll up_grid1 5
+  goto up_g2
+
+up_g2:
+  if var up_grid1 == 1 -> up_g2_1
+  if var up_grid1 == 2 -> up_g2_2
+  if var up_grid1 == 3 -> up_g2_3
+  if var up_grid1 == 4 -> up_g2_4
+  goto up_g2_5
+
+up_g2_1:
+  roll up_grid2 2
+  goto up_g3
+
+up_g2_2:
+  roll up_grid2 3
+  goto up_g3
+
+up_g2_3:
+  roll up_grid2 3
+  add up_grid2 1
+  goto up_g3
+
+up_g2_4:
+  roll up_grid2 3
+  add up_grid2 2
+  goto up_g3
+
+up_g2_5:
+  roll up_grid2 2
+  add up_grid2 3
+  goto up_g3
+
+up_g3:
+  if var up_grid2 == 1 -> up_g3_1
+  if var up_grid2 == 2 -> up_g3_2
+  if var up_grid2 == 3 -> up_g3_3
+  if var up_grid2 == 4 -> up_g3_4
+  goto up_g3_5
+
+up_g3_1:
+  roll up_grid3 2
+  goto up_lathas_talk
+
+up_g3_2:
+  roll up_grid3 3
+  goto up_lathas_talk
+
+up_g3_3:
+  roll up_grid3 3
+  add up_grid3 1
+  goto up_lathas_talk
+
+up_g3_4:
+  roll up_grid3 3
+  add up_grid3 2
+  goto up_lathas_talk
+
+up_g3_5:
+  roll up_grid3 2
+  add up_grid3 3
+  goto up_lathas_talk
+
+up_lathas_talk:
+  npc "Go meet my main tracker, Koftik. He will help you. He waits for you at the west side of West Ardougne."
+  npc "We must find a way through these caverns if we are to stop my brother Tyras."
+  player "I'll do my best Lathas."
+  npc "A warning traveller, the underground pass is lethal. We lost many men exploring those caverns. Go prepared with food and armour or you won't last long."
+  end
+
+up_lathas_ready:
+  npc "I appreciate your enthusiasm adventurer. However, I fear you are not yet ready for the challenges ahead. Return to me when you are and we will discuss our next steps."
+  end
+
+up_lathas_managing:
+  player "Hello King Lathas."
+  npc "Traveller, how are you managing down there?"
+  player "It's a pretty nasty place but I'm OK."
+  npc "Well keep up the good work."
+  end
+
+up_lathas_report:
+  npc "The traveller returns, any news?"
+  player "Indeed, the quest is complete, Lathas. I have defeated Iban and his undead minions."
+  npc "Once our mages have re-summoned the well, I will send a band of troops led by yourself to head into west RuneScape and stop Tyras."
+  player "I will be ready and waiting."
+  npc "Your loyalty is appreciated, traveller."
+  complete
+  end
+

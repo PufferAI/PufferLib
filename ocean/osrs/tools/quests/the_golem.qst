@@ -1,0 +1,653 @@
+# The Golem. Sources: wiki The Golem, The Golem/Quick guide, Transcript:The Golem, Desert Phoenix, Black dye, Phoenix quill pen,
+# Curator Haig Halen, Varmen's notes, and Void TheGolem.kt / ClayGolem.kt / DesertPhoenix.kt / Elissa.kt / ExamCentre.kt / CuratorHaigHalen.kt.
+# Progress is cache varbit golem_a (varp golem_quest bits 0..4, 0..10):
+# 0 unstarted, 1 offered to repair golem, 2 repaired with 4 soft clay (golem_clay == 4), 3 spoke to Curator Haig Halen about the missing
+# statuette (requires golem_b == 3 after reading Varmen's notes and golem_seen_underground == 1), 4 placed statuette in alcove D
+# (golem_statuettestatusd = 1), 5 turned all 4 statuettes north (a=1, b=1, c=0, d=2; golem_portal shifts 6363 -> 6364), 6 entered portal
+# to Thammaron's throne room (plane 2), 7 told golem the demon is dead (unlocks writing golem_program), 10 reprogrammed golem (complete;
+# awards 1 QP, 1,000 Crafting XP, 1,000 Thieving XP via cache row, unlocks Uzer magic carpet via golem_a == 10).
+# Cache varbits on golem_quest: golem_b (0 none, 1 read golem_letter, 2 spoke to Elissa, 3 read golem_notes), golem_clay (0..4; drives
+# multinpc golem_golem 6277 views 5134/5135/5136; value 5 reserved for Shadow of the Storm agrith_golem_walking 6183),
+# golem_statuettestatusa..d, golem_head_open (12-tick soft queue gl_head_close), golem_throne_gems (2 ruby, 2 emerald, 2 sapphire with
+# hammer + chisel on golem_demon_throne 6300), golem_retrieved_statuette (vm_timeline_terracotta_statue 24626), golem_seen_underground.
+# Shadow of the Storm hooks: golem_a == 10 unlocks quest_shadowofthestorm and Uzer carpet; golem_golemkey is kept; golem_black_mushrooms,
+# golem_ink, and the Thammaron throne room portals remain usable post-quest.
+quest quest_golem
+world softclay clay vial_empty pestle_and_mortar papyrus hammer chisel golem_letter golem_golemkey
+
+on talk golem_broken_golem -> gl_golem
+on talk golem_partially_broken_golem -> gl_golem
+on talk golem_fixed_golem -> gl_golem
+on usenpc clay golem_broken_golem -> gl_golem_clay
+on usenpc clay golem_partially_broken_golem -> gl_golem_clay
+on usenpc clay golem_fixed_golem -> gl_golem_clay
+on usenpc softclay golem_broken_golem -> gl_golem_softclay
+on usenpc softclay golem_partially_broken_golem -> gl_golem_softclay
+on usenpc softclay golem_fixed_golem -> gl_golem_softclay
+on usenpc golem_golemkey golem_broken_golem -> gl_golem_key
+on usenpc golem_golemkey golem_partially_broken_golem -> gl_golem_key
+on usenpc golem_golemkey golem_fixed_golem -> gl_golem_key
+on usenpc golem_program golem_broken_golem -> gl_golem_program
+on usenpc golem_program golem_partially_broken_golem -> gl_golem_program
+on usenpc golem_program golem_fixed_golem -> gl_golem_program
+
+on oploc golem_insidestairs_top "Climb-down" -> gl_stairs_down
+on oploc golem_insidestairs_base "Climb-up" -> gl_stairs_up
+
+on opheld golem_letter "Read" -> gl_read_letter
+on talk golem_elissa -> gl_elissa
+on oploc golem_bookcase "Search" -> gl_bookcase
+on opheld golem_notes "Read" -> gl_read_notes
+
+on opnpc curator "Pickpocket" -> gl_curator_pickpocket
+on oploc vm_timeline_terracotta_statue_multi "Study" -> gl_case_study
+on oploc vm_timeline_terracotta_statue_multi "Open" -> gl_case_open
+on useloc golem_statuettekey vm_timeline_terracotta_statue_multi -> gl_case_key
+
+on useloc golem_statuette golem_statuette_missing -> gl_place_statuette
+on useloc golem_statuette golem_statuette_facing_left -> gl_statuette_present
+on useloc golem_statuette golem_statuette_facing_right -> gl_statuette_present
+on oploc golem_statuette_facing_right "Turn" at 2718 4899 0 -> gl_turn_a
+on oploc golem_statuette_facing_left "Turn" at 2718 4899 0 -> gl_turn_a
+on oploc golem_statuette_facing_right "Turn" at 2718 4896 0 -> gl_turn_b
+on oploc golem_statuette_facing_left "Turn" at 2718 4896 0 -> gl_turn_b
+on oploc golem_statuette_facing_right "Turn" at 2725 4899 0 -> gl_turn_c
+on oploc golem_statuette_facing_left "Turn" at 2725 4899 0 -> gl_turn_c
+on oploc golem_statuette_facing_right "Turn" at 2725 4896 0 -> gl_turn_d
+on oploc golem_statuette_facing_left "Turn" at 2725 4896 0 -> gl_turn_d
+
+on oploc golem_demon_door "Open" -> gl_portal_sealed
+on oploc golem_demon_door_always_open "Enter" -> gl_portal_enter
+on oploc golem_demon_portal "Enter" -> gl_portal_exit
+on useloc chisel golem_throne_withgems -> gl_throne_chisel
+on useloc hammer golem_throne_withgems -> gl_throne_hammer
+on useloc chisel golem_throne_nogems -> gl_throne_empty
+on useloc hammer golem_throne_nogems -> gl_throne_empty
+
+on oploc golem_black_mushrooms "Pick" -> gl_pick_mushroom
+on useheld pestle_and_mortar golem_mushroom -> gl_crush_mushroom
+on opheld golem_ink "Empty" -> gl_empty_ink
+on opnpc golem_phoenix "Grab-feather" -> gl_phoenix_grab
+on useheld golem_ink golem_phoenixfeather -> gl_make_pen
+on useheld papyrus golem_phoenixfeather -> gl_feather_papyrus
+on useheld papyrus golem_pen -> gl_write_program
+
+gl_golem:
+  if var progress == 0 -> gl_golem_start
+  if var progress == 1 -> gl_golem_repairing
+  if status quest_golem done -> gl_golem_done
+  npc "My task is incomplete. You must open the portal so I can defeat the great demon."
+  if var progress == 5 -> gl_golem_portal_open
+  if var progress == 6 -> gl_golem_demon_dead
+  if var progress == 7 -> gl_golem_told
+  menu "Select an Option"
+    "How do I open the portal?" -> gl_golem_how
+    "What makes you think you can defeat the demon?" -> gl_golem_why
+    "I'll get right on it." -> gl_golem_onit
+
+gl_golem_start:
+  npc "Damage... severe... Task... incomplete..."
+  menu "Start The Golem quest?"
+    "Yes." -> gl_golem_accept
+    "No." -> gl_golem_decline
+
+gl_golem_accept:
+  player "Shall I try to repair you?"
+  set progress 1
+  npc "Repairs... needed..."
+  end
+
+gl_golem_decline:
+  player "I'm not going to find a conversation here!"
+  npc "Graar!"
+  npc "Must... not... injure... human..."
+  end
+
+gl_golem_repairing:
+  npc "Damage... severe..."
+  end
+
+gl_golem_how:
+  player "How do I open the portal?"
+  npc "The four statuettes in the temple must be turned to the correct pattern."
+  npc "I do not know the pattern. Golems are not permitted to open the portal."
+  end
+
+gl_golem_why:
+  player "What makes you think you can defeat the demon?"
+  npc "If not I, then who else? No living being can destroy the demon. That is why the golems were created in the first place."
+  npc "But the demon was badly wounded and elder-demons heal very slowly indeed. It was almost dead when it retreated to its own dimension."
+  npc "Now that I am repaired, I will be able to destroy it easily!"
+  end
+
+gl_golem_onit:
+  player "I'll get right on it."
+  end
+
+gl_golem_portal_open:
+  player "I opened the portal."
+  npc "Golems cannot pass through the portal. But the demon will soon emerge. I must ready myself for combat!"
+  end
+
+gl_golem_demon_dead:
+  player "It's okay, the demon is dead!"
+  npc "The demon must be defeated..."
+  player "No, you don't understand. I saw the demon's skeleton. It must have died of its wounds."
+  npc "Demon must be defeated! Task incomplete."
+  set progress 7
+  end
+
+gl_golem_told:
+  player "I already told you, he's dead!"
+  npc "Task incomplete."
+  player "Oh, how am I going to convince you?"
+  end
+
+gl_golem_done:
+  if var agrith_quest >= 10 & var agrith_quest < 125 -> sots_golem
+  npc "Thank you for helping me. A golem can have no greater satisfaction than knowing that its task is complete."
+  player "But the whole city is destroyed! Doesn't that bother you?"
+  npc "I was never programmed to appreciate the city. My only purpose was the destruction of the demon, and that is achieved!"
+  end
+
+gl_golem_clay:
+  mes "The clay is not soft enough to stick to the golem."
+  end
+
+gl_golem_softclay:
+  if var progress == 0 -> gl_softclay_ask
+  if var progress >= 2 -> gl_softclay_done
+  ifnot stat crafting >= 20 -> gl_softclay_lvl
+  take softclay 1
+  add golem_clay 1
+  if var golem_clay == 1 -> gl_clay_1
+  if var golem_clay == 2 -> gl_clay_2
+  if var golem_clay == 3 -> gl_clay_3
+  set progress 2
+  objbox softclay "You repair the golem with a final piece of clay."
+  npc "Damage repaired..."
+  npc "Thank you. My body and mind are fully healed."
+  npc "Now I must complete my task by defeating the great enemy."
+  player "What enemy?"
+  npc "A great demon. It broke through from its dimension to attack the city."
+  npc "The golem army was created to fight it. Many were destroyed, but we drove the demon back!"
+  npc "The demon is still wounded. You must open the portal so that I can strike the final blow and complete my task."
+  end
+
+gl_softclay_ask:
+  mes "Maybe you should ask the golem first!"
+  end
+
+gl_softclay_done:
+  mes "You have already repaired the golem."
+  end
+
+gl_softclay_lvl:
+  mes "You need level 20 Crafting to repair the golem."
+  end
+
+gl_clay_1:
+  objbox softclay "You apply some clay to the golem's wounds. The clay begins to harden in the hot sun."
+  end
+
+gl_clay_2:
+  objbox softclay "You fix the golem's legs."
+  end
+
+gl_clay_3:
+  objbox softclay "The golem is nearly whole."
+  end
+
+gl_golem_key:
+  if status quest_golem done & var agrith_quest == 90 & var agrith_convinced_golem == 1 -> sots_golem_reprogram
+  if var golem_head_open == 1 -> gl_head_already
+  mes "You insert the key and the golem's skull hinges open."
+  set golem_head_open 1
+  queue 12 gl_head_close
+  end
+
+gl_head_already:
+  mes "The golem's head is already open."
+  end
+
+gl_head_close:
+  if var golem_head_open == 0 -> end
+  set golem_head_open 0
+  mes "The golem's skull shuts automatically."
+  end
+
+gl_golem_program:
+  if var golem_head_open == 0 -> gl_program_closed
+  if status quest_golem done -> gl_program_done
+  set golem_head_open 0
+  take golem_program 1
+  npc "New instructions... Updating program..."
+  npc "Task complete!"
+  npc "Thank you. Now my mind is at rest."
+  complete
+  mesbox "Congratulations! You have completed The Golem!"
+  end
+
+gl_program_closed:
+  mes "You can't see a way to put the instructions in the golem's skull."
+  end
+
+gl_program_done:
+  mes "You have already reprogrammed the golem."
+  end
+
+gl_stairs_down:
+  set golem_seen_underground 1
+  traverse
+  end
+
+gl_stairs_up:
+  traverse
+  end
+
+gl_read_letter:
+  mesbox "Dearest Varmen, I hope this finds you well. Here are the books you asked for. Another city from the same period has been discovered east of Varrock, and we are starting a huge excavation project here. May Saradomin grant you a safe journey home. Your loving Elissa."
+  if var golem_b == 0 -> gl_letter_seen
+  end
+
+gl_letter_seen:
+  set golem_b 1
+  end
+
+gl_elissa:
+  npc "Hello there."
+  if var progress < 4 & var golem_b == 1 -> gl_elissa_b1
+  if var progress < 4 & var golem_b == 2 -> gl_elissa_b2
+  if var progress < 4 & var golem_b == 3 -> gl_elissa_b3
+  menu "Select an Option"
+    "What do you do here?" -> gl_elissa_do
+    "What is this place?" -> gl_elissa_place
+
+gl_elissa_b1:
+  menu "Select an Option"
+    "What do you do here?" -> gl_elissa_do
+    "What is this place?" -> gl_elissa_place
+    "I found a letter in the desert with your name on." -> gl_elissa_letter
+
+gl_elissa_b2:
+  menu "Select an Option"
+    "What do you do here?" -> gl_elissa_do
+    "What is this place?" -> gl_elissa_place
+    "Where did you say the notes were?" -> gl_elissa_where
+
+gl_elissa_b3:
+  menu "Select an Option"
+    "What do you do here?" -> gl_elissa_do
+    "What is this place?" -> gl_elissa_place
+    "Where is the statuette that Varmen took back from Uzer?" -> gl_elissa_statuette
+
+gl_elissa_do:
+  player "What do you do here?"
+  npc "I'm helping with the dig. I'm an expert on Third Age architecture."
+  end
+
+gl_elissa_place:
+  player "What is this place?"
+  npc "In the Third Age, this was a great city. Look at these giant walls! They put Varrock to shame!"
+  menu "Select an Option"
+    "I don't know, Varrock is pretty impressive." -> gl_elissa_varrock
+    "What happened to the city?" -> gl_elissa_happened
+
+gl_elissa_varrock:
+  player "I don't know, Varrock palace is impressive."
+  npc "Hmph. I don't think it will look this good when it's been buried in the ground for three thousand years!"
+  end
+
+gl_elissa_happened:
+  player "What happened to the city?"
+  npc "No one knows for sure."
+  npc "But the Third Age was a time of destruction, when the gods were violently at war."
+  npc "Many great civilizations were destroyed then."
+  end
+
+gl_elissa_letter:
+  player "I found a letter in the desert with your name on."
+  npc "Ah, so you've found the ruins of Uzer."
+  npc "I wrote that letter to my late husband when he was exploring there."
+  npc "That was a great city as well, but the museum could only fund one excavation and this one was closer to home."
+  set golem_b 2
+  npc "If you're interested in his expedition, the notes he made are in the library in the Exam Centre."
+  end
+
+gl_elissa_where:
+  player "Where did you say the notes were?"
+  npc "They're on a bookcase in the Exam Centre."
+  end
+
+gl_elissa_statuette:
+  player "Where is the statuette that Varmen took back from Uzer?"
+  npc "The statuette? Oh, yes..."
+  npc "That statuette was the only thing we had to show from that expedition."
+  npc "It was very worn, but you can still make out a lot of detail. The Uzerians were expert sculptors. It's a pity we only have that small example."
+  npc "Now it's on display in the Varrock museum."
+  end
+
+gl_bookcase:
+  mes "You search the bookcase..."
+  delay 3
+  if var golem_b < 2 -> gl_bookcase_nothing
+  if has golem_notes -> gl_bookcase_nothing
+  give golem_notes 1
+  objbox golem_notes "You find Varmen's expedition notes."
+  end
+
+gl_bookcase_nothing:
+  mes "You find nothing of interest."
+  end
+
+gl_read_notes:
+  mesbox "Varmen's notes on the Ruins of Uzer: Varmen removed one of the four statuettes framing the sealed portal to Thammaron's domain. Golems are reprogrammed by placing magical words written on papyrus with natural ink and a phoenix tail feather into the golem's skull cavity."
+  if var golem_b == 2 -> gl_notes_read
+  end
+
+gl_notes_read:
+  set golem_b 3
+  end
+
+gl_curator:
+  ifnot var progress >= 2 & var progress <= 3 & var golem_b == 3 & var golem_seen_underground == 1 -> bv_curator
+  if owns golem_statuette -> bv_curator
+  npc curator "Welcome to the museum of Varrock."
+  menu "Select an Option"
+    "Have you any interesting news?" -> gl_curator_news
+    "Do you know where I could find any treasure?" -> gl_curator_treasure
+    "I'm looking for a statuette recovered from the city of Uzer." -> gl_curator_statuette
+
+gl_curator_news:
+  player "Have you any interesting news?"
+  npc curator "Yes, we found a rather interesting island to the north of Morytania. We believe it may be of archaeological significance."
+  if status quest_bonevoyage unstarted -> bv_curator_news_after
+  end
+
+gl_curator_treasure:
+  player "Do you know where I could find any treasure?"
+  npc curator "Look around you! This museum is full of treasures!"
+  player "No, I meant treasures for ME."
+  npc curator "Any treasures this museum knows about it goes to great lengths to acquire."
+  end
+
+gl_curator_statuette:
+  player "I'm looking for a statuette recovered from the city of Uzer."
+  set progress 3
+  npc curator "Ah yes, a very impressive artefact. The people of that city were excellent sculptors."
+  npc curator "It's in the display case upstairs."
+  if var golem_retrieved_statuette == 1 -> gl_curator_returned
+  goto gl_curator_ask
+
+gl_curator_returned:
+  set golem_retrieved_statuette 0
+  npc curator "That statuette was stolen recently, but now it's been returned."
+  goto gl_curator_ask
+
+gl_curator_ask:
+  player "No, I need to take it away with me."
+  npc curator "What do you want it for?"
+  menu "Select an Option"
+    "I want to open a portal to the lair of an elder-demon." -> gl_curator_demon
+    "Well, I, er, just want it." -> gl_curator_just
+
+gl_curator_demon:
+  player "I want to open a portal to the lair of an elder-demon."
+  npc curator "Good heavens! I'd never let you do such a dangerous thing."
+  end
+
+gl_curator_just:
+  player "Well, I, er, just want it."
+  npc curator "Well, you can't have it! This museum never lets go of its treasures."
+  end
+
+gl_curator_pickpocket:
+  ifnot var progress == 3 -> gl_curator_nothing
+  if owns golem_statuettekey -> gl_curator_nothing
+  if owns golem_statuette -> gl_curator_nothing
+  ifnot stat thieving >= 25 -> gl_curator_lvl
+  give golem_statuettekey 1
+  objbox golem_statuettekey "You steal a tiny key."
+  end
+
+gl_curator_nothing:
+  mes "The curator doesn't seem to have anything of value."
+  end
+
+gl_curator_lvl:
+  mes "You need to be a level 25 thief to pickpocket the curator."
+  end
+
+gl_case_study:
+  mesbox "3rd age - yr 3000-4000: This statuette was found in an underground temple in the ruined city of Uzer. It probably represents one of the clay golems built as warriors and servants, and was originally part of a mechanism whose purpose is unknown."
+  end
+
+gl_case_open:
+  ifnot has golem_statuettekey -> gl_case_locked
+  goto gl_case_key
+
+gl_case_locked:
+  mes "The cabinet is locked."
+  end
+
+gl_case_key:
+  if var golem_retrieved_statuette == 1 -> gl_case_taken
+  if owns golem_statuette -> gl_case_taken
+  ifnot slots >= 1 -> gl_case_full
+  set golem_retrieved_statuette 1
+  give golem_statuette 1
+  objbox golem_statuette "You open the cabinet and retrieve the statuette."
+  end
+
+gl_case_taken:
+  mes "You have already taken the statuette."
+  end
+
+gl_case_full:
+  mes "You do not have enough space for the statuette in your backpack."
+  end
+
+gl_place_statuette:
+  if var progress >= 4 -> gl_statuette_present
+  take golem_statuette 1
+  set golem_statuettestatusd 1
+  set progress 4
+  mes "You insert the statuette into the alcove."
+  end
+
+gl_statuette_present:
+  mes "There is already a statuette in the alcove."
+  end
+
+gl_turn_a:
+  if var progress >= 5 -> gl_statuette_locked
+  if var golem_statuettestatusa == 1 -> gl_turn_a_right
+  set golem_statuettestatusa 1
+  mes "You turn the statuette to the left."
+  goto gl_check_door
+
+gl_turn_a_right:
+  set golem_statuettestatusa 0
+  mes "You turn the statuette to the right."
+  goto gl_check_door
+
+gl_turn_b:
+  if var progress >= 5 -> gl_statuette_locked
+  if var golem_statuettestatusb == 1 -> gl_turn_b_right
+  set golem_statuettestatusb 1
+  mes "You turn the statuette to the left."
+  goto gl_check_door
+
+gl_turn_b_right:
+  set golem_statuettestatusb 0
+  mes "You turn the statuette to the right."
+  goto gl_check_door
+
+gl_turn_c:
+  if var progress >= 5 -> gl_statuette_locked
+  if var golem_statuettestatusc == 1 -> gl_turn_c_right
+  set golem_statuettestatusc 1
+  mes "You turn the statuette to the left."
+  goto gl_check_door
+
+gl_turn_c_right:
+  set golem_statuettestatusc 0
+  mes "You turn the statuette to the right."
+  goto gl_check_door
+
+gl_turn_d:
+  if var progress >= 5 -> gl_statuette_locked
+  if var golem_statuettestatusd == 1 -> gl_turn_d_right
+  set golem_statuettestatusd 1
+  mes "You turn the statuette to the left."
+  goto gl_check_door
+
+gl_turn_d_right:
+  set golem_statuettestatusd 2
+  mes "You turn the statuette to the right."
+  goto gl_check_door
+
+gl_statuette_locked:
+  mes "The statuette is now locked in place."
+  end
+
+gl_check_door:
+  delay 1
+  if var golem_statuettestatusa == 1 & var golem_statuettestatusb == 1 & var golem_statuettestatusc == 0 & var golem_statuettestatusd == 2 -> gl_door_open
+  end
+
+gl_door_open:
+  set progress 5
+  mes "The door grinds open."
+  end
+
+gl_portal_sealed:
+  mes "You can't find any way to open the door."
+  end
+
+gl_portal_enter:
+  if status quest_golem done & var agrith_quest >= 10 & var agrith_quest < 30 -> sots_portal_blocked
+  if status quest_golem done & var agrith_quest >= 30 & var agrith_quest < 125 -> sots_enter_portal
+  mes "You step into the portal."
+  traverse
+  if var progress == 5 -> gl_see_demon
+  end
+
+gl_see_demon:
+  mes "This room is dominated by a colossal horned skeleton!"
+  set progress 6
+  end
+
+gl_portal_exit:
+  if status quest_golem done & var agrith_quest >= 30 & var agrith_quest < 125 -> sots_exit_portal
+  mes "You step into the portal."
+  traverse
+  end
+
+gl_throne_chisel:
+  if var golem_throne_gems == 1 -> gl_throne_empty
+  ifnot has hammer -> gl_throne_need_hammer
+  goto gl_throne_take
+
+gl_throne_hammer:
+  if var golem_throne_gems == 1 -> gl_throne_empty
+  ifnot has chisel -> gl_throne_need_chisel
+  goto gl_throne_take
+
+gl_throne_need_hammer:
+  mes "You'll need a hammer as well as a chisel to get the gems."
+  end
+
+gl_throne_need_chisel:
+  mes "You'll need a chisel as well as a hammer to get the gems."
+  end
+
+gl_throne_take:
+  ifnot slots >= 6 -> gl_throne_full
+  set golem_throne_gems 1
+  give ruby 2
+  give emerald 2
+  give sapphire 2
+  objbox ruby "You prise the gems from the demon's throne."
+  end
+
+gl_throne_full:
+  mes "You don't have enough free space to remove all six gems."
+  end
+
+gl_throne_empty:
+  mes "You have already removed the gems from the throne."
+  end
+
+gl_pick_mushroom:
+  give golem_mushroom 1
+  delay 1
+  objbox golem_mushroom "You pick a mushroom."
+  end
+
+gl_crush_mushroom:
+  take golem_mushroom 1
+  ifnot has vial_empty -> gl_crush_novial
+  take vial_empty 1
+  give golem_ink 1
+  objbox golem_ink "You crush the mushroom and pour the juice into a vial."
+  end
+
+gl_crush_novial:
+  mesbox "You crush the mushroom, but you have no vial to put the dye in and it goes everywhere!"
+  end
+
+gl_empty_ink:
+  swap golem_ink vial_empty
+  mes "You empty the vial."
+  end
+
+gl_phoenix_grab:
+  if has golem_phoenixfeather -> gl_phoenix_already
+  if has golem_pen -> gl_phoenix_already
+  ifnot stat thieving >= 25 -> gl_phoenix_lvl
+  mes "You attempt to grab the phoenix's tail-feather."
+  delay 1
+  if chance thieving 100 240 -> gl_phoenix_ok
+  mes "You fail to grab the feather."
+  delay 1
+  damage 1
+  mes "You've been stunned!"
+  delay 8
+  end
+
+gl_phoenix_already:
+  mes "You already have a phoenix tail-feather."
+  end
+
+gl_phoenix_lvl:
+  mes "You need to be a level 25 thief to grab the phoenix's tail-feather."
+  end
+
+gl_phoenix_ok:
+  give golem_phoenixfeather 1
+  xp thieving 26.0
+  mes "You grab a tail-feather."
+  end
+
+gl_make_pen:
+  take golem_ink 1
+  take golem_phoenixfeather 1
+  give golem_pen 1
+  objbox golem_pen "You dip the phoenix feather into the dye."
+  end
+
+gl_feather_papyrus:
+  mes "You will need some kind of ink to write with."
+  end
+
+gl_write_program:
+  ifnot var progress == 7 -> gl_write_dunno
+  take papyrus 1
+  give golem_program 1
+  objbox golem_program "You write on the papyrus: YOUR TASK IS DONE"
+  end
+
+gl_write_dunno:
+  mes "You don't know what to write."
+  end

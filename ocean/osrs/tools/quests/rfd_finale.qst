@@ -1,0 +1,268 @@
+# Recipe for Disaster - Defeating the Culinaromancer (Finale -> Barrows Gloves).
+# Cache dbrow subquest_rfd_finale (varbit hundred_main_quest_var 0..6, unstarted 3, endstate 5, 1 QP;
+# completing also completes parent quest_recipefordisaster, grants Antique lamp 20k XP, and unlocks Barrows gloves 7462).
+# Prereqs: All 8 RFD subquests, Desert Treasure I, Horror from the Deep, 175 QP.
+# Boss gauntlet (hundred_minionskilled_tally 0..5):
+#   0 Agrith-Na-Na (hundred_minion1)
+#   1 Flambeed (hundred_minion2)
+#   2 Karamel (hundred_minion3)
+#   3 Dessourt (hundred_minion4)
+#   4 Gelatinnoth Mother (hundred_minion5_air..earth, elemental colour cycle like Dagannoth Mother)
+#   5 Culinaromancer (hundred_culinaromancer_final)
+# Sources: OSRS Wiki Recipe for Disaster/Defeating the Culinaromancer, osrs-dumps rev 241.
+
+quest subquest_rfd_finale
+reward hundred_rewardlamp 1
+
+world ice_gloves
+
+cycle 20 hundred_minion5_air hundred_minion5_water hundred_minion5_melee hundred_minion5_earth hundred_minion5_fire hundred_minion5_ranged
+
+on talk hundred_aris_base -> rfdf_aris
+on oploc hundred_portal_active "Use" -> rfdf_enter_portal
+on oploc hundred_exit_portal "Use" -> rfdf_exit_portal
+
+on kill hundred_minion1 -> rfdf_kill_agrith
+on hitnpc hundred_minion2 -> rfdf_flambeed_hit
+on kill hundred_minion2 -> rfdf_kill_flambeed
+on kill hundred_minion3 -> rfdf_kill_karamel
+on kill hundred_minion4 -> rfdf_kill_dessourt
+on hitnpc hundred_minion5_air -> rfdf_gm_air
+on hitnpc hundred_minion5_water -> rfdf_gm_water
+on hitnpc hundred_minion5_earth -> rfdf_gm_earth
+on hitnpc hundred_minion5_fire -> rfdf_gm_fire
+on hitnpc hundred_minion5_melee -> rfdf_gm_melee
+on hitnpc hundred_minion5_ranged -> rfdf_gm_ranged
+on kill hundred_minion5_air -> rfdf_kill_gm
+on kill hundred_minion5_water -> rfdf_kill_gm
+on kill hundred_minion5_melee -> rfdf_kill_gm
+on kill hundred_minion5_earth -> rfdf_kill_gm
+on kill hundred_minion5_fire -> rfdf_kill_gm
+on kill hundred_minion5_ranged -> rfdf_kill_gm
+on kill hundred_culinaromancer_final -> rfdf_kill_culinaromancer
+
+on opheld hundred_rewardlamp "Rub" -> rfdf_lamp
+
+# ---------- Gypsy Aris & Portal Activation ----------
+
+rfdf_aris:
+  if status subquest_rfd_finale done -> rfdf_aris_done
+  if var progress == 4 -> rfdf_aris_portal_open
+  ifnot status subquest_rfd_dwarf done -> rfdf_aris_more_guests
+  ifnot status subquest_rfd_goblins done -> rfdf_aris_more_guests
+  ifnot status subquest_rfd_pirate done -> rfdf_aris_more_guests
+  ifnot status subquest_rfd_lumbridgeguide done -> rfdf_aris_more_guests
+  ifnot status subquest_rfd_evildave done -> rfdf_aris_more_guests
+  ifnot status subquest_rfd_ogre done -> rfdf_aris_more_guests
+  ifnot status subquest_rfd_amikvarze done -> rfdf_aris_more_guests
+  ifnot status subquest_rfd_monkey done -> rfdf_aris_more_guests
+  ifnot qp >= 175 -> rfdf_aris_need_finale_reqs
+  ifnot status quest_deserttreasure done -> rfdf_aris_need_finale_reqs
+  ifnot status quest_horrorfromthedeep done -> rfdf_aris_need_finale_reqs
+  npc "You have freed all eight members of the Lumbridge Council! The Culinaromancer has fled through a dark portal right here in the dining room!"
+  npc "Beware: his five monstrous culinary minions guard his realm, and you may leave and bank between fights. Bring Ice gloves for Flambeed and elemental spells for the Gelatinnoth Mother!"
+  set 100culinaromancervisible 0
+  set progress 4
+  mes "The Culinaromancer's portal shimmers open in the Lumbridge Castle dining room!"
+  end
+
+rfdf_aris_more_guests:
+  npc "All eight frozen guests around the dining table must be saved before we can confront the Culinaromancer."
+  end
+
+rfdf_aris_need_finale_reqs:
+  npc "All eight guests are saved, yet you need 175 Quest Points, Desert Treasure I, and Horror from the Deep before pursuing the Culinaromancer into his dimension!"
+  end
+
+rfdf_aris_portal_open:
+  npc "Step into the Culinaromancer's portal whenever you are armed and ready! You can step out through the exit portal between bosses to restock."
+  end
+
+rfdf_aris_done:
+  npc "The Culinaromancer is vanquished forever! Enjoy the finest Barrows gloves from the chest in the cellar, hero!"
+  end
+
+# ---------- Boss Arena Portal & 6-Boss Gauntlet ----------
+
+rfdf_enter_portal:
+  if status subquest_rfd_finale done -> rfdf_portal_done
+  if var progress < 4 -> rfdf_portal_closed
+  tele 1899 5356 2
+  goto rfdf_spawn_next
+
+rfdf_portal_closed:
+  mes "Speak to Gypsy Aris first."
+  end
+
+rfdf_portal_done:
+  mes "The Culinaromancer has already been defeated."
+  end
+
+rfdf_exit_portal:
+  tele 3209 3222 0
+  mes "You step back through the portal into Lumbridge Castle dining room."
+  end
+
+rfdf_spawn_next:
+  if var hundred_minionskilled_tally == 0 -> rfdf_spawn_agrith
+  if var hundred_minionskilled_tally == 1 -> rfdf_spawn_flambeed
+  if var hundred_minionskilled_tally == 2 -> rfdf_spawn_karamel
+  if var hundred_minionskilled_tally == 3 -> rfdf_spawn_dessourt
+  if var hundred_minionskilled_tally == 4 -> rfdf_spawn_gm
+  goto rfdf_spawn_culinaromancer
+
+rfdf_spawn_agrith:
+  if npc_near hundred_minion1 25 -> end
+  spawn hundred_minion1 1899 5348 2
+  mes "Agrith-Na-Na materialises from a cloud of banana fire!"
+  end
+
+rfdf_kill_agrith:
+  if var progress != 4 -> end
+  set hundred_minionskilled_tally 1
+  mes "Agrith-Na-Na collapses! Prepare for Flambeed!"
+  goto rfdf_spawn_flambeed
+
+rfdf_spawn_flambeed:
+  if npc_near hundred_minion2 25 -> end
+  spawn hundred_minion2 1899 5348 2
+  mes "Flambeed erupts in roaring flames! Wear Ice gloves!"
+  end
+
+rfdf_flambeed_hit:
+  if worn ice_gloves -> end
+  damage 6
+  mes "Flambeed's scorching heat burns your hands! Equip Ice gloves!"
+  end
+
+rfdf_kill_flambeed:
+  if var progress != 4 -> end
+  set hundred_minionskilled_tally 2
+  mes "Flambeed is extinguished! Prepare for Karamel!"
+  goto rfdf_spawn_karamel
+
+rfdf_spawn_karamel:
+  if npc_near hundred_minion3 25 -> end
+  spawn hundred_minion3 1899 5348 2
+  mes "Karamel glides forward with freezing ice magic!"
+  end
+
+rfdf_kill_karamel:
+  if var progress != 4 -> end
+  set hundred_minionskilled_tally 3
+  mes "Karamel melts away! Prepare for Dessourt!"
+  goto rfdf_spawn_dessourt
+
+rfdf_spawn_dessourt:
+  if npc_near hundred_minion4 25 -> end
+  spawn hundred_minion4 1899 5348 2
+  mes "Dessourt hisses from the shadows!"
+  end
+
+rfdf_kill_dessourt:
+  if var progress != 4 -> end
+  set hundred_minionskilled_tally 4
+  mes "Dessourt falls! Prepare for the Gelatinnoth Mother!"
+  goto rfdf_spawn_gm
+
+rfdf_spawn_gm:
+  if npc_near hundred_minion5_air 25 -> end
+  spawn hundred_minion5_air 1899 5348 2
+  mes "The Gelatinnoth Mother surges forth, shifting between elemental weaknesses!"
+  end
+
+rfdf_gm_air:
+  if hitspell wind -> end
+  goto rfdf_gm_nohit
+
+rfdf_gm_water:
+  if hitspell water -> end
+  goto rfdf_gm_nohit
+
+rfdf_gm_earth:
+  if hitspell earth -> end
+  goto rfdf_gm_nohit
+
+rfdf_gm_fire:
+  if hitspell fire -> end
+  goto rfdf_gm_nohit
+
+rfdf_gm_melee:
+  if hitstyle melee -> end
+  goto rfdf_gm_nohit
+
+rfdf_gm_ranged:
+  if hitstyle ranged -> end
+  goto rfdf_gm_nohit
+
+rfdf_gm_nohit:
+  nohit
+  end
+
+rfdf_kill_gm:
+  if var progress != 4 -> end
+  set hundred_minionskilled_tally 5
+  mes "The Gelatinnoth Mother dissolves! At last, the Culinaromancer himself steps forward!"
+  goto rfdf_spawn_culinaromancer
+
+rfdf_spawn_culinaromancer:
+  if npc_near hundred_culinaromancer_final 25 -> end
+  spawn hundred_culinaromancer_final 1899 5348 2
+  mes "The Culinaromancer raises his staff for the final showdown!"
+  end
+
+rfdf_kill_culinaromancer:
+  if var progress != 4 -> end
+  tele 3209 3222 0
+  complete
+  mes "You have defeated the Culinaromancer and completed Recipe for Disaster! Barrows gloves are now unlocked in the Culinaromancer's Chest!"
+  end
+
+# ---------- 20,000 XP Antique Lamp ----------
+
+rfdf_lamp:
+  menu "Choose a skill (50+) for 20,000 XP"
+    "Attack (20,000 XP)" -> rfdf_lamp_att
+    "Strength (20,000 XP)" -> rfdf_lamp_str
+    "Slayer (20,000 XP)" -> rfdf_lamp_slayer
+    "Runecraft (20,000 XP)" -> rfdf_lamp_rc
+    "Cooking (20,000 XP)" -> rfdf_lamp_cook
+
+rfdf_lamp_att:
+  ifnot stat attack >= 50 -> rfdf_lamp_low
+  take hundred_rewardlamp 1
+  xp attack 20000
+  mes "The antique lamp grants you 20,000 Attack XP!"
+  end
+
+rfdf_lamp_str:
+  ifnot stat strength >= 50 -> rfdf_lamp_low
+  take hundred_rewardlamp 1
+  xp strength 20000
+  mes "The antique lamp grants you 20,000 Strength XP!"
+  end
+
+rfdf_lamp_slayer:
+  ifnot stat slayer >= 50 -> rfdf_lamp_low
+  take hundred_rewardlamp 1
+  xp slayer 20000
+  mes "The antique lamp grants you 20,000 Slayer XP!"
+  end
+
+rfdf_lamp_rc:
+  ifnot stat runecraft >= 50 -> rfdf_lamp_low
+  take hundred_rewardlamp 1
+  xp runecraft 20000
+  mes "The antique lamp grants you 20,000 Runecraft XP!"
+  end
+
+rfdf_lamp_cook:
+  ifnot stat cooking >= 50 -> rfdf_lamp_low
+  take hundred_rewardlamp 1
+  xp cooking 20000
+  mes "The antique lamp grants you 20,000 Cooking XP!"
+  end
+
+rfdf_lamp_low:
+  mes "You need at least level 50 in that skill to use the antique lamp."
+  end

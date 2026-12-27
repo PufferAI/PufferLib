@@ -1,0 +1,16 @@
+# chart label	conditions (+ separated: fire range lumbridge hosidius5 hosidius10 gauntlets)	source
+# Cooking Skilling success chart labels on the cooked item page. A tier applies when all its conditions hold, the interpreter
+# picks the best applicable tier. hosidius5 = Hosidius range, hosidius10 = Hosidius range with the Kourend elite diary.
+Fire or Range	fire	wiki Lobster rev chart label Fire or Range
+Fire or Range	range	wiki Lobster chart label Fire or Range
+Fire	fire	wiki Anglerfish chart label Fire
+Range	range	wiki Anglerfish chart label Range
+Lumbridge range	lumbridge	wiki Anchovies chart label Lumbridge range
+Gauntlets	gauntlets+fire	wiki Lobster chart label Gauntlets
+Gauntlets	gauntlets+range	wiki Lobster chart label Gauntlets
+Range or cooking gauntlets	range	wiki Cooked kyatt chart label Range or cooking gauntlets
+Range or cooking gauntlets	gauntlets+fire	wiki Cooked kyatt chart label Range or cooking gauntlets
+Hosidius +5%	hosidius5	wiki Lobster chart label Hosidius +5%
+Hosidius +10%	hosidius10	wiki Lobster chart label Hosidius +10%
+Hosidius +5%, gauntlets	hosidius5+gauntlets	wiki Lobster chart label Hosidius +5%, gauntlets
+Hosidius +10%, gauntlets	hosidius10+gauntlets	wiki Lobster chart label Hosidius +10%, gauntlets

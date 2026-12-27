@@ -1,0 +1,546 @@
+# X Marks the Spot and Veos's voyages to Great Kourend. OpenRune db69cb0 XMarksTheSpotQuest.kt, npcs/Veos.kt and
+# areas/city/port-sarim/travel/VeosScript.kt (dialogue, stages and digs), checked against wiki X Marks the Spot.
+# Progress (cache varbit cluequest): 1 accepted, 2 Bob's clue, 3 the map, 4 the orb, 5 the cipher, 6 the casket, 7 delivered, 8 done.
+# Veos shows by the cluequest_main varbits: in the Sheared Ram (veos_lumbridge_vis 2 until done, 0 after), on his Port Sarim pier
+# (veos_sarim_vis 0 hidden, 3 once accepted, 4 with his voyages once done), in Port Piscarilius (veos_pisc_vis 1, his voyages); OpenRune
+# syncs them at login, the init lines here on a fresh account. Digs (a spade's Dig, after Pirate's Treasure's spot): Bob's 3230 3209, the
+# castle's 3203 3212, the orb's within 3 of 3109 3264, the pig pen's 3078 3259. Veos replaces lost clues, the last dig replaces a lost
+# casket (bank included in ownership); a dig takes the old clue only when held. Read uses dialogue pages, with a description for the map.
+# Not built: the lamp's skill choice. Voyages: OpenRune sailVoyage (3 ticks, then the ship) with the gangplank step folded
+# into landing on the quay (VeosScript SARIM_QUAY, PISCARILIUS_QUAY; Land's End 1504 3399, shortest-path ships.tsv).
+# Rewards: wiki X Marks the Spot, Rewards: an antique lamp, 200 coins and a beginner clue scroll box (1 QP from the cache row).
+quest quest_xmarksthespot
+init veos_lumbridge_vis 2
+init veos_pisc_vis 1
+world spade coins
+reward cluequest_lamp 1
+reward coins 200
+reward league_clue_box_beginner 1
+area xm_sarim 3040 3235 3065 3255 0
+area xm_bob 3230 3209 3230 3209 0
+area xm_castle 3203 3212 3203 3212 0
+area xm_orb 3106 3261 3112 3267 0
+area xm_pigpen 3078 3259 3078 3259 0
+
+on talk veos_visible -> xm_veos
+on talk veos_visible_travel -> xm_sarim_travel
+on opnpc veos_visible_travel "Port Piscarilius" -> xm_sail_pisc
+on opnpc veos_visible_travel "Land's End" -> xm_sail_lands_end
+on talk veos_vis_amulet -> xm_pisc
+on opnpc veos_vis_amulet "Port Sarim" -> xm_sail_sarim
+on opnpc veos_vis_amulet "Land's End" -> xm_sail_lands_end
+
+xm_veos:
+  if in xm_sarim -> xm_sarim_veos
+  if var progress == 0 -> xm_before
+  if var progress == 1 -> xm_ready
+  if var progress <= 5 -> xm_checkin
+  npc "Hello there."
+  player "Hello Veos."
+  if var progress == 6 & has cluequest_casket -> xm_found_it
+  if var progress == 7 -> xm_reward_at_ship
+  goto xm_working_lumbridge
+
+xm_found_it:
+  player "I found the treasure!"
+  npc "Excellent! Bring it to my ship and I'll take it off your hands. It's docked at the northernmost pier in Port Sarim."
+  end
+
+xm_reward_at_ship:
+  npc "Come and see me at my ship in Port Sarim and I'll give you your reward."
+  end
+
+xm_before:
+  npc "Hello there."
+  if var cluequest_veos_already_met == 1 -> xm_before_met
+  menu
+    "Who are you?" -> xm_who
+    "I'm looking for a quest." -> xm_quest
+    "I have to go." -> xm_go
+
+xm_before_met:
+  player "Hello Veos. What brings you to Lumbridge?"
+  npc "I'm here on a treasure hunt, of sorts. Back in Kourend I came across a scroll that I think will lead me to something of great value."
+  goto xm_blocker
+
+xm_who:
+  player "Who are you?"
+  npc "The name's Veos. I'm a treasure hunter from the wondrous Kingdom of Great Kourend."
+  goto xm_intro
+
+xm_quest:
+  npc "Hmmm. Well, now that you mention it, I could use a hand. The name's Veos. I'm a treasure hunter from the wondrous Kingdom of Great Kourend."
+  goto xm_intro
+
+xm_go:
+  player "I have to go."
+  end
+
+xm_intro:
+  player "Great Kourend? Where's that?"
+  npc "Far across the sea to the west. It's a truly magnificent place."
+  player "Interesting. So what brings you to Lumbridge?"
+  npc "I'm on a hunt. A hunt for treasure. Back home in Great Kourend I came across a scroll, and I believe it will lead me to something of great value."
+  goto xm_blocker
+
+xm_blocker:
+  npc "Unfortunately I've hit a bit of a wall. The scroll led me here, but I don't know the area at all, so I'm not sure what to do next."
+  menu
+    "Can I help?" -> xm_help
+    "Well good luck with it." -> xm_luck
+
+xm_luck:
+  player "Well good luck with it."
+  end
+
+xm_help:
+  player "Can I help?"
+  npc "Hmmm. Maybe you can. You probably know these parts better than I do, so you might be able to make sense of the scroll. I can reward you if you help."
+  menu "Start the X Marks the Spot quest?"
+    "Yes." -> xm_accept
+    "No." -> xm_decline
+
+xm_decline:
+  player "I'm good thanks."
+  npc "Fair enough. I'll be here if you change your mind."
+  end
+
+xm_accept:
+  player "Sounds good, what should I do?"
+  set progress 1
+  set veos_sarim_vis 3
+  goto xm_hand_scroll
+
+xm_ready:
+  npc "Ready to help with this treasure hunt?"
+  player "What do you need me to do?"
+  goto xm_hand_scroll
+
+xm_hand_scroll:
+  ifnot slots >= 1 -> xm_no_room
+  npc "Take this scroll. It should lead you to the treasure I'm after. Once you've found it, meet me at my ship. It's docked at the northernmost pier in Port Sarim."
+  give cluequest_clue1 1
+  set progress 2
+  objbox cluequest_clue1 "Veos hands you a scroll."
+  player "Awesome. Anything else I should know?"
+  npc "You'll probably want a spade - in my experience they're almost always needed when hunting treasure. The general store should have one if you don't."
+  npc "If you need any extra help, just let me know."
+  player "Okay, thanks Veos."
+  npc "Good luck."
+  end
+
+xm_no_room:
+  npc "First you'll need to make some room in your inventory. Once you have, you can take a look at this scroll."
+  end
+
+xm_checkin:
+  npc "Hello there."
+  player "Hello Veos."
+  if var progress == 2 -> xm_check_bob
+  if var progress == 3 -> xm_check_map
+  if var progress == 4 -> xm_check_orb
+  if has cluequest_clue4 -> xm_ask
+  if owns cluequest_clue4 -> xm_banked
+  npc "I came across this scroll. Did you lose it by any chance?"
+  give cluequest_clue4 1
+  objbox cluequest_clue4 "Veos hands you a scroll."
+  goto xm_replaced
+
+xm_check_bob:
+  if has cluequest_clue1 -> xm_ask
+  if owns cluequest_clue1 -> xm_banked
+  npc "I came across this scroll. Did you lose it by any chance?"
+  give cluequest_clue1 1
+  objbox cluequest_clue1 "Veos hands you a scroll."
+  goto xm_replaced
+
+xm_check_map:
+  if has cluequest_clue2 -> xm_ask
+  if owns cluequest_clue2 -> xm_banked
+  npc "I came across this scroll. Did you lose it by any chance?"
+  give cluequest_clue2 1
+  objbox cluequest_clue2 "Veos hands you a scroll."
+  goto xm_replaced
+
+xm_check_orb:
+  if has cluequest_clue3 -> xm_ask
+  if owns cluequest_clue3 -> xm_banked
+  npc "I came across this orb. Did you lose it by any chance?"
+  give cluequest_clue3 1
+  objbox cluequest_clue3 "Veos hands you an orb."
+  goto xm_replaced
+
+xm_replaced:
+  player "I did, thanks Veos."
+  npc "Not to worry. Just try to be careful with it."
+  end
+
+xm_banked:
+  player "I left my clue in the bank."
+  end
+
+xm_ask:
+  player "Let's talk about my quest."
+  npc "How's the treasure hunt going?"
+  menu
+    "I could do with some extra help." -> xm_hint
+    "I'm still working on it." -> xm_working
+
+xm_working:
+  player "I'm still working on it."
+  if in xm_sarim -> xm_working_sarim
+  goto xm_working_lumbridge
+
+xm_working_lumbridge:
+  npc "Well, keep at it. Once you've found the treasure, meet me at my ship. It's docked at the northernmost pier in Port Sarim."
+  end
+
+xm_working_sarim:
+  npc "Well, keep at it. Once you've found the treasure, bring it to me."
+  end
+
+xm_hint:
+  player "I could do with some extra help."
+  if var progress == 2 -> xm_hint_bob
+  if var progress == 3 -> xm_hint_map
+  if var progress == 4 -> xm_hint_orb
+  mesbox "You show the scroll to Veos."
+  npc "Ah, a cipher. I've seen these before. Try shifting the letters to the left or right - that normally does the trick."
+  end
+
+xm_hint_bob:
+  mesbox "You show the scroll to Veos."
+  npc "This is the scroll I gave you. I'm afraid I don't know how to solve it. Maybe look for someone called Bob?"
+  end
+
+xm_hint_map:
+  mesbox "You show the scroll to Veos."
+  npc "Looks like a map to me. I'd guess the X marks where you need to go."
+  end
+
+xm_hint_orb:
+  mesbox "You show the orb to Veos."
+  npc "Interesting, these are quite rare. They work using temperature - the closer you are, the hotter the orb gets."
+  end
+
+xm_sarim_veos:
+  if var progress == 1 -> xm_ready
+  if var progress <= 5 -> xm_checkin
+  if var progress == 7 -> xm_reward
+  npc "Hello there."
+  player "Hello Veos."
+  npc "How's the treasure hunt going?"
+  ifnot has cluequest_casket -> xm_no_casket
+  player "I found the treasure!"
+  npc "Excellent. I'll take it off your hands now."
+  ifnot slots >= 2 -> xm_room_first
+  take cluequest_casket 1
+  set progress 7
+  objbox cluequest_casket "You give Veos the Ancient Casket."
+  goto xm_reward
+
+xm_no_casket:
+  player "I found the treasure, but I don't seem to have it with me."
+  npc "Then you'd best go back to where you found it. Bring it to me once you have it."
+  end
+
+xm_room_first:
+  npc "Before I do, you'll need to make some room in your inventory so I can give you your reward."
+  end
+
+xm_reward:
+  ifnot slots >= 3 -> xm_reward_room
+  npc "Brilliant. This is just what I was looking for. Thank you so much for your help."
+  player "No problem. So what is this treasure anyway?"
+  npc "Oh err... nothing important. Just something that might be of use to me back in Great Kourend."
+  player "If you say so..."
+  npc "Anyway, as promised, a reward for you."
+  set veos_lumbridge_vis 0
+  set veos_sarim_vis 4
+  complete
+  npc "Anyway, I'd best be getting back to Great Kourend. I'm sure I'll be back here before long though, there's always more treasure to be found."
+  npc "If you ever fancy visiting the kingdom, come find me here. I'm more than happy to take you there. Consider it an extra thank you for your help."
+  player "Sounds great, thanks Veos."
+  end
+
+xm_reward_room:
+  npc "I've got your reward here, but you'll need to make some room in your inventory first."
+  end
+
+xm_dig:
+  if var progress == 2 & in xm_bob -> xm_dig_bob
+  if var progress == 3 & in xm_castle -> xm_dig_castle
+  if var progress == 4 & in xm_orb -> xm_dig_orb
+  if var progress == 5 & in xm_pigpen -> xm_dig_pigpen
+  if var progress == 6 & in xm_pigpen -> xm_dig_again
+  goto cc_dig
+
+xm_dig_bob:
+  ifnot has cluequest_clue1 -> xm_found_map
+  take cluequest_clue1 1
+  goto xm_found_map
+
+xm_found_map:
+  give cluequest_clue2 1
+  set progress 3
+  objbox cluequest_clue2 "You dig up another treasure scroll."
+  end
+
+xm_dig_castle:
+  ifnot has cluequest_clue2 -> xm_found_orb
+  take cluequest_clue2 1
+  goto xm_found_orb
+
+xm_found_orb:
+  give cluequest_clue3 1
+  set progress 4
+  objbox cluequest_clue3 "You dig up a mysterious orb."
+  end
+
+xm_dig_orb:
+  ifnot has cluequest_clue3 -> xm_found_cipher
+  take cluequest_clue3 1
+  goto xm_found_cipher
+
+xm_found_cipher:
+  give cluequest_clue4 1
+  set progress 5
+  objbox cluequest_clue4 "You dig up another treasure scroll."
+  end
+
+xm_dig_pigpen:
+  ifnot has cluequest_clue4 -> xm_found_casket
+  take cluequest_clue4 1
+  goto xm_found_casket
+
+xm_found_casket:
+  give cluequest_casket 1
+  set progress 6
+  objbox cluequest_casket "You dig up an ancient casket. As you do, you hear a faint whispering, but you can't make out the words..."
+  player "Hmmmm... Must have been the wind."
+  player "Anyway, this must be the treasure Veos is after. I should take it to him. If I remember right, his ship is docked at the northernmost pier in Port Sarim."
+  end
+
+xm_dig_again:
+  if owns cluequest_casket -> cc_dig
+  give cluequest_casket 1
+  objbox cluequest_casket "You dig up the ancient casket again."
+  end
+
+xm_sarim_travel:
+  player "Hello Veos."
+  npc "Hello there. What can I do for you?"
+  menu
+    "Can you take me somewhere?" -> xm_sarim_somewhere
+    "Tell me more about Great Kourend." -> xm_sarim_kourend
+    "Nothing." -> xm_nothing
+
+xm_nothing:
+  player "Nothing."
+  end
+
+xm_sarim_somewhere:
+  player "Can you take me somewhere?"
+  goto xm_from_sarim
+
+xm_sarim_kourend:
+  player "Tell me more about Great Kourend."
+  npc "Great Kourend is a magnificent kingdom comprising of five cities. They are the cities of Arceuus, Lovakengj, Shayzien, Piscarilius and Hosidius. Each city is ruled by one of the five houses of Kourend."
+  npc "At one time, the kingdom as a whole was ruled over by a king or queen that the five houses answered to."
+  npc "However, since the last King died 20 years ago, the kingdom has instead been ruled by the Kourend Council."
+  menu
+    "That's great, can you take me there please?" -> xm_sarim_there
+    "Goodbye." -> xm_goodbye
+
+xm_sarim_there:
+  player "That's great, can you take me there please?"
+  goto xm_from_sarim
+
+xm_goodbye:
+  player "Goodbye."
+  end
+
+xm_from_sarim:
+  npc "Where would you like to go?"
+  menu
+    "Travel to Port Piscarilius." -> xm_to_pisc
+    "Travel to Land's End." -> xm_to_lands_end_sarim
+    "Stay where you are." -> xm_stay
+
+xm_to_pisc:
+  player "I'd like to travel to Port Piscarilius, please."
+  npc "As you wish."
+  goto xm_sail_pisc
+
+xm_to_lands_end_sarim:
+  player "I'd like to travel to Land's End, please."
+  npc "As you wish."
+  goto xm_sail_lands_end
+
+xm_stay:
+  player "Actually I'd like to stay here."
+  npc "As you wish."
+  end
+
+xm_pisc:
+  set cluequest_veos_already_met 1
+  npc "Hello again! What can I do for you?"
+  goto xm_pisc_menu
+
+xm_pisc_menu:
+  if var veos_progress == 0 -> ck_veos_menu_start
+  if var veos_progress >= 1 & var veos_progress < 7 -> ck_veos_menu_active
+  menu
+    "Where am I exactly?" -> xm_pisc_where
+    "Can you take me somewhere?" -> xm_pisc_somewhere
+    "Could you tell me more about Kourend?" -> xm_pisc_kourend
+    "Nothing, thanks." -> xm_pisc_nothing
+
+xm_pisc_where:
+  player "Where am I exactly?"
+  npc "This is the port of Piscarilius. Home to Kourend's finest fisherman, but beware of the thieves!"
+  player "Can you tell me about the other parts of Kourend?"
+  npc "Certainly. To the west is the city of Arceuus, where they study magic at Kourend's Grand Library."
+  npc "Further west is Lovakengj, where you'll find our best miners and smithers working to arm the Shayzien soldiers to the south west."
+  npc "Finally, to the south you'll find Hosidius. They focus on agriculture to provide food for all of Great Kourend."
+  player "Thanks."
+  goto xm_pisc_menu
+
+xm_pisc_kourend:
+  player "Could you tell me more about Kourend?"
+  npc "Certainly. The Kingdom of Great Kourend is made up of five main cities. They are the cities of Arceuus, Lovakengj, Shayzien, Piscarilius and Hosidius. Each city is ruled by one of the five houses of Kourend."
+  npc "At one time, the kingdom as a whole was ruled over by a king or queen that the five houses answered to."
+  npc "However, since our last King died 20 years ago, the kingdom has instead been ruled by the Kourend Council."
+  goto xm_pisc_menu
+
+xm_pisc_nothing:
+  player "Nothing, thanks."
+  end
+
+xm_pisc_somewhere:
+  player "Can you take me somewhere?"
+  npc "Where would you like to go?"
+  menu
+    "Travel to Port Sarim." -> xm_to_sarim
+    "Travel to Land's End." -> xm_to_lands_end_pisc
+    "Stay where you are." -> xm_stay
+
+xm_to_sarim:
+  player "I'd like to travel to Port Sarim, please."
+  npc "As you wish, I hope you don't get seasick, it is a long voyage."
+  goto xm_sail_sarim
+
+xm_to_lands_end_pisc:
+  player "I'd like to travel to Land's End, please."
+  npc "As you wish, I hope you don't get seasick, it is a long voyage."
+  goto xm_sail_lands_end
+
+xm_sail_pisc:
+  delay 3
+  mes "You board the ship and sail to Port Piscarilius."
+  tele 1824 3691 0
+  end
+
+xm_sail_lands_end:
+  delay 3
+  mes "You board the ship and sail to Land's End."
+  tele 1504 3399 0
+  end
+
+xm_sail_sarim:
+  delay 3
+  mes "You board the ship and sail to Port Sarim."
+  tele 3055 3245 0
+  end
+
+on opheld cluequest_clue1 "Read" -> xm_read_bob
+on opheld cluequest_clue2 "Read" -> xm_read_map
+on opheld cluequest_clue3 "Feel" -> xm_feel
+on opheld cluequest_clue4 "Read" -> xm_read_cipher
+on opheld cluequest_casket "Open" -> xm_open
+
+xm_read_bob:
+  mesbox "A man named Bob lives in the town of Lumbridge. Leaving his house by the door, he walks 1 step east, 7 steps north, 5 steps west and 1 step south. There he digs a hole and buries his treasure."
+  end
+
+xm_read_map:
+  mesbox "The map shows a castle and its grounds. A large X marks a patch of ground by the castle wall."
+  end
+
+xm_read_cipher:
+  mesbox "ESBZOPS QJH QFO"
+  end
+
+xm_open:
+  player "I don't think Veos would want me opening his treasure. I should take it to him. If I remember right, his ship is docked at the northernmost pier in Port Sarim."
+  end
+
+var xm_heat 4
+var xm_trend 2
+engine cluequest_prev_distance xm_heat xm_trend
+export xm_prev_distance cluequest_prev_distance
+export xm_heat xm_heat
+export xm_trend xm_trend
+
+xm_feel:
+  ifnot var progress == 4 -> xm_lifeless
+  feel_orb xm_orb
+  if var xm_heat == 1 -> xm_ice_cold
+  if var xm_heat == 2 -> xm_very_cold
+  if var xm_heat == 3 -> xm_cold
+  if var xm_heat == 4 -> xm_warm
+  if var xm_heat == 5 -> xm_hot
+  if var xm_heat == 6 -> xm_very_hot
+  if var xm_heat == 7 -> xm_incredibly_hot
+  mesbox "The orb is visibly shaking."
+  end
+
+xm_lifeless:
+  mesbox "The orb is cold and lifeless."
+  end
+
+xm_ice_cold:
+  mesbox "The orb is ice cold."
+  goto xm_comparison
+
+xm_very_cold:
+  mesbox "The orb is very cold."
+  goto xm_comparison
+
+xm_cold:
+  mesbox "The orb is cold."
+  goto xm_comparison
+
+xm_warm:
+  mesbox "The orb is warm."
+  goto xm_comparison
+
+xm_hot:
+  mesbox "The orb is hot."
+  goto xm_comparison
+
+xm_very_hot:
+  mesbox "The orb is very hot."
+  goto xm_comparison
+
+xm_incredibly_hot:
+  mesbox "The orb is incredibly hot."
+  goto xm_comparison
+
+xm_comparison:
+  if var xm_trend == 1 -> xm_warmer
+  if var xm_trend == 2 -> xm_colder
+  if var xm_trend == 3 -> xm_same
+  end
+
+xm_warmer:
+  mesbox "It's warmer than last time."
+  end
+
+xm_colder:
+  mesbox "It's colder than last time."
+  end
+
+xm_same:
+  mesbox "It's the same temperature as last time."
+  end

@@ -1,0 +1,250 @@
+# Black Knights' Fortress. Dialogue: wiki Transcript:Black Knights' Fortress (truth). Mechanics: lostcity-content quest_blackknight
+# (quest_blackknight.rs2): the guards' entrance bkfortressdoor1 needs a bronze med helm and an iron chainbody worn from outside (the wiki
+# walkthrough also allows the black full helm, platebody and platelegs or plateskirt), the secret walls bksecretdoor push through, the grill
+# overhears at progress 1, a plain cabbage down blackknighthole at progress 2 sabotages, a Draynor Manor cabbage is the wrong one.
+# Progress 1 started, 2 overheard, 3 sabotaged, 4 done (cache endstate). Requirement 12 QP comes from the cache row (start refused below it).
+# The guard dialogues are the door's (no fortressguard spawn in world.bin), the meeting room knights' aggression on entry and the
+# cabbage cutscene's lines are not modelled beyond pages. The dossier read (self destruct) is not modelled.
+# Rewards: wiki Black Knights' Fortress, Reward: 3 QP (cache row), 2,500 coins.
+quest quest_blackknightsfortress
+world cabbage magic_cabbage bronze_med_helm iron_chainbody
+reward coins 2500
+area bkf_meeting_outside 3010 3510 3019 3520 0
+
+on talk sir_amik_varze -> bkf_amik
+on oploc bkfortressdoor1 "Open" -> bkf_entrance
+on oploc bkfortressdoor2 "Open" -> bkf_meeting
+on oploc bkfortressdoor3 "Open" -> bkf_pass
+on oploc bksecretdoor "Push" -> bkf_secret
+on oploc witchgrill "Listen-at" -> bkf_grill
+on useloc cabbage blackknighthole -> bkf_cabbage
+on useloc magic_cabbage blackknighthole -> bkf_magic_cabbage
+
+bkf_amik:
+  if var ds2 == 155 & var ds2_amik == 0 -> ds2_amik_threat
+  if status quest_blackknightsfortress done -> rd_amik
+  if var progress == 3 -> bkf_amik_done
+  if var progress == 2 -> bkf_amik_potion
+  if var progress == 1 -> bkf_amik_progress
+  npc "I am the leader of the White Knights of Falador. Why do you seek my audience?"
+  menu "Select an Option"
+    "I seek a quest!" -> bkf_seek
+    "I don't, I'm just looking around." -> bkf_looking
+
+bkf_looking:
+  player "I don't, I'm just looking around."
+  npc "Ok. Please don't break anything."
+  end
+
+bkf_seek:
+  player "I seek a quest."
+  npc "Well, I need some spy work doing but it's quite dangerous. It will involve going into the Black Knights' fortress."
+  menu "Select an Option"
+    "I laugh in the face of danger!" -> bkf_laugh
+    "I go and cower in a corner at the first sign of danger!" -> bkf_cower
+
+bkf_laugh:
+  player "I laugh in the face of danger!"
+  npc "Well that's good. Don't get too overconfident though."
+  goto bkf_briefing
+
+bkf_cower:
+  player "I go and cower in a corner at the first sign of danger!"
+  npc "Err...."
+  npc "Well."
+  npc "I... suppose spy work DOES involve a little hiding in corners."
+  menu "Select an Option"
+    "Oh. I suppose I'll give it a go then." -> bkf_give_it_a_go
+    "No, I'm not ready to do that." -> bkf_not_ready
+
+bkf_give_it_a_go:
+  player "Oh. I suppose I'll give it a go then."
+  goto bkf_briefing
+
+bkf_briefing:
+  npc "You've come along at just the right time actually. All of my knights are already known to the Black Knights."
+  npc "Subtlety isn't exactly our strong point."
+  player "Can't you just take your White Knights' armour off? They wouldn't recognise you then!"
+  npc "I am afraid our charter prevents us using espionage in any form, that is the domain of the Temple Knights."
+  player "Temple Knights? Who are they?"
+  npc "That information is classified. I am forbidden to share it with outsiders."
+  player "So... what do you need doing?"
+  npc "Well, the Black Knights have started making strange threats to us; demanding large amounts of money and land, and threatening to invade Falador if we don't pay them."
+  npc "Now, NORMALLY this wouldn't be a problem..."
+  npc "But they claim to have a powerful new secret weapon."
+  npc "Your mission, should you decide to accept it, is to infiltrate their fortress, find out what their secret weapon is, and then sabotage it."
+  menu "Start the Black Knights' Fortress quest?"
+    "Yes." -> bkf_yes
+    "No." -> bkf_not_ready
+
+bkf_not_ready:
+  player "No, I'm not ready to do that."
+  npc "Come see me again if you change your mind."
+  end
+
+bkf_yes:
+  player "Ok, I'll do my best."
+  set progress 1
+  npc "Good luck! Let me know how you get on. Here's the dossier for the case, I've already given you the details."
+  if slots < 1 -> bkf_no_room
+  give bk_dossier 1
+  end
+
+bkf_no_room:
+  npc "Oh. You don't appear to have any room for the dossier in your inventory. Come back when you do."
+  end
+
+bkf_amik_progress:
+  npc "How's the mission going?"
+  player "I haven't managed to find what the secret weapon is yet..."
+  npc "Well, keep at it! Falador's future is at stake!"
+  if has bk_dossier -> end
+  npc "Here's the dossier on the case."
+  if slots < 1 -> bkf_self_destruct
+  give bk_dossier 1
+  end
+
+bkf_self_destruct:
+  mesbox "Infiltrate fortress... sabotage secret weapon... self destruct in 3..."
+  mesbox "Infiltrate fortress... sabotage secret weapon... self destruct in 2..."
+  mesbox "Infiltrate fortress... sabotage secret weapon... self destruct in 1..."
+  end
+
+bkf_amik_potion:
+  npc "How's the mission going?"
+  player "I've found out what the Black Knight's secret weapon is. It's a potion of invincibility."
+  npc "A potion of invincibility? That is grave news indeed. If you can sabotage it somehow, you will be very well paid."
+  player "So when I finish this mission for you can I be a white knight? Can I wear your armour too?"
+  npc "I am afraid I cannot authorise you to become a white knight unless under a situation of dire circumstance. Assisting us on a freelance basis will be well worth your time however and you will have my personal gratitude."
+  player "I can't buy stuff with personal gratitude though..."
+  npc "There is of course also the financial recompense as I said."
+  player "Ok! I'll get on to sabotaging that potion."
+  end
+
+bkf_amik_done:
+  player "I have ruined the Black Knights' invincibility potion. That should put a stop to your problem and an end to their little schemes."
+  npc "Yes, we have just received a message from the Black Knights saying they withdraw their demands, which would seem to confirm your story."
+  player "Now I believe there was some talk of a cash reward..."
+  npc "Absolutely right. Please accept this reward."
+  mesbox "Sir Amik hands you 2500 coins."
+  complete
+  end
+
+bkf_entrance:
+  ifnot side south -> bkf_pass
+  if worn bronze_med_helm & worn iron_chainbody -> bkf_pass
+  if worn black_full_helm & worn black_platebody & worn black_platelegs -> bkf_pass
+  if worn black_full_helm & worn black_platebody & worn black_plateskirt -> bkf_pass
+  npc fortressguard "Hey! You can't come in here! This is a high security military installation!"
+  menu "Select an Option"
+    "Yes, but I work here!" -> bkf_work_here
+    "Oh, sorry." -> bkf_sorry
+    "So who does it belong to?" -> bkf_belong
+
+bkf_work_here:
+  npc fortressguard "Well, this is the guards' entrance. I might be new here but I can tell you're not a guard."
+  npc fortressguard "You're not even wearing proper guards uniform!"
+  menu "Select an Option"
+    "Oh pleeeaaase let me in!" -> bkf_please
+    "So what is this uniform?" -> bkf_uniform
+
+bkf_please:
+  player "Oh pleeeaaase let me in!"
+  npc fortressguard "Go away. You're getting annoying."
+  end
+
+bkf_uniform:
+  player "So what is this uniform?"
+  npc fortressguard "Well you can see me wearing it. It's an iron chainbody and a medium bronze helm."
+  player "Hmmm... I wonder if I can make that or get some in the local towns...."
+  npc fortressguard "What was that you muttered?"
+  player "Oh, nothing important!"
+  end
+
+bkf_sorry:
+  player "Oh, sorry."
+  npc fortressguard "Don't let it happen again."
+  end
+
+bkf_belong:
+  player "So who does it belong to?"
+  npc fortressguard "This fortress belongs to the order of Black Knights known as the Kinshra."
+  player "Oh. Okay, thanks."
+  end
+
+bkf_meeting:
+  ifnot in bkf_meeting_outside -> bkf_pass
+  npc fortressguard "I wouldn't go in there if I were you. Those Black Knights are in an important meeting. They said they'd kill anyone who went in there!"
+  menu "Select an Option"
+    "Okay, I won't." -> bkf_wont
+    "I don't care. I'm going in anyway." -> bkf_going_in
+
+bkf_wont:
+  player "Okay, I won't."
+  npc fortressguard "Wise move."
+  end
+
+bkf_going_in:
+  player "I don't care. I'm going in anyway."
+  pass
+  end
+
+bkf_pass:
+  pass
+  end
+
+bkf_secret:
+  mes "You push against the wall. You find a secret passage."
+  pass
+  end
+
+bkf_grill:
+  ifnot var progress == 1 -> bkf_grill_after
+  npc grillknight "So... how's the secret weapon coming along?"
+  npc fortwitch "The invincibility potion is almost ready..."
+  npc fortwitch "It's taken me FIVE YEARS, but it's almost ready."
+  npc fortwitch "Greldo the Goblin here is just going to fetch the last ingredient for me."
+  npc fortwitch "It's a specially grown cabbage grown by my cousin Helda who lives in Draynor Manor."
+  npc fortwitch "The soil there is slightly magical and it gives the cabbages slight magical properties...."
+  npc fortwitch "...not to merntion the trees!"
+  npc fortwitch "Now remember Greldo, only a Draynor Manor cabbage will do! Don't get lazy and bring any old cabbage, THAT would ENTIRELY wreck the potion!"
+  npc greldo "Yeth, Mithreth."
+  set progress 2
+  end
+
+bkf_grill_after:
+  ifnot var progress >= 3 -> bkf_grill_nothing
+  npc fortwitch "It's RUINED! All that work, FIVE years down the drain, who was it! I'll find them and when I do...."
+  npc grillknight "Erm.. maybe we can save some of it?"
+  npc fortwitch "SAVE some of it? Are you mad!? That cabbage was a normal cabbage, it spoilt the whole thing and now I have to start all over again!"
+  npc grillknight "No need to... get upset... you're scar ing the cat."
+  npc fortwitch "'The CAT'? She's not 'THE CAT'!"
+  npc fortwitch "She's Maemi... aren't you dear...."
+  end
+
+# lostcity quest_blackknight.rs2 oploc1,witchgrill before the quest.
+bkf_grill_nothing:
+  mes "I can't hear much right now."
+  end
+
+bkf_cabbage:
+  ifnot var progress == 2 -> bkf_why
+  take cabbage 1
+  set progress 3
+  npc fortwitch "Where has Greldo got to with that magic cabbage!"
+  npc grillknight "What's that noise?"
+  npc fortwitch "Hopefully Greldo with the cabbage... yes, look here it co....NOOOOOoooo!"
+  npc fortwitch "My potion!"
+  npc grillknight "Oh boy, this doesn't look good!"
+  player "Looks like my work here is done. Seems like that's successfully sabotaged their little secret weapon plan."
+  end
+
+bkf_magic_cabbage:
+  ifnot var progress == 2 -> bkf_why
+  mesbox "This is the wrong sort of cabbage!"
+  player "I'm not supposed to be HELPING the witch you know..."
+  end
+
+bkf_why:
+  player "Why exactly would I want to do that?"
+  end

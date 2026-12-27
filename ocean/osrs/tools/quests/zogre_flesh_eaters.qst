@@ -1,0 +1,1646 @@
+# Zogre Flesh Eaters. Dialogue and mechanics: Void ZogreFleshEaters.kt, Grish.kt, OgreGuard.kt, UglugNar.kt,
+# ZavisticRarve.kt, BartenderDragonInn.kt, SithikInts.kt; 2009scape zogreflesheaters/*.kt; OSRS wiki Zogre Flesh Eaters,
+# Slash Bash, Zogre, Zombie (Zogre Flesh Eaters), Ogre Coffin, Black prism.
+# Progress is cache varbit zogre (bits 0..4 of varp zombie_ogre, endstate 14):
+# 0 unstarted, 2 accepted from Grish, 3 guard smashed barricade, 4 Zavistic gave strange potion,
+# 6 poured potion into Sithik's tea, 8 Sithik confessed spell is permanent, 10 Grish gave ogre gate key,
+# 12 killed Slash Bash, 14 returned ogre artefact to Grish (complete: 1 QP, 2,000 Fletching/Ranged/Herblore XP).
+# Engine combat & disease in world_combat.h and world_toxin.h: Zogre/Skogre/Slash Bash 25% damage from non-brutal
+# attacks (100% from brutal arrows), Slash Bash melee/ranged switch and prayer drain, Zogre/Skogre/Brentle Vahn/Slash Bash
+# disease and Relicym's balm / Sanfew serum cures.
+quest quest_zogreflesheaters
+world relicyms_balm1 relicyms_balm2 relicyms_balm3 relicyms_balm4 zogre_coffinkey lockpick
+
+var zfe_coffin_roll 7
+
+unlock zfe_relicyms_balm var thzfe_makecuredisease >= 1
+unlock zfe_brutal_arrows var thzfe_makebrutalarrow >= 1
+unlock zfe_comp_bow var thzfe_makecompozogrebow >= 1
+
+wear zfe_comp_bow zogre_bow
+wear zfe_brutal_arrows zogre_brutal_bronze zogre_brutal_iron zogre_brutal_steel zogre_brutal_black zogre_brutal_mithril zogre_brutal_adamant zogre_brutal_rune
+
+on talk zogre_ogre_shaman -> zfe_grish
+on usenpc zogre_black_prism zogre_ogre_shaman -> zfe_grish_prism
+on usenpc zogre_necromantic_page zogre_ogre_shaman -> zfe_grish_page
+on usenpc zogre_dragon_tankard zogre_ogre_shaman -> zfe_grish_tankard
+on talk zogre_dying1 -> zfe_pilg
+on talk zogre_dying2 -> zfe_grug
+on talk zogre_uglug_nar -> zfe_uglug_talk
+on opnpc zogre_uglug_nar "Trade" -> zfe_uglug_trade
+on usenpc relicyms_balm4 zogre_uglug_nar -> zfe_uglug_balm4
+on usenpc relicyms_balm3 zogre_uglug_nar -> zfe_uglug_balm3
+on usenpc relicyms_balm2 zogre_uglug_nar -> zfe_uglug_balm2
+on usenpc relicyms_balm1 zogre_uglug_nar -> zfe_uglug_balm1
+on talk zogre_ogre_guard -> zfe_guard
+on oploc ogre_barricade_collapsedl "Climb-over" -> zfe_barricade
+on oploc ogre_barricade_collapsedr "Climb-over" -> zfe_barricade
+on oploc ogre_stairs_down "Climb-down" at 2485 3042 0 -> zfe_stairs_down_top
+on oploc ogre_stairs "Climb-up" at 2478 9437 2 -> zfe_stairs_up_top
+on oploc ogre_stairs_down "Climb-down" at 2443 9417 2 -> zfe_stairs_down_bot
+on oploc ogre_stairs "Climb-up" at 2443 9417 0 -> zfe_stairs_up_bot
+on oploc zogre_lecturn "Search" -> zfe_lectern
+on opheld zogre_necromantic_page "Read" -> zfe_read_page
+on oploc zogre_brentle_skeleton "Search" -> zfe_skeleton
+on talk zogre_human_brentle_vahn -> zfe_zombie_talk
+on kill zogre_human_brentle_vahn -> zfe_zombie_kill
+on opheld zogre_brentle_vahn_backpack "Open" -> zfe_open_backpack
+on opheld zogre_dragon_tankard "Look-at" -> zfe_look_tankard
+on oploc zogre_coffin_special "Search" -> zfe_coffin_special_search
+on useloc knife zogre_coffin_special -> zfe_coffin_special_knife
+on oploc zogre_coffin_special_searched "Search" -> zfe_coffin_special_searched
+on opheld zogre_black_prism "Look-at" -> zfe_look_prism
+on usenpc zogre_dragon_tankard dragon_bartender -> zfe_bartender_tankard
+on usenpc zogre_sithik_portrait_bad dragon_bartender -> zfe_bartender_bad
+on usenpc zogre_sithik_portrait_good dragon_bartender -> zfe_bartender_good
+on opheld zogre_sithik_portrait_signed "Look-at" -> zfe_look_signed
+on usenpc zogre_black_prism zogre_human_zavistic_rarve -> zfe_zav_use_prism
+on usenpc zogre_necromantic_page zogre_human_zavistic_rarve -> zfe_zav_use_page
+on usenpc zogre_dragon_tankard zogre_human_zavistic_rarve -> zfe_zav_use_tankard
+on usenpc zogre_necrobook zogre_human_zavistic_rarve -> zfe_zav_use_necro
+on usenpc zogre_hambook zogre_human_zavistic_rarve -> zfe_zav_use_ham
+on usenpc zogre_sithik_portrait_signed zogre_human_zavistic_rarve -> zfe_zav_use_signed
+on usenpc zogre_sithik_portrait_good zogre_human_zavistic_rarve -> zfe_zav_use_good
+on usenpc zogre_sithik_portrait_bad zogre_human_zavistic_rarve -> zfe_zav_use_bad
+on usenpc zogre_black_prism shiloantiques -> zfe_yanni_prism
+on oploc ogre_bedman_loc "Talk-to" -> zfe_sithik
+on oploc ogre_bedogre_loc "Talk-to" -> zfe_sithik
+on oploc sithiks_drawers "Search" -> zfe_drawers
+on oploc sithiks_cupboard "Search" -> zfe_cupboard
+on oploc sithiks_wardrobe "Search" -> zfe_wardrobe
+on useloc papyrus ogre_bedman_loc -> zfe_sketch
+on useloc papyrus ogre_bedogre_loc -> zfe_sketch
+on useloc zogre_necrobook ogre_bedman_loc -> zfe_sithik_necro
+on useloc zogre_necrobook ogre_bedogre_loc -> zfe_sithik_necro
+on useloc zogre_hambook ogre_bedman_loc -> zfe_sithik_ham
+on useloc zogre_hambook ogre_bedogre_loc -> zfe_sithik_ham
+on useloc zogre_portrait_book ogre_bedman_loc -> zfe_sithik_pbook
+on useloc zogre_portrait_book ogre_bedogre_loc -> zfe_sithik_pbook
+on useloc zogre_sithik_portrait_bad ogre_bedman_loc -> zfe_sithik_bad
+on useloc zogre_sithik_portrait_bad ogre_bedogre_loc -> zfe_sithik_bad
+on useloc zogre_sithik_portrait_good ogre_bedman_loc -> zfe_sithik_good
+on useloc zogre_sithik_portrait_good ogre_bedogre_loc -> zfe_sithik_good
+on useloc zogre_sithik_portrait_signed ogre_bedman_loc -> zfe_sithik_signed
+on useloc zogre_sithik_portrait_signed ogre_bedogre_loc -> zfe_sithik_signed
+on useloc zogre_ogre_trans_potion ogre_bedman_loc -> zfe_sithik_potion
+on useloc zogre_ogre_trans_potion ogre_bedogre_loc -> zfe_sithik_potion
+on useloc zogre_dragon_tankard ogre_bedman_loc -> zfe_sithik_tankard
+on useloc zogre_dragon_tankard ogre_bedogre_loc -> zfe_sithik_tankard
+on useloc zogre_black_prism ogre_bedman_loc -> zfe_sithik_prism
+on useloc zogre_black_prism ogre_bedogre_loc -> zfe_sithik_prism
+on useloc zogre_necromantic_page ogre_bedman_loc -> zfe_sithik_page
+on useloc zogre_necromantic_page ogre_bedogre_loc -> zfe_sithik_page
+on opheld zogre_necrobook "Read" -> zfe_read_necro
+on opheld zogre_portrait_book "Read" -> zfe_read_pbook
+on opheld zogre_hambook "Read" -> zfe_read_ham
+on useheld zogre_necrobook zogre_necromantic_page -> zfe_match_page
+on opobj zogre_cup_of_tea_sithix "Take" -> zfe_tea_take
+on useobj zogre_ogre_trans_potion zogre_cup_of_tea_sithix -> zfe_tea_potion
+on oploc ladder "Climb-up" at 2597 3107 0 -> zfe_sithik_ladder
+on oploc ogre_cavedoorr "Open" -> zfe_cavedoor
+on oploc ogre_cavedoorl "Open" -> zfe_cavedoor
+on oploc zogre_stand "Search" -> zfe_stand
+on kill zogre_slash_bash -> zfe_slash_bash_kill
+on oploc ogre_coffin "Open" -> zfe_ogre_coffin_open
+on oploc ogre_coffin "Pick-lock" -> zfe_ogre_coffin_pick
+on oploc ogre_wall_coffin "Open" -> zfe_ogre_coffin_open
+on oploc ogre_wall_coffin "Pick-lock" -> zfe_ogre_coffin_pick
+on oploc ogre_wall_coffinl "Open" -> zfe_ogre_coffin_open
+on oploc ogre_wall_coffinl "Pick-lock" -> zfe_ogre_coffin_pick
+on oploc ogre_dark_coffin "Open" -> zfe_ogre_coffin_open
+on oploc ogre_dark_coffin "Pick-lock" -> zfe_ogre_coffin_pick
+
+# ---- Grish ----
+
+zfe_grish:
+  if var progress == 0 -> zfe_grish_start
+  if var progress == 8 -> zfe_grish_found
+  if var progress == 10 -> zfe_grish_key
+  if var progress == 12 -> zfe_grish_finish
+  if var progress >= 14 -> zfe_grish_done
+  npc "Yous creature dun da fing yet? Da zogries going in da dirt full home?"
+  player "Nope, I haven't figured out why the zogres are here yet."
+  end
+
+zfe_grish_start:
+  if var thzfe_grish_warning_yes == 1 -> zfe_grish_confirm
+  player "Hello there, what's going on here?"
+  npc "Hey yous creature...wha's you's doing here? Yous be cleverer to be running so da sickies from da zogres don't dead ya."
+  menu
+    "I'm just looking around thanks." -> zfe_grish_looking
+    "What do you mean sickies?" -> zfe_grish_sickies
+    "What are Zogres?" -> zfe_grish_what_zogres
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_menu_exp:
+  menu
+    "I'm just looking around thanks." -> zfe_grish_looking
+    "What do you mean sickies?" -> zfe_grish_sickies
+    "What are Zogres?" -> zfe_grish_what_zogres
+    "Can I help in any way?" -> zfe_grish_help
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_looking:
+  player "I'm just looking around thanks."
+  npc "Yous creature won'ts see muchly in dis place...just da zogries coming wiv da sickies."
+  goto zfe_grish_menu_exp
+
+zfe_grish_sickies:
+  player "What do you mean sickies?"
+  npc "Da zogries comin wiv da sickies...yous get bashed by da zogries and get da sickies...den you gonna be like da zogries."
+  player "Sorry, I just don't understand..."
+  npc "Da sickies is when yous creature goes like orange till green and then goes 'Urggghhhh!' ~ Grish imitates falling down with only the white of his eyes visible. ~"
+  goto zfe_grish_menu_exp
+
+zfe_grish_what_zogres:
+  player "What are Zogres?"
+  npc "Da Zogres are da bigun nasties wiv da sickies, deys old pals of Grish but deys jig in Jiggig when dey's full home is deep in da dirt, dey's is not da same dead'uns like was before."
+  npc "Dem zogries commin from da under dirt and us is lost for da Jiggie jig place."
+  goto zfe_grish_menu_exp
+
+zfe_grish_bye:
+  player "Sorry, I have to go."
+  end
+
+zfe_grish_help:
+  player "Can I help in any way?"
+  npc "Yes creatures...yous does good fings for Grish and learn why Zogries at Jiggig and den get da Zogries back in da ground."
+  player "Oh, so you want me to find out why the Zogres have appeared and then find a way of burying them?"
+  npc "Is what Grish says! But dis is da biggy danger fing yous creatures...yous be geddin' sickies most surely...yous needs be ready..wiv da foodies un da glug-glugs."
+  player "Right, so you think there's a good chance that I can get ill from this, so I need to get some food and something to drink?"
+  npc "Yea creatures, yous just say what Grish says...not know own wordies creature?"
+  menu
+    "Hmm, sorry, it sounds a bit too dangerous." -> zfe_grish_danger
+    "Ok, I'll check things out then and report back." -> zfe_grish_accept
+
+zfe_grish_danger:
+  player "Hmm, sorry, it sounds a bit too dangerous."
+  npc "Yous creature is not a stoopid one...stays out of dere, like clever Grish. Yous can paint circles on chest and be da Shaman too!"
+  player "Hmm, is it too late to reconsider?"
+  end
+
+zfe_grish_accept:
+  player "Ok, I'll check things out then and report back."
+  goto zfe_grish_confirm
+
+zfe_grish_confirm:
+  npc "Is yous creatures really, really sure yous wanna do dis creatures..we's got no glug-glugs for da sickies? We's knows nuffin for da going of da sickies?"
+  set thzfe_grish_warning_yes 1
+  menu
+    "Yes, I'm really sure!" -> zfe_grish_sure
+    "Hmm, sorry, it sounds a bit too dangerous." -> zfe_grish_danger
+
+zfe_grish_sure:
+  player "Yes, I'm really sure!"
+  ifnot status quest_junglepotion done -> zfe_grish_reqs_fail
+  ifnot status quest_bigchompybirdhunting done -> zfe_grish_reqs_fail
+  ifnot stat ranged >= 30 -> zfe_grish_reqs_fail
+  ifnot stat herblore >= 8 -> zfe_grish_reqs_fail
+  ifnot stat smithing >= 4 -> zfe_grish_reqs_fail
+  npc "Dats da good fing yous creature...yous does Grish a good fing. But yous know dat yous get sickies and mebe get dead!"
+  player "If that's your idea of a pep talk, I have to say that it leaves a lot to be desired."
+  npc "Yous creatures is alus says funny stuff...speaks proper like Grish!"
+  set progress 2
+  give cooked_chompy 3
+  give 3dose2restore 2
+  objbox cooked_chompy "Grish hands you some food and two potions."
+  npc "Der's yous go creatures...da best me's do for yous...and be back wivout da sickies."
+  end
+
+zfe_grish_reqs_fail:
+  npc "Sorry, yous creatures, but yous is too green behind da ears for dis job Grish finks."
+  player "No, I'm not!"
+  npc "Yes you are!"
+  player "No, I'm not!"
+  npc "Yes you are and that's final!"
+  mesbox "You do not meet all of the requirements to start the Zogre Flesh Eaters quest."
+  end
+
+zfe_grish_found:
+  npc "Yous creature dun da fing yet? Da zogries going in da dirt full home?"
+  goto zfe_grish_found_menu
+
+zfe_grish_found_menu:
+  if var thzfe_makebrutalarrow == 1 & var thzfe_makecompozogrebow == 0 -> zfe_grish_found_teach
+  if var thzfe_makecuredisease == 1 -> zfe_grish_found_balm
+  menu
+    "I found who's responsible for the Zogres being here." -> zfe_grish_responsible
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_found_teach:
+  if var thzfe_makecuredisease == 1 -> zfe_grish_found_both
+  menu
+    "I found who's responsible for the Zogres being here." -> zfe_grish_responsible
+    "I've got some information on how to kill the zogres from a distance." -> zfe_grish_teach_bow
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_found_both:
+  menu
+    "I found who's responsible for the Zogres being here." -> zfe_grish_responsible
+    "I've got some information on how to kill the zogres from a distance." -> zfe_grish_teach_bow
+    "I've found out how to cure the disease." -> zfe_grish_cure_info
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_found_balm:
+  menu
+    "I found who's responsible for the Zogres being here." -> zfe_grish_responsible
+    "There must be an easier way to kill these zogres!" -> zfe_grish_easier
+    "I've found out how to cure the disease." -> zfe_grish_cure_info
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_responsible:
+  player "I found who's responsible for the Zogres being here."
+  npc "Where is da creature? Me's wants to squeeze him till he's a deadun..."
+  player "The person responsible is a wizard named 'Sithik Ints' and he's going to be in serious trouble. He told me that the spell which raised the zogres from the ground will last forever."
+  player "I'm sorry to say, but you'll have to move the site of your ceremonial dancing somewhere else."
+  npc "Dat is da bad fing creature...we's needs new Jiggig for da fallin' down jig."
+  player "Yes, that's right, you'll need to create a new ceremonial dance area."
+  npc "Urghhh...not good fing creature, yous gotta get da ogrish old fings for da making new jiggig special. You's creature needs da key for getting in da low bury place."
+  set progress 10
+  set thzfe_sithik_transformed 2
+  give zogre_tomb_artefact_key 1
+  mes "Grish gives you a crudely crafted key."
+  objbox zogre_tomb_artefact_key "Grish gives you a crudely crafted key."
+  player "Oh, so you want me to go back in there and look for something for you?"
+  npc "Yeah creature, yous gotta get da ogrish old fings for da making new jiggig and proper in da special way."
+  end
+
+zfe_grish_teach_bow:
+  player "Sithik told me how to make Brutal arrows which means I can kill these zogres from a distance!"
+  npc "Uhggh, whas you's sayin' creature? Yous speakies too stupid for Grish..."
+  player "I know how to make large arrows...you know, 'big stabbers', to kill the zogres...they're bigger and apparently do a lot of damage, only thing is, the normal ogre bow I need to fire it is quite slow."
+  npc "Why you's not say so creature...me's shows you how to make da bigger stabber chucker... ~ Grish gets a couple of items out of his back pack.~"
+  set thzfe_makecompozogrebow 1
+  objbox achey_tree_logs "Grish shows you he has Achey tree logs and wolf bones, he starts to whittle away at them both with a knife."
+  objbox unstrung_zogre_bow "Grish shows you his achievement, a rather powerful looking composite bow frame..."
+  objbox zogre_bow "He shows you the bow frame and the string and after some time and a great deal of effort, he strings the composite ogre bow."
+  npc "De're creature...now yous is makin' da bigga stabber chucker..."
+  player "Thanks! I think...."
+  goto zfe_grish_return_menu
+
+zfe_grish_cure_info:
+  player "I also found out that the disease can be cured."
+  npc "Dat's da good fing creature, yous do good fing to give un to Uglug...he gives bright pretties for da sickies glug glug."
+  goto zfe_grish_return_menu
+
+zfe_grish_easier:
+  player "There must be an easier way to kill these zogres!"
+  if var thzfe_makebrutalarrow == 1 & var thzfe_makecompozogrebow == 0 -> zfe_grish_teach_bow
+  npc "Yous creature jus makin da bigga stabber chucker like Grish shows you..."
+  goto zfe_grish_return_menu
+
+zfe_grish_cure_repeat:
+  player "There must be a way to cure this disease!"
+  npc "Did yous creature makes da sickies glug glug and putin some wiv Uglug for bright pretties? He's goodun for makin' da glug glugs...yous maken da glug-glug, den sellin' one for Uglug, he's makin' more of da sickies glug glug and sellin' for bright pretties to yous creature..."
+  goto zfe_grish_return_menu
+
+zfe_grish_return_menu:
+  if var progress == 8 -> zfe_grish_found_menu
+  if var progress >= 14 -> zfe_grish_done_menu
+  goto zfe_grish_post_no
+
+zfe_grish_key:
+  ifnot has zogre_tomb_artefact_key -> zfe_grish_lost_key
+  npc "Yous creature got da old fings yet?"
+  menu "Grish asks if you have the items yet."
+    "Nope, not yet." -> zfe_grish_not_yet
+    "There must be an easier way to kill these zogres!" -> zfe_grish_easier
+    "There must be a way to cure this disease!" -> zfe_grish_cure_repeat
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_lost_key:
+  npc "Yous creature got da old fings yet?"
+  player "I've lost the key you gave me!"
+  npc "Yous stupid creatures....luckily Grish has 'nother one.."
+  give zogre_tomb_artefact_key 1
+  npc "Yous creatures doesn't loosing this ones."
+  end
+
+zfe_grish_not_yet:
+  player "Nope, not yet."
+  npc "Yous gets 'em quick tho, cos we'ze wonna do da new Jiggig place..."
+  goto zfe_grish_post_no
+
+zfe_grish_post_no:
+  if var thzfe_makebrutalarrow == 1 & var thzfe_makecompozogrebow == 0 -> zfe_grish_post_no_teach
+  menu
+    "There must be an easier way to kill these zogres!" -> zfe_grish_easier
+    "There must be a way to cure this disease!" -> zfe_grish_cure_repeat
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_post_no_teach:
+  menu
+    "I've got some information on how to kill the zogres from a distance." -> zfe_grish_teach_bow
+    "There must be a way to cure this disease!" -> zfe_grish_cure_repeat
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_finish:
+  if has zogre_artifacts -> zfe_grish_handover
+  ifnot has zogre_tomb_artefact_key -> zfe_grish_lost_key
+  npc "Hey, you's creature got da old fings?"
+  menu
+    "No sorry, I don't have them yet." -> zfe_grish_no_sorry
+    "How's everything going now?" -> zfe_grish_how_going
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go now." -> zfe_grish_bye_now
+
+zfe_grish_no_sorry:
+  player "No sorry, I don't have them yet."
+  npc "Yous creatures get dem for me soon doh, yes?"
+  goto zfe_grish_post_no
+
+zfe_grish_handover:
+  npc "Hey, you's creature got da old fings?"
+  menu
+    "Yeah, I have them here!" -> zfe_grish_complete
+    "How's everything going now?" -> zfe_grish_how_going
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go now." -> zfe_grish_bye_now
+
+zfe_grish_complete:
+  player "Yeah, I have them here!"
+  npc "Dat is da goodly fing yous creature, now's we's can make da new Jiggig place away from zogries! Yous been da big helpy fing yous creature, Grish wishin' yous good stuff for da next fings for creature."
+  npc "~ Grish seems very pleased about the return of the artefacts. ~"
+  player "Thanks, that's very nice of you!"
+  take zogre_artifacts 1
+  take zogre_tomb_artefact_key all
+  complete
+  end
+
+zfe_grish_done:
+  npc "Hey yous creatures da good un..."
+  goto zfe_grish_done_menu
+
+zfe_grish_done_menu:
+  if var thzfe_makebrutalarrow == 1 & var thzfe_makecompozogrebow == 0 -> zfe_grish_done_teach
+  menu
+    "How's everything going now?" -> zfe_grish_how_going
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_done_teach:
+  menu
+    "I've got some information on how to kill the zogres from a distance." -> zfe_grish_teach_bow
+    "How's everything going now?" -> zfe_grish_how_going
+    "I have some other questions for you." -> zfe_grish_other
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_grish_how_going:
+  player "How's everything going now?"
+  npc "All da zogries stayin' in da oldie Jiggig, we's gonna do da new Jiggig someways else. Yous creature da good-un for geddin' da oldie fings..."
+  goto zfe_grish_done_menu
+
+zfe_grish_bye_now:
+  player "Sorry, I have to go now."
+  end
+
+zfe_grish_other:
+  player "I have some other questions for you."
+  npc "Oh yes creatures...what's other fings yous wanna know?"
+  menu
+    "Why are you much nicer than the Shaman in Gu'Tanoth?" -> zfe_grish_shamans
+    "Do you know Rantz?" -> zfe_grish_rantz
+    "Why doesn't Rantz live with the rest of the Ogres?" -> zfe_grish_rantz_why
+    "Why do you call this place Jiggig?" -> zfe_grish_jiggig
+    "I want to talk about the quest." -> zfe_grish_return_menu
+
+zfe_grish_shamans:
+  player "Why are you much nicer than the Shaman in Gu'Tanoth?"
+  npc "Dey's is da big crazy one's! Dey's biggest angries wiv fings and wanna dead all fings...dey's gotten da biggies wizzy stuff...and dey's wanna eat yous creatures...Grish, not do dat..."
+  player "Oh, well that's a relief! It's good to know you don't eat humans..."
+  npc "Grish not say dat! Me's want's tasty looking creatures for yums...you's looks like da sickies chompy...not good for da gutsies..."
+  player "Gulp!"
+  npc zogre_uglug_nar "Grish, you's is fright da creatures! Leave it alone!"
+  npc "But it's da big laffsies when it's facey goes to whiteness....ha ha ha!"
+  npc zogre_uglug_nar "But it's not da big yumsies when it's gone to all frighty... ha ha ha ha!"
+  player "Yeah...very funny, I'm sure."
+  goto zfe_grish_other
+
+zfe_grish_rantz:
+  player "Do you know Rantz?"
+  npc "Me's know's about Rantz, he's da biggun chompy hunter..he finks...ha ha ha!"
+  player "How do you mean?"
+  npc "He's da bad shot chompy sticker, no good at sneaky, sneaky part, he's more gooder at da 'noisy, noisy miss da chompy', ha ha ha!"
+  goto zfe_grish_other
+
+zfe_grish_rantz_why:
+  player "Why doesn't Rantz live with the rest of the Ogres?"
+  npc "He's been leaving Gu 'Noth 'cos dey's peoples is da big stressy dere? All da ogries is busying all da time...not doin' no good for da healfy fing. Rantz is da brave-un tho! He's got da big secret fing for leaving Gu' Noth but me's not knowin it. But maybe's he's just want's to be da better chompy sticker?"
+  goto zfe_grish_other
+
+zfe_grish_jiggig:
+  player "Why do you call this place Jiggig?"
+  npc "It's da place where da Jiggig is done...we's jig at Jiggig..."
+  goto zfe_grish_other
+
+zfe_grish_prism:
+  objbox zogre_black_prism "You show the black prism to Grish."
+  player "Hey Grish, I found this in the tomb, do you know what it is?"
+  npc "Whas you's shuvvin wizzy stuff in Grish face...is a pretty one but dat's more stuff for da wizzy's dan Grish."
+  end
+
+zfe_grish_page:
+  objbox zogre_necromantic_page "You show the necromantic page to Grish."
+  player "This torn page was on a lectern in the tomb, do you know why?"
+  npc "Dat's der wizzy stuff, not Ogery stuffsies like what Grish got. Das not even big enough for empty da big blower on! No use for Grish dat creatures...you's keeps it."
+  end
+
+zfe_grish_tankard:
+  objbox zogre_dragon_tankard "You show the tankard to Grish."
+  player "I found this tankard in the tomb, have you got any suggestions?"
+  npc "Das a good drinker for da drinkies dat un is...is a small-un for Grish so yous creature keeps it yes. Yous creature keeps da fimble drinkers for da smaller drinkies."
+  end
+
+# ---- Pilg, Grug, Uglug Nar ----
+
+zfe_pilg:
+  npc "Dey got me in da belly, mees gutsies feel like had a dead dead dog dinner."
+  end
+
+zfe_grug:
+  npc "Ukk...I's dun fer...me's don't feel legsies anymore!"
+  end
+
+zfe_uglug_talk:
+  if var progress == 0 -> zfe_uglug_first
+  menu
+    "Hello again." -> zfe_uglug_hello
+    "What are you selling?" -> zfe_uglug_selling
+    "Ok, thanks." -> zfe_uglug_ok
+
+zfe_uglug_first:
+  menu
+    "Hey, what's going on here?" -> zfe_uglug_whats_on
+    "What are you selling?" -> zfe_uglug_selling
+    "Ok, thanks." -> zfe_uglug_ok
+
+zfe_uglug_whats_on:
+  player "Hey, what's going on here?"
+  npc "Dem's dead ogre's come out of da ground...dey's makin' da rest of us into sick-uns ...and dead-uns."
+  player "That doesn't sound good!"
+  npc "Grish want's da person go down der - see what's what!"
+  end
+
+zfe_uglug_hello:
+  player "Hello again."
+  if var thzfe_sold_balm == 1 -> zfe_uglug_hello_sold
+  npc "Hey yous creature...yous still here?"
+  player "Yeah, I'm going to help Grish by figuring out what went on here."
+  npc "If yous finds somefin for da sickies, yous brings to me...and I's gives you bright pretties, den me make more for alls pepels."
+  player "Hmm, ok, I'll try to bear that in mind."
+  end
+
+zfe_uglug_hello_sold:
+  npc "Hey yous creature...yous did good fings gedin that glug-glugs for da sickies! All is ogries pepels are not gettin dead cos of you."
+  end
+
+zfe_uglug_selling:
+  player "What are you selling?"
+  if var thzfe_sold_balm == 1 -> zfe_uglug_open_shop
+  npc "Me's not got no glug-glugs to sell, yous bring me da sickies glug-glug den me's open da stufsies for ya."
+  end
+
+zfe_uglug_trade:
+  if var thzfe_sold_balm == 1 -> zfe_uglug_open_now
+  npc "Me's not got no glug-glugs to sell, yous bring me da sickies glug-glug den me's open da stufsies for ya."
+  end
+
+zfe_uglug_open_shop:
+  npc "Me's showin' you da stufsies for yous creatures!"
+  openshop 3
+  end
+
+zfe_uglug_open_now:
+  openshop
+  end
+
+zfe_uglug_ok:
+  player "Ok, thanks."
+  end
+
+zfe_uglug_balm4:
+  if var thzfe_sold_balm == 1 -> zfe_uglug_already_sold
+  objbox relicyms_balm4 "You show the potion to Uglug Nar."
+  player "Hey, here you go! I brought you some of the potion which should cure the disease. You said that you would buy some from me."
+  npc "Yous creatures done da good fing...yous get many bright pretties for dis...!"
+  set thzfe_sold_balm 1
+  take relicyms_balm4 1
+  give coins 1000
+  objbox coins "You sell the potion and get 1000 coins in return."
+  end
+
+zfe_uglug_balm3:
+  if var thzfe_sold_balm == 1 -> zfe_uglug_already_sold
+  objbox relicyms_balm3 "You show the potion to Uglug Nar."
+  player "Hey, here you go! I brought you some of the potion which should cure the disease. You said that you would buy some from me."
+  npc "Yous creatures done da good fing...yous get many bright pretties for dis...!"
+  set thzfe_sold_balm 1
+  take relicyms_balm3 1
+  give coins 650
+  objbox coins "You sell the potion and get 650 coins in return."
+  end
+
+zfe_uglug_balm2:
+  if var thzfe_sold_balm == 1 -> zfe_uglug_already_sold
+  objbox relicyms_balm2 "You show the potion to Uglug Nar."
+  player "Hey, here you go! I brought you some of the potion which should cure the disease. You said that you would buy some from me."
+  npc "Yous creatures done da good fing...yous get many bright pretties for dis...!"
+  set thzfe_sold_balm 1
+  take relicyms_balm2 1
+  give coins 300
+  objbox coins "You sell the potion and get 300 coins in return."
+  end
+
+zfe_uglug_balm1:
+  if var thzfe_sold_balm == 1 -> zfe_uglug_already_sold
+  objbox relicyms_balm1 "You show the potion to Uglug Nar."
+  player "Hey, here you go! I brought you some of the potion which should cure the disease. You said that you would buy some from me."
+  npc "Yous creatures done da good fing...yous get many bright pretties for dis...!"
+  set thzfe_sold_balm 1
+  take relicyms_balm1 1
+  give coins 100
+  objbox coins "You sell the potion and get 100 coins in return."
+  end
+
+zfe_uglug_already_sold:
+  npc "Yous creatures is da funny ones...yous already solds me's ones now..and us can now sell un to yous!"
+  end
+
+# ---- Ogre Guard & Barricade ----
+
+zfe_guard:
+  if var progress == 0 -> zfe_guard_warn
+  if var progress == 2 -> zfe_guard_smash
+  npc "Hey yous tryin' not to get da sickies else yous be da sick-un and mebe get to be a dead-un if yous be da unlucky fing."
+  player "Don't worry, I know how to take care of myself."
+  end
+
+zfe_guard_warn:
+  npc "Yous needs ta stay away from dis place...yous get da sickies and mebe yous goes to dead if yous da unlucky fing."
+  end
+
+zfe_guard_smash:
+  npc "Yous needs ta stay away from dis place...yous get da sickies and mebe yous goes to dead if yous da unlucky fing."
+  player "But Grish has asked me to look into this place and find out why all the undead ogres are here."
+  npc "Ok, dat is da big, big scary, danger fing! You's sure you's wants to go in?"
+  player "Yes, I'm sure."
+  npc "Ok, I opens da stoppa's for yous creature."
+  set progress 3
+  set thzfe_blocking_barricade 1
+  delay 2
+  npc "Ok der' yous goes!"
+  end
+
+zfe_barricade:
+  if side west -> zfe_barricade_in
+  tele_rel -2 0
+  end
+
+zfe_barricade_in:
+  tele_rel 2 0
+  end
+
+# ---- Jiggig Stairs ----
+
+zfe_stairs_down_top:
+  mes "You climb down the steps."
+  tele 2477 9437 2
+  end
+
+zfe_stairs_up_top:
+  mes "You climb up the steps."
+  tele 2485 3045 0
+  end
+
+zfe_stairs_down_bot:
+  mes "You climb down the steps."
+  tele 2442 9418 0
+  end
+
+zfe_stairs_up_bot:
+  mes "You climb up the steps."
+  tele 2446 9417 2
+  end
+
+# ---- Jiggig Tomb Clues ----
+
+zfe_lectern:
+  if var progress >= 4 -> zfe_lectern_empty
+  mes "You search the broken down lectern."
+  if owns zogre_necromantic_page -> zfe_lectern_none
+  give zogre_necromantic_page 1
+  objbox zogre_necromantic_page "You find a half torn page...it has spidery writing all over it."
+  end
+
+zfe_lectern_empty:
+  mes "You search the lectern, but find nothing."
+  end
+
+zfe_lectern_none:
+  mes "You find nothing here this time."
+  end
+
+zfe_read_page:
+  mesbox "You don't manage to understand all of it as there is only a half page here. But it seems the spell was used to place a curse on an area and for all time raise the dead."
+  mesbox "If you look very carefully, you see what looks like a guild emblem."
+  end
+
+zfe_skeleton:
+  if var thzfe_brentle_skele == 2 -> zfe_skeleton_loot
+  set thzfe_brentle_skele 1
+  mes "Something screams into life right in front of you."
+  spawn zogre_human_brentle_vahn 2442 9458 2
+  end
+
+zfe_skeleton_loot:
+  if var progress >= 4 -> zfe_skeleton_nothing
+  if has zogre_brentle_vahn_backpack -> zfe_skeleton_nothing
+  if has zogre_dragon_tankard -> zfe_skeleton_nothing
+  give zogre_brentle_vahn_backpack 1
+  objbox zogre_brentle_vahn_backpack "You find a backpack on the corpse."
+  end
+
+zfe_skeleton_nothing:
+  mes "You find nothing on the corpse."
+  end
+
+zfe_zombie_talk:
+  mes "Zombie: Raaarrrggghhh"
+  end
+
+zfe_zombie_kill:
+  set thzfe_brentle_skele 2
+  end
+
+zfe_open_backpack:
+  ifnot slots >= 2 -> zfe_open_backpack_full
+  objbox zogre_brentle_vahn_backpack "Just before you open the backpack, you notice a small leather patch with the moniker: 'B.Vahn', on it."
+  take zogre_brentle_vahn_backpack 1
+  give zogre_dragon_tankard 1
+  give rotten_food 1
+  give knife 1
+  mes "You find a knife and some rotten food."
+  mes "You find an interesting looking tankard."
+  objbox zogre_dragon_tankard "You find an interesting looking tankard."
+  objbox knife "You find a knife and some rotten food, the backpack is ripped to shreds."
+  end
+
+zfe_open_backpack_full:
+  mes "You don't have enough room in your inventory for the contents of this bag."
+  end
+
+zfe_look_tankard:
+  objbox zogre_dragon_tankard "A stout ceramic tankard with a Dragon Emblem on the side, the words, 'Ye Olde Dragon Inn' are inscribed in the bottom."
+  end
+
+zfe_coffin_special_search:
+  if var thzfe_prismsearch == 2 -> zfe_coffin_lift
+  mesbox "You search the coffin and find a small geometrically shaped hole in the side. It looks as if this hole was made with a considerable amount of force, maybe the thing which made the hole is still inside?"
+  if var thzfe_prismsearch >= 1 -> end
+  set thzfe_prismsearch 1
+  mesbox "The lock looks quite crude, with some skill and a slender blade, you may be able to force it."
+  end
+
+zfe_coffin_special_knife:
+  ifnot var thzfe_prismsearch == 1 -> zfe_coffin_knife_no
+  set thzfe_prismsearch 2
+  objbox knife "With some skill you manage to slide the blade along the lock edge and click into place the teeth of the primitive mechanism."
+  end
+
+zfe_coffin_knife_no:
+  mes "Nothing interesting happens."
+  end
+
+zfe_coffin_lift:
+  ifnot slots >= 1 -> zfe_coffin_lift_full
+  mesbox "The lid looks heavy, but now that you've unlocked it, you may be able to lift it. You prepare yourself."
+  player "Urrrgggg."
+  player "Aarrrgghhh!"
+  if chance strength 64 256 -> zfe_coffin_lift_ok
+  drain strength 2
+  mesbox "You struggle, but just get weakened from your experience. Perhaps you should try again after you've recovered from the effort?"
+  end
+
+zfe_coffin_lift_ok:
+  set thzfe_prismsearch 3
+  player "Raarrrggggg! Yes!"
+  mesbox "You eventually manage to lift the lid."
+  end
+
+zfe_coffin_lift_full:
+  mesbox "You start to lift the lid and see something inside, but you have no space in your inventory to store the item."
+  end
+
+zfe_coffin_special_searched:
+  if has zogre_black_prism -> zfe_coffin_empty
+  ifnot slots >= 1 -> zfe_coffin_lift_full
+  give zogre_black_prism 1
+  objbox zogre_black_prism "You find a creepy looking black prism inside."
+  end
+
+zfe_coffin_empty:
+  mes "You find nothing inside this time."
+  end
+
+zfe_look_prism:
+  objbox zogre_black_prism "It looks like a smokey black gem of some sort...very creepy. Some magical force must have prevented it from being shattered when it hit the coffin."
+  end
+
+# ---- Dragon Inn Bartender ----
+
+zfe_bartender_tankard:
+  objbox zogre_dragon_tankard "You show the tankard to the Inn Keeper."
+  if var thzfe_showntankard == 1 -> zfe_bartender_tankard_rep
+  player "Hello there, I found this tankard in an ogre tomb cavern. It has the emblem of this Inn on it and I wondered if you knew anything about it?"
+  set thzfe_showntankard 1
+  npc "Oh yes, this is Brentle's mug...I'm surprised he left it just lying around down some cave. He's quite protective of it."
+  player "Brentle you say? So you knew him then?"
+  npc "Yeah, this belongs to 'Brentle Vahn', he's quite a common customer, though I've not seen him in a while."
+  npc "He was talking to some shifty looking wizard the other day. I don't know his name, but I'd recognise him if I saw him."
+  player "Hmm, I'm sorry to tell you this, but Brentle Vahn is dead - I believe he was murdered."
+  npc "Noooo! I'm shocked..."
+  npc "...but not surprised. He was a good customer...but I knew he would sell his sword arm and do many a dark deed if paid enough."
+  npc "If you need help bringing the culprit to justice, you let me know."
+  end
+
+zfe_bartender_tankard_rep:
+  player "Hello again. Can you tell me what you know about this tankard again please?"
+  npc "Oh yes, Brentle's tankard. Yeah, you've shown me this already. It belonged to Brentle Vahn, he's quite a common customer, though I've not seen him in a while."
+  npc "He was talking to some shifty looking wizard the other day. I don't know his name, but I'd recognise him if I saw him."
+  end
+
+zfe_bartender_bad:
+  objbox zogre_sithik_portrait_bad "You show the sketch to the Inn keeper."
+  npc "Who's that? I mean, I guess it's a picture of a person isn't it? Sorry...you've got me? And before you ask, you're not putting it up on my wall!"
+  player "It's a portrait of Sithik Ints...don't you recognise him?"
+  npc "I'm sorry, I really am, but I just don't see it...can you make a better picture?"
+  player "I'll try..."
+  end
+
+zfe_bartender_good:
+  objbox zogre_sithik_portrait_good "You show the portrait to the Inn keeper."
+  ifnot var thzfe_showntankard == 1 -> zfe_bartender_no_mug
+  npc "Yeah, that's the guy who was talking to Brentle Vahn the other day! Look at those eyes, never a more shifty looking pair will you ever see!"
+  player "Hmm, you've just identified the man who I think sent Brentle Vahn to his death."
+  player "I'm trying to bring him to justice with the Wizards' Guild grand secretary. Do you think you could sign this portrait to say that he was talking to Brentle Vahn."
+  npc "I can and I will!"
+  take zogre_sithik_portrait_good 1
+  give zogre_sithik_portrait_signed 1
+  set thzfe_innkeeperportraitshown 1
+  objbox zogre_sithik_portrait_signed "The Dragon Inn bartender signs the portrait."
+  player "Many thanks for your help, it's really very good of you."
+  npc "Not at all, just doing my part."
+  end
+
+zfe_bartender_no_mug:
+  npc "Yeah, I recognise that Geezer, he was talking to one of my customers the other day."
+  end
+
+zfe_look_signed:
+  objbox zogre_sithik_portrait_signed "You see an image of Sithik with a message underneath 'I, the bartender of the Dragon Inn, do swear that this is a true likeness of the wizzy who was talking to Brentle Vahn, my customer the other day.'"
+  end
+
+# ---- Zavistic Rarve ----
+
+zfe_zavistic_bell:
+  if var progress >= 4 -> zfe_zav_known
+  npc zogre_human_zavistic_rarve "What are you doing ringing that bell?! Don't you think some of us have work to do?"
+  player "But I was told to ring the bell if I wanted some attention."
+  npc zogre_human_zavistic_rarve "Well...anyway...we're very busy here, hurry up what do you want?"
+  goto zfe_zavistic_chat
+
+zfe_zavistic_inside:
+  if var progress >= 4 -> zfe_zav_known
+  npc zogre_human_zavistic_rarve "What are you doing bothering me? Don't you think some of us have work to do?"
+  player "I thought you were here to help?"
+  npc zogre_human_zavistic_rarve "Well... I am, I suppose, anyway... we're very busy here, hurry up, what do you want?"
+  goto zfe_zavistic_chat
+
+zfe_zav_known:
+  npc zogre_human_zavistic_rarve "What are you doing...Oh, it's you...sorry...didn't realise...what can I do for you?"
+  goto zfe_zavistic_chat
+
+zfe_zavistic_chat:
+  if var progress >= 8 -> zfe_zav_after
+  if var progress == 6 -> zfe_zav_used_potion
+  if var progress == 4 -> zfe_zav_potion_check
+  if var thzfe_prismsearch >= 4 -> zfe_zav_sithik_menu
+  if has zogre_black_prism & has zogre_necromantic_page -> zfe_zav_both_chat
+  if has zogre_black_prism -> zfe_zav_prism_chat
+  if has zogre_necromantic_page -> zfe_zav_page_chat
+  goto zfe_zav_guild_menu
+
+zfe_zav_after:
+  npc zogre_human_zavistic_rarve "Don't you worry about Sithik, he's not likely to be moving from his bed for a long time. When he eventually does get better, he's going to be sent before a disciplinary tribunal, then we'll sort out what's what."
+  player "Thanks for your help with all of this."
+  npc zogre_human_zavistic_rarve "Ooohh, no thanks required. It's I who should be thanking you my friend...your investigative mind has shown how vigilant we really should be for this type of evil use of the magical arts."
+  goto zfe_zav_guild_menu
+
+zfe_zav_potion_check:
+  npc zogre_human_zavistic_rarve "Have you used that potion yet?"
+  if has zogre_ogre_trans_potion -> zfe_zav_not_used
+  player "Well, actually, I've lost it, could I have another one please?"
+  npc zogre_human_zavistic_rarve "Sure, but don't lose it this time."
+  give zogre_ogre_trans_potion 1
+  objbox zogre_ogre_trans_potion "Zavistic hands you a bottle of strange potion."
+  end
+
+zfe_zav_not_used:
+  player "No, not yet, what was I supposed to do again?"
+  npc zogre_human_zavistic_rarve "Try to use the potion on Sithik somehow, he should undergo an interesting transformation, though you'll probably want to leave the house in case there are any side effects. Then go back and question Sithik and tell him the effects won't wear off until he tells the truth. In fact, that's not exactly true, but I'm sure it'll be an extra incentive to get him to be honest."
+  goto zfe_zav_guild_menu
+
+zfe_zav_used_potion:
+  npc zogre_human_zavistic_rarve "Have you used that potion yet?"
+  player "Yes, I have in fact. I poured it into his tea."
+  npc zogre_human_zavistic_rarve "Ok, that's good, that should work. Pop back in a little while to see Sithik and start questioning him."
+  goto zfe_zav_guild_menu
+
+zfe_zav_both_chat:
+  player "There's some undead ogre activity over at Jiggig, I've found some clues, I wondered if you'd have a look at them."
+  goto zfe_zav_show_both
+
+zfe_zav_prism_chat:
+  player "There's some undead ogre activity over at 'Jiggig', and the ogres have asked me to look into it. I think I've found a clue and I wonder if you could take a look at it for me?"
+  goto zfe_zav_show_prism
+
+zfe_zav_page_chat:
+  player "There's some undead ogre activity over at Jiggig, I've found a clue that you may be able to help with."
+  goto zfe_zav_show_page
+
+zfe_zav_use_prism:
+  if var progress >= 8 -> zfe_zav_sell_prism
+  player "I found this black prism at Jiggig where the undead ogre activity was happening?"
+  goto zfe_zav_show_prism
+
+zfe_zav_sell_prism:
+  if var thzfe_prismsold == 1 -> zfe_zav_prism_already
+  objbox zogre_black_prism "You show the black prism to Zavistic."
+  npc zogre_human_zavistic_rarve "Ah yes, the black prism! I can give you 2,000 coins for it if you'd like to sell it."
+  menu
+    "Yes, I'll sell it for 2,000 coins." -> zfe_zav_sell_prism_yes
+    "No thanks, I'll keep it." -> zfe_zav_ok
+
+zfe_zav_sell_prism_yes:
+  player "Yes, I'll sell it for 2,000 coins."
+  set thzfe_prismsold 1
+  take zogre_black_prism all
+  give coins 2000
+  npc zogre_human_zavistic_rarve "Excellent, thank you very much!"
+  end
+
+zfe_zav_prism_already:
+  npc zogre_human_zavistic_rarve "You have already sold me one of these, I don't need another."
+  end
+
+zfe_yanni_prism:
+  ifnot var progress >= 14 -> zfe_yanni_prism_not_done
+  if var thzfe_prismsold == 1 -> zfe_yanni_prism_already
+  objbox zogre_black_prism "You show the black prism to Yanni Salika."
+  npc "My word! That's a very rare black prism! I'll give you 5,000 coins for it!"
+  menu
+    "Sure, I'll sell it." -> zfe_yanni_prism_yes
+    "No thanks." -> zfe_zav_ok
+
+zfe_yanni_prism_yes:
+  player "Sure, I'll sell it."
+  set thzfe_prismsold 1
+  take zogre_black_prism all
+  give coins 5000
+  npc "Pleasure doing business with you!"
+  end
+
+zfe_yanni_prism_not_done:
+  npc "That looks interesting, perhaps you still need it for your investigation."
+  end
+
+zfe_yanni_prism_already:
+  npc "I've already bought one of those from you, I don't need another."
+  end
+
+zfe_zav_use_page:
+  player "I think I've found a clue from the Jiggig area where the undead ogre activity is happening."
+  goto zfe_zav_show_page
+
+zfe_zav_show_prism:
+  objbox zogre_black_prism "You show the black prism to the aged wizard."
+  if var thzfe_prismsearch >= 4 -> zfe_zav_prism_shown
+  if has zogre_necromantic_page -> zfe_zav_show_both
+  npc zogre_human_zavistic_rarve "Hmmm, well this is an uncommon spell component. On it's own it's useless, but with certain necromantic spells it can be very powerful. Did you find anything else there?"
+  player "Not really."
+  npc zogre_human_zavistic_rarve "I don't know what to say then, there isn't enough to go on with the clues you've shown me so far. I'd suggest going back to search a bit more, but you may just be wasting your time?"
+  npc zogre_human_zavistic_rarve "Hmm, but this prism does seem to have some magical protection. Once you've finished with this item, bring it back to me would you? I may have a reward for you!"
+  player "Sure...I mean, I'll try if I remember."
+  end
+
+zfe_zav_prism_shown:
+  npc zogre_human_zavistic_rarve "Yes, you've already showed me that, bring it to me when you've resolved the problems at Jiggig and I'll see what I can do."
+  end
+
+zfe_zav_show_page:
+  objbox zogre_necromantic_page "You show the necromantic half page to the aged wizard."
+  npc zogre_human_zavistic_rarve "Hmm, this is a half torn spell page, it requires another spell component to be effective. Did you find anything else there?"
+  if has zogre_black_prism -> zfe_zav_show_both
+  player "Not really."
+  npc zogre_human_zavistic_rarve "I don't know what to say then, there isn't enough to go on with the clues you've shown me so far. I'd suggest going back to search a bit more, but you may just be wasting your time?"
+  end
+
+zfe_zav_show_both:
+  objbox zogre_black_prism "You show the prism and the necromantic half page to the aged wizard."
+  npc zogre_human_zavistic_rarve "Hmmm, now this is interesting! Where did you get these from?"
+  player "I got them from a nearby Ogre tomb, it's recently been infested with zombie ogres and I'm trying to work out what happened there."
+  npc zogre_human_zavistic_rarve "This is very troubling, very troubling indeed. While it's permitted for learned members of our order to research the 'dark arts', it's absolutely forbidden to make use of such magic."
+  player "Do you have any leads on people that I might talk to regarding this?"
+  set thzfe_prismsearch 4
+  npc zogre_human_zavistic_rarve "Well a wizard by the name of 'Sithik Ints' was doing some research in this area. He may know something about it. He's lodged at that guest house to the North, though he's ill and isn't able to leave his room."
+  npc zogre_human_zavistic_rarve "Why not go and talk to him, poke around a bit and see if anything comes up. Let me know how you get on. However, I doubt that 'Sithik' had anything to do with it."
+  npc zogre_human_zavistic_rarve "There's a severe penalty for using the 'dark arts'. If you find any evidence to the contrary, please bring it to me."
+  npc zogre_human_zavistic_rarve "Hmm, that black prism seems to have some magical protection. Once you've finished with this item, bring it back to me would you. I may have a reward for you."
+  end
+
+zfe_zav_sithik_menu:
+  if has zogre_necrobook -> zfe_zav_sithik_ev_menu
+  if has zogre_hambook -> zfe_zav_sithik_ev_menu
+  if has zogre_dragon_tankard -> zfe_zav_sithik_ev_menu
+  if has zogre_sithik_portrait_signed -> zfe_zav_sithik_ev_menu
+  menu
+    "What did you say I should do?" -> zfe_zav_what_do
+    "Where is Sithik?" -> zfe_zav_where_sithik
+    "Can you help me?" -> zfe_zav_can_help
+    "I want to ask about the Magic Guild." -> zfe_zav_ask_guild
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_zav_sithik_ev_menu:
+  menu
+    "What did you say I should do?" -> zfe_zav_what_do
+    "Where is Sithik?" -> zfe_zav_where_sithik
+    "I have some items that I'd like you to look at." -> zfe_zav_show_all
+    "I want to ask about the Magic Guild." -> zfe_zav_ask_guild
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_zav_what_do:
+  player "What did you say I should do?"
+  npc zogre_human_zavistic_rarve "You should go and have a chat with Sithik Ints, he's in that house just to the north. He's a lodger and has a room upstairs. Just tell him that I sent you to see him. He should be fine once you've mentioned my name."
+  goto zfe_zav_sithik_menu
+
+zfe_zav_where_sithik:
+  player "Where is Sithik?"
+  npc zogre_human_zavistic_rarve "He's in that house just to the north, less than a few seconds walk away. He's a lodger and has a room upstairs...he's not very well though."
+  goto zfe_zav_sithik_menu
+
+zfe_zav_can_help:
+  player "Can you help me?"
+  npc zogre_human_zavistic_rarve "I'm happy to help as much as I can but you have to remember that I'm quite busy. If you find any more clues about what happened at Jiggig, I'll consider them with an open mind - that's as much as I can offer."
+  goto zfe_zav_sithik_menu
+
+zfe_zav_ask_guild:
+  player "I want to ask about the Magic Guild."
+  npc zogre_human_zavistic_rarve "Sure, go ahead, ask away."
+  goto zfe_zav_guild_menu
+
+zfe_zav_guild_menu:
+  menu
+    "What is there to do in the Wizards' Guild?" -> zfe_zav_guild_do
+    "What are the requirements to get in the Wizards' Guild?" -> zfe_zav_guild_req
+    "What do you do in the Guild?" -> zfe_zav_guild_role
+    "Ok, thanks." -> zfe_zav_ok
+
+zfe_zav_guild_do:
+  player "What is there to do in the Wizards' Guild?"
+  npc zogre_human_zavistic_rarve "This is the finest wizards' establishment in the land. We have magic portals to the other towers of wizardry around RuneScape. We have a particularly wide collection of runes in our rune shop. We sell some of the finest mage robes in the land and we have a training area full of zombies for you to practice your magic on."
+  goto zfe_zav_guild_menu
+
+zfe_zav_guild_req:
+  player "What are the requirements to get in the Wizards' Guild?"
+  npc zogre_human_zavistic_rarve "You need a magic level of 66, the high magic energy level is too dangerous for anyone below that level."
+  goto zfe_zav_guild_menu
+
+zfe_zav_guild_role:
+  player "What do you do in the Guild?"
+  npc zogre_human_zavistic_rarve "I'm the Grand Secretary for the Wizards' Guild, I have lots of correspondence to keep up with, as well as attending to the discipline of the more problematic guild members."
+  goto zfe_zav_guild_menu
+
+zfe_zav_ok:
+  player "Ok, thanks."
+  end
+
+zfe_zav_show_all:
+  player "I have some items that I'd like you to look at."
+  if has zogre_necrobook -> zfe_zav_all_necro
+  goto zfe_zav_all_ham_check
+
+zfe_zav_all_necro:
+  objbox zogre_necrobook "You show the Necromancy book to Zavistic."
+  player "I have this necromancy book as evidence that Sithik is involved with the undead ogres at Jiggig."
+  npc zogre_human_zavistic_rarve "Ok, so he's researching necromancy...it doesn't mean anything in itself."
+  player "Yes, but if you look, you can see that there is a half torn page which matches the page I found at Jiggig."
+  set thzfe_shownnecrobook 1
+  npc zogre_human_zavistic_rarve "Hmm, yes, but someone could have stolen that from him and then gone and cast it without his permission or to try and deliberately implicate him."
+  goto zfe_zav_all_ham_check
+
+zfe_zav_all_ham_check:
+  if has zogre_hambook -> zfe_zav_all_ham
+  goto zfe_zav_all_tankard_check
+
+zfe_zav_all_ham:
+  objbox zogre_hambook "You show the HAM book to Zavistic."
+  player "Look, this book proves that Sithik hates all monsters and most likely Ogres with a passion."
+  set thzfe_shownhambook 1
+  npc zogre_human_zavistic_rarve "So what, hating monsters isn't a crime in itself...although I suppose that it does give a motive if Sithik was involved. On its own, it's not enough evidence though."
+  goto zfe_zav_all_tankard_check
+
+zfe_zav_all_tankard_check:
+  if has zogre_dragon_tankard -> zfe_zav_all_tankard
+  goto zfe_zav_all_signed_check
+
+zfe_zav_all_tankard:
+  objbox zogre_dragon_tankard "You show the dragon Inn Tankard to Zavistic."
+  player "This is the tankard I found on the remains of Brentle Vahn!"
+  set thzfe_innkeepermugshown 1
+  npc zogre_human_zavistic_rarve "That doesn't mean anything in itself, you could have gotten that from anywhere. Even from the Dragon Inn tavern! There isn't anything to link Brentle Vahn with Sithik Ints."
+  goto zfe_zav_all_signed_check
+
+zfe_zav_all_signed_check:
+  if has zogre_sithik_portrait_signed -> zfe_zav_all_signed
+  goto zfe_zav_check_potion
+
+zfe_zav_all_signed:
+  objbox zogre_sithik_portrait_signed "You show the signed portrait of Sithik to Zavistic."
+  player "This is a portrait of Sithik, signed by the landlord of the Dragon Inn saying that he saw Sithik and Brentle Vahn together."
+  set thzfe_shownsignedportrait 1
+  npc zogre_human_zavistic_rarve "Hmmm, well that is interesting."
+  goto zfe_zav_check_potion
+
+zfe_zav_use_necro:
+  objbox zogre_necrobook "You show the Necromancy book to Zavistic."
+  player "I have this necromancy book as evidence that Sithik is involved with the undead ogres at Jiggig."
+  npc zogre_human_zavistic_rarve "Ok, so he's researching necromancy...it doesn't mean anything in itself."
+  player "Yes, but if you look, you can see that there is a half torn page which matches the page I found at Jiggig."
+  set thzfe_shownnecrobook 1
+  npc zogre_human_zavistic_rarve "Hmm, yes, but someone could have stolen that from him and then gone and cast it without his permission or to try and deliberately implicate him."
+  goto zfe_zav_check_potion
+
+zfe_zav_use_ham:
+  objbox zogre_hambook "You show the HAM book to Zavistic."
+  player "Look, this book proves that Sithik hates all monsters and most likely Ogres with a passion."
+  set thzfe_shownhambook 1
+  npc zogre_human_zavistic_rarve "So what, hating monsters isn't a crime in itself...although I suppose that it does give a motive if Sithik was involved. On its own, it's not enough evidence though."
+  end
+
+zfe_zav_use_tankard:
+  objbox zogre_dragon_tankard "You show the dragon Inn Tankard to Zavistic."
+  player "This is the tankard I found on the remains of Brentle Vahn!"
+  set thzfe_innkeepermugshown 1
+  npc zogre_human_zavistic_rarve "That doesn't mean anything in itself, you could have gotten that from anywhere. Even from the Dragon Inn tavern! There isn't anything to link Brentle Vahn with Sithik Ints."
+  end
+
+zfe_zav_use_signed:
+  objbox zogre_sithik_portrait_signed "You show the signed portrait of Sithik to Zavistic."
+  player "This is a portrait of Sithik, signed by the landlord of the Dragon Inn saying that he saw Sithik and Brentle Vahn together."
+  set thzfe_shownsignedportrait 1
+  npc zogre_human_zavistic_rarve "Hmmm, well that is interesting."
+  goto zfe_zav_check_potion
+
+zfe_zav_use_good:
+  objbox zogre_sithik_portrait_good "You show the portrait of Sithik to Zavistic."
+  npc zogre_human_zavistic_rarve "Hmm, great...but I already know what he looks like!"
+  end
+
+zfe_zav_use_bad:
+  player "Look, I made a portrait of Sithik."
+  objbox zogre_sithik_portrait_bad "You show the sketch..."
+  npc zogre_human_zavistic_rarve "Who the demonikin is that? Is it meant to be a portrait of Sithik, it doesn't look anything like him!"
+  end
+
+zfe_zav_check_potion:
+  ifnot var progress == 3 -> end
+  ifnot var thzfe_shownnecrobook == 1 -> end
+  ifnot var thzfe_shownsignedportrait == 1 -> end
+  npc zogre_human_zavistic_rarve "And I'm starting to think that Sithik may be involved. Here, take this potion and give some to Sithik. It'll bring on a change which should solicit some answers - tell him the effects won't revert until he's told the truth."
+  set progress 4
+  take zogre_necrobook all
+  take zogre_necromantic_page all
+  take zogre_dragon_tankard all
+  take zogre_sithik_portrait_signed all
+  take zogre_hambook all
+  give zogre_ogre_trans_potion 1
+  objbox zogre_ogre_trans_potion "Zavistic hands you a strange looking potion bottle and takes all the evidence you've accumulated so far."
+  end
+
+# ---- Sithik Ints & Room ----
+
+zfe_sithik:
+  if var progress >= 10 -> zfe_sithik_gloat
+  if var progress == 8 -> zfe_sithik_ogre_again
+  if var progress == 6 -> zfe_sithik_post_tea
+  if var progress >= 3 -> zfe_sithik_var488
+  goto zfe_sithik_sleepy
+
+zfe_sithik_sleepy:
+  npc zogre_sithik_man "Hey...who gave you permission to come in here! Get out, get out I say."
+  player "Alright, alright...keep your night cap on."
+  end
+
+zfe_sithik_var488:
+  if var thzfe_prismsearch == 4 -> zfe_sithik_zav_intro
+  if var thzfe_prismsearch >= 5 -> zfe_sithik_rude
+  goto zfe_sithik_sleepy
+
+zfe_sithik_zav_intro:
+  npc zogre_sithik_man "Hey...who gave you permission to come in here!"
+  player "Zavistic Rarve said that I could come and talk to you and ask you a few questions."
+  npc zogre_sithik_man "Oh, Zavistic...why...why would he send you to me?"
+  goto zfe_sithik_q_menu
+
+zfe_sithik_q_menu:
+  menu
+    "Do you know anything about the undead ogres at Jiggig?" -> zfe_sithik_ask_ogres
+    "What do you do?" -> zfe_sithik_what_do
+    "Do you mind if I look around?" -> zfe_sithik_look
+    "Ok, thanks." -> zfe_zav_ok
+
+zfe_sithik_ask_ogres:
+  player "Do you know anything about the undead ogres at Jiggig?"
+  npc zogre_sithik_man "Er...undead ogres...no, sorry, no idea what you're talking about there."
+  player "Hmm, is that right..."
+  npc zogre_sithik_man "Well, yes, yes it is. If I knew something, I'd tell you."
+  npc zogre_sithik_man "Anyway, dead ogres you say? How strange? That must be a strange sight?"
+  player "Very well, if you don't know anything about it, you won't mind if I look around then?"
+  goto zfe_sithik_provoke
+
+zfe_sithik_what_do:
+  player "What do you do?"
+  npc zogre_sithik_man "I'm a scholarly student of the magical arts. When I was younger I used to be an adventurer, probably just like yourself. But I lost interest in the constant fighting, looting and gaining abilities."
+  npc zogre_sithik_man "Instead I decided to focus my attention and time to study the purer form of the lost arts."
+  player "The lost arts? What are they?"
+  npc zogre_sithik_man "Ignorant people call them the 'dark arts'. I'm talking about Necromancy, the power to bring the dead back to life - the power of the gods! Surely the most awesome power known to man."
+  player "Hmm, well I guess I must be an ignorant person then, because bringing the dead back to life sounds very unnatural."
+  goto zfe_sithik_q_menu
+
+zfe_sithik_look:
+  player "Do you mind if I look around?"
+  if var thzfe_prismsearch >= 5 -> zfe_sithik_tried
+  goto zfe_sithik_provoke
+
+zfe_sithik_provoke:
+  set thzfe_prismsearch 5
+  npc zogre_sithik_man "Well, err....well, actually yes I do mind...it's my place and I don't want strangers going through my things."
+  player "Well, I'm going to have a look around anyway, if you're not involved in this whole thing, you won't have anything to hide."
+  npc zogre_sithik_man "Why, if I was a few years younger I'd give you a good hiding!"
+  player "I'm sure!"
+  goto zfe_sithik_q_menu
+
+zfe_sithik_tried:
+  npc zogre_sithik_man "I've already told you that I do! But you'll probably just ignore me again!"
+  player "Quite right!"
+  end
+
+zfe_sithik_rude:
+  npc zogre_sithik_man "What do you want now?"
+  player "Hey there's no need to be rude!"
+  npc zogre_sithik_man "What do you expect when you just go snooping around a person's place against their express permission."
+  menu
+    "What do you do?" -> zfe_sithik_what_do
+    "Why do you spend most of your time in bed?" -> zfe_sithik_in_bed
+    "Ok, thanks." -> zfe_zav_ok
+
+zfe_sithik_in_bed:
+  player "Why do you spend most of your time in bed?"
+  npc zogre_sithik_man "I'm actually quite old and not so very well and I'd like to get over this illness I have, then I'll return to my very serious and important studies."
+  goto zfe_sithik_q_menu
+
+zfe_sithik_post_tea:
+  ifnot var thzfe_sithik_transformed == 1 -> zfe_sithik_rude
+  npc zogre_sithik_ogre "Arghhhh..what's happened to me...you beast!"
+  player "It's your own fault, you shouldn't have lied about your involvement with the undead Ogres at Jiggig. The potion will wear off once you've told the truth!"
+  npc zogre_sithik_ogre "Ok, ok, I admit it, I got Brentle Vahn to cast the spell to put an end to those awful Ogres...they're just disgusting creatures..."
+  player "Ok, that's a start...now I want some answers."
+  goto zfe_sithik_confess_menu
+
+zfe_sithik_ogre_again:
+  npc zogre_sithik_ogre "Arghhhh..what do you want now...you've turned me into a beast!"
+  player "I've got some questions for you...and you'd better answer them well or else!"
+  npc zogre_sithik_ogre "Ok, ok, I'll tell you anything, just turn me back into a human again!"
+  goto zfe_sithik_confess_menu
+
+zfe_sithik_confess_menu:
+  menu
+    "How do I remove the effects of the spell from the area?" -> zfe_sithik_remove_spell
+    "How do I get rid of the undead ogres?" -> zfe_sithik_brutal
+    "How do I get rid of the disease?" -> zfe_sithik_disease
+    "Sorry, I have to go." -> zfe_sithik_leave
+
+zfe_sithik_remove_spell:
+  player "How do I remove the effects of the spell from the area? The ogres want to get their ceremonial dance area back and can't do that with undead walking all over it."
+  if var progress >= 8 -> zfe_sithik_remove_repeat
+  npc zogre_sithik_ogre "Unfortunately you can't. The spell is permanent, it will last forever, the only option you have is to move the ceremonial area."
+  set progress 8
+  goto zfe_sithik_remove_tail
+
+zfe_sithik_remove_repeat:
+  npc zogre_sithik_ogre "Haven't I told you this already? You can't remove the spell, it's permanent, it will last forever, the only option you have is to move the ceremonial area."
+  goto zfe_sithik_remove_tail
+
+zfe_sithik_remove_tail:
+  player "You're an evil man and I'm going to make you pay for this...you can stay like that forever as far as I'm concerned."
+  npc zogre_sithik_ogre "No...no, let me try to make amends...please I can help you. Just don't leave me like this."
+  goto zfe_sithik_confess_menu
+
+zfe_sithik_brutal:
+  player "How do I get rid of the undead ogres?"
+  npc zogre_sithik_ogre "Ok, similar spells have been cast before and the only way to deal with the resulting creatures is to cordon off the area and not go in there again."
+  npc zogre_sithik_ogre "The undead creatures usually manifest some sort of disease so it's best to attack them from a distance with a ranged weapon."
+  npc zogre_sithik_ogre "Normal missiles like arrows and darts do very little damage to them because they're designed to destroy internal organs. This is a waste of time with undead creatures like undead ogres."
+  player "Yeah, clearly so what should we use?"
+  set thzfe_makebrutalarrow 1
+  npc zogre_sithik_ogre "From my research it looks like a flat ended arrow was designed called a 'Brutal arrow'. This does large amounts of crushing damage to the creature. You can make them by using larger arrows."
+  npc zogre_sithik_ogre "I think some Ogre hunters make them. But instead of adding an arrow tip, you hammer a large nail into the end of the shaft."
+  if var progress >= 10 -> zfe_sithik_gloat_menu
+  goto zfe_sithik_confess_menu
+
+zfe_sithik_disease:
+  player "How do I get rid of the disease?"
+  set thzfe_makecuredisease 1
+  npc zogre_sithik_ogre "My research shows that two jungle based herbs can be used, one is found near river tributaries and looks like a vine, the other is found in caves and grows on the wall."
+  npc zogre_sithik_ogre "It's quite well camouflaged so it's unlikely that you'll find it."
+  player "We'll see about that!"
+  if var progress >= 10 -> zfe_sithik_gloat_menu
+  goto zfe_sithik_confess_menu
+
+zfe_sithik_leave:
+  player "Sorry, I have to go."
+  npc zogre_sithik_ogre "But...you can't just leave me here like this!"
+  end
+
+zfe_sithik_gloat:
+  npc zogre_sithik_man "Oh, so you're back then, come to gloat have you?"
+  player "Nope, I've just come to ask you a couple of questions."
+  goto zfe_sithik_gloat_menu
+
+zfe_sithik_gloat_menu:
+  menu
+    "How do I get rid of the undead ogres?" -> zfe_sithik_brutal
+    "How do I get rid of the disease?" -> zfe_sithik_disease
+    "Sorry, I have to go." -> zfe_grish_bye
+
+zfe_drawers:
+  if var progress >= 4 -> zfe_snoop_nothing
+  ifnot var thzfe_prismsearch >= 5 -> zfe_snoop_warn
+  if has papyrus & has charcoal & has zogre_portrait_book -> zfe_drawers_empty
+  ifnot has papyrus -> zfe_drawers_give_papyrus
+  goto zfe_drawers_check_charcoal
+
+zfe_drawers_give_papyrus:
+  ifnot slots >= 1 -> zfe_drawers_full
+  give papyrus 1
+  objbox papyrus "You find some papyrus."
+  goto zfe_drawers_check_charcoal
+
+zfe_drawers_check_charcoal:
+  ifnot has charcoal -> zfe_drawers_give_charcoal
+  goto zfe_drawers_check_book
+
+zfe_drawers_give_charcoal:
+  ifnot slots >= 1 -> zfe_drawers_full
+  give charcoal 1
+  objbox charcoal "You find some charcoal."
+  goto zfe_drawers_check_book
+
+zfe_drawers_check_book:
+  if has zogre_portrait_book -> end
+  ifnot slots >= 1 -> zfe_drawers_full
+  give zogre_portrait_book 1
+  objbox zogre_portrait_book "You find a book on portraiture."
+  end
+
+zfe_drawers_empty:
+  mes "You find nothing in the drawers."
+  end
+
+zfe_drawers_full:
+  mesbox "You see some items in the drawer, but you don't have enough free inventory space to take them."
+  end
+
+zfe_cupboard:
+  if var progress >= 4 -> zfe_snoop_nothing
+  ifnot var thzfe_prismsearch >= 5 -> zfe_snoop_warn
+  if has zogre_necrobook -> zfe_cupboard_empty
+  ifnot slots >= 1 -> zfe_drawers_full
+  give zogre_necrobook 1
+  objbox zogre_necrobook "You find a book on Necromancy."
+  end
+
+zfe_cupboard_empty:
+  mesbox "You search the cupboard but find nothing."
+  end
+
+zfe_wardrobe:
+  if var progress >= 4 -> zfe_snoop_nothing
+  ifnot var thzfe_prismsearch >= 5 -> zfe_snoop_warn
+  if has zogre_hambook -> zfe_wardrobe_empty
+  ifnot slots >= 1 -> zfe_drawers_full
+  give zogre_hambook 1
+  objbox zogre_hambook "You find a book on Philosophy written by the 'Human's Against Monsters' leader, Johanhus Albrect."
+  end
+
+zfe_wardrobe_empty:
+  mesbox "You search the wardrobe but find nothing."
+  end
+
+zfe_snoop_nothing:
+  mes "You search but find nothing of significance."
+  end
+
+zfe_snoop_warn:
+  npc zogre_sithik_man "Hey! What do you think you're doing?"
+  player "Erk! I'd better not start rifling through peoples things without permission."
+  end
+
+zfe_sketch:
+  if var progress >= 6 -> zfe_sketch_already
+  ifnot has charcoal -> zfe_sketch_no_charcoal
+  npc zogre_sithik_man "Oh lovely! You're making my portrait! Let me see it afterwards!"
+  mesbox "You begin sketching the irritable Sithik."
+  take papyrus 1
+  if chance crafting 64 256 -> zfe_sketch_good
+  give zogre_sithik_portrait_bad 1
+  objbox zogre_sithik_portrait_bad "You get a portrait of Sithik."
+  end
+
+zfe_sketch_good:
+  give zogre_sithik_portrait_good 1
+  objbox zogre_sithik_portrait_good "You get a portrait of Sithik."
+  end
+
+zfe_sketch_already:
+  mes "You have already created Sithik's portrait, you don't need another one."
+  end
+
+zfe_sketch_no_charcoal:
+  mesbox "You have no charcoal with which to sketch this subject."
+  end
+
+zfe_sithik_necro:
+  player "Aha! A necromantic book! What's this doing here then?"
+  objbox zogre_necrobook "You show the Necromantic book to Sithik."
+  npc zogre_sithik_man "Oh..I'm not quite sure actually...where did you find that then?"
+  player "I found it in this cupboard! What do you have to say for yourself?"
+  npc zogre_sithik_man "Oh yes, that's right...I remember now. It's for my research, there's nothing really dangerous about it, unless it falls into the wrong hands. I'm sure it's pretty safe with me."
+  player "Hmmm, likely story!"
+  end
+
+zfe_sithik_ham:
+  player "What's this then?"
+  objbox zogre_hambook "You show the HAM book to Sithik."
+  npc zogre_sithik_man "What do you mean? It's a book by the respected HAM leader Johanhus Ulsbrecht, that man speaks for a lot of people who are unhappy with the current state of affairs."
+  npc zogre_sithik_man "Can you honestly tell me that you've not had to fight for your life against the odd monster or two?"
+  player "Hmm, that may be true, but I don't universally hate all monsters, whereas I have a sneaking suspicion that you do...and ogres in particular!"
+  npc zogre_sithik_man "Hmm, that's an interesting theory, care to back it up with any facts?"
+  end
+
+zfe_sithik_pbook:
+  player "Oh, so explain this then?"
+  objbox zogre_portrait_book "You show the book on portraiture to Sithik."
+  npc zogre_sithik_man "It's my hobby...I'm interested in portraiture, but all art in general. It's fun, you should try it."
+  player "How do I do it..."
+  npc zogre_sithik_man "Well...you could start by reading the book!"
+  end
+
+zfe_sithik_bad:
+  player "Here you go, what do you think?"
+  objbox zogre_sithik_portrait_bad "You show the sketch..."
+  npc zogre_sithik_man "Hmmm, well it's an interesting interpretation, but not really classic realist representation is it? It's not my favourite, but I like the 'truth' of the work...well done."
+  end
+
+zfe_sithik_good:
+  player "Here you go, what do you think?"
+  objbox zogre_sithik_portrait_good "You show the portrait to Sithik."
+  npc zogre_sithik_man "Hmmm, well it's not the most flattering of portraits, but I like the 'honesty' of the work...well done."
+  end
+
+zfe_sithik_signed:
+  player "Hey, what do you think of this? I'm going to show it to Zavistic and you're going to be in trouble!"
+  objbox zogre_sithik_portrait_signed "You show the portrait to Sithik."
+  npc zogre_sithik_man "Hmmm, well, I've got quite a common looking face, I'm often mistaken for other wizards, you know, when I'm wearing my wizard's hat, robes and staff. There's a lot of us around here you know."
+  player "I don't think so! This is a signed picture of you, someone recognised you, you're in deep trouble!"
+  npc zogre_sithik_man "Ok, I'll pay you to keep this secret - how much do you want for the picture?"
+  player "You can't buy me Sithik!"
+  npc zogre_sithik_man "Ok, let's say two million...two million to keep quiet and give me the picture."
+  objbox coins "Sithik shows you a chest brimming over with coins..."
+  player "Oh...erm...well, that is a lot of money actually...er...."
+  npc zogre_sithik_man "Yes, and you deserve it, you're very clever! Now, take the money..."
+  menu "Be bribed by Sithik for 2 million?"
+    "No, I won't take the money, I'm going to bring you to justice!" -> zfe_sithik_bribe_no
+    "Ok, I'll shut up for two million!" -> zfe_sithik_bribe_yes
+
+zfe_sithik_bribe_no:
+  player "No, I won't take the money, I'm going to bring you to justice!"
+  npc zogre_sithik_man "Oh well, suit yourself! I wasn't going to give you the money anyway! No one will believe some crazy adventurer and an Inn keep."
+  end
+
+zfe_sithik_bribe_yes:
+  player "Ok, I'll shut up for two million!"
+  npc zogre_sithik_man "Ha! Ha! You believed me! I'm not going to give you all my money! No one will believe a crazy adventurer and a local Inn keep!"
+  player "You're a mean and cruel man Sithik, a mean and cruel man!"
+  end
+
+zfe_sithik_potion:
+  player "Here, try some of this potion, it'll make you feel better!"
+  npc zogre_sithik_man "Err, yuck....no way am I taking any potions or medication off you...I don't trust you!"
+  end
+
+zfe_sithik_tankard:
+  player "What about this then? Guess where I found this?"
+  objbox zogre_dragon_tankard "You show the tankard to Sithik."
+  npc zogre_sithik_man "You probably found it at the local brewhouse! It doesn't take a genius to figure that one out."
+  player "Aha! But I found this in an old ogre tomb! I suspect it's a clue which will lead me to the suspect."
+  npc zogre_sithik_man "Hmmm, well that eliminates all the local people who don't actually drink at the 'Dragon Inn'. When do you think you'll start questioning the remaining population of Yanille?"
+  end
+
+zfe_sithik_prism:
+  player "Hey, what's this then, can you explain it?!"
+  objbox zogre_black_prism "You show the black prism to Sithik."
+  npc zogre_sithik_man "Err..it looks sort of familiar, did you steal it from me? Come to think of it, you have the appearance of a common thief!"
+  player "I found it in a place called Jiggig where some undead ogres happen to be wandering around."
+  npc zogre_sithik_man "Oh, nothing to do with me then, never seen it in my life before!"
+  end
+
+zfe_sithik_page:
+  player "Have you ever seen anything like this before?"
+  objbox zogre_necromantic_page "You show the torn page to Sithik."
+  npc zogre_sithik_man "It's probably a piece of rubbish someone threw away...what does it say, I can't read it?"
+  player "You should be able to read it, it's been torn from a book on necromancy and you're meant to be a specialist in the subject."
+  npc zogre_sithik_man "Oh, no..., not really a specialist, just a hobby of mine really. Hardly know anything about it, but it does seem interesting..."
+  end
+
+zfe_read_necro:
+  objbox zogre_necrobook "This book uses very strange language and some incomprehensible symbols. It has a very dark feeling to it. As you're looking through the book, you notice that one of the pages has been torn and half of it is missing."
+  end
+
+zfe_read_pbook:
+  objbox zogre_portrait_book "All interested artisans should really consider taking up the hobby of portraiture. To do so, one uses a piece of papyrus on the intended subject to initiate a likeness drawing activity."
+  end
+
+zfe_read_ham:
+  mesbox "You read this book for a while, it seems to be some sort of political manifesto about how the king doesn't do enough to safeguard the citizens of the realm from the monsters that still thrive within the borders. It sends out a rallying cry to all people who would want to stop monsters, to join the HAM movement."
+  player "Hmmm, Sithik must really hate monsters then, I wonder if he hates ogres in particular?"
+  end
+
+zfe_match_page:
+  objbox zogre_necrobook "The torn page matches exactly the part where a torn out page is missing from the book. You feel sure that this page came from this book."
+  end
+
+zfe_tea_take:
+  if var thzfe_sithik_transformed == 1 -> zfe_tea_take_ogre
+  npc zogre_sithik_man "Hey! What do you think you're doing? Leave my tea alone!"
+  end
+
+zfe_tea_take_ogre:
+  npc zogre_sithik_ogre "Hey! What do you think you're doing? Leave my tea alone!"
+  end
+
+zfe_tea_potion:
+  ifnot var progress == 4 -> zfe_coffin_knife_no
+  set progress 6
+  swap zogre_ogre_trans_potion empty_dye_bottle
+  objbox zogre_ogre_trans_potion "You pour some of the potion into the cup. Zavistic said it may take some time to have an effect."
+  end
+
+zfe_sithik_ladder:
+  if var progress == 6 & var thzfe_sithik_transformed == 0 -> zfe_sithik_transform
+  traverse
+  end
+
+zfe_sithik_transform:
+  set thzfe_sithik_transformed 1
+  traverse
+  end
+
+# ---- Ogre Tomb Doors & Slash Bash ----
+
+zfe_cavedoor:
+  ifnot axis -> zfe_cavedoor_out
+  ifnot has zogre_tomb_artefact_key -> zfe_cavedoor_locked
+  mes "You use the Ogre Tomb Key to unlock the door."
+  pass
+  end
+
+zfe_cavedoor_out:
+  mes "You push the gates open."
+  pass
+  end
+
+zfe_cavedoor_locked:
+  mes "These gates are locked, you don't seem to be able to open them."
+  end
+
+zfe_stand:
+  mesbox "You search the plinth..."
+  if var progress >= 14 -> zfe_stand_nothing
+  if has zogre_artifacts -> zfe_stand_nothing
+  if var progress == 12 -> zfe_stand_reclaim
+  ifnot var progress == 10 -> zfe_stand_nothing
+  mes "Something stirs behind you!"
+  spawn zogre_slash_bash 2477 9444 0
+  end
+
+zfe_stand_reclaim:
+  give zogre_artifacts 1
+  objbox zogre_artifacts "An ogre artefact appears in front of you. You quickly put it into your backpack."
+  end
+
+zfe_stand_nothing:
+  mes "You find nothing in particular."
+  end
+
+zfe_slash_bash_kill:
+  if var progress == 10 -> zfe_slash_bash_done
+  end
+
+zfe_slash_bash_done:
+  set progress 12
+  end
+
+# ---- Jiggig Ogre Coffins ----
+
+zfe_ogre_coffin_open:
+  ifnot var progress >= 2 -> zfe_ogre_coffin_guard
+  ifnot has zogre_coffinkey -> zfe_ogre_coffin_need_key
+  ifnot slots >= 1 -> zfe_ogre_coffin_full
+  take zogre_coffinkey 1
+  mes "You unlock the coffin with the Ogre coffin key."
+  goto zfe_ogre_coffin_loot
+
+zfe_ogre_coffin_pick:
+  ifnot var progress >= 2 -> zfe_ogre_coffin_guard
+  ifnot stat thieving >= 20 -> zfe_ogre_coffin_lvl
+  ifnot slots >= 1 -> zfe_ogre_coffin_full
+  if has lockpick -> zfe_ogre_coffin_pick_tool
+  if chance thieving 0 127 -> zfe_ogre_coffin_pick_ok
+  goto zfe_ogre_coffin_pick_fail
+
+zfe_ogre_coffin_pick_tool:
+  if chance thieving 0 191 -> zfe_ogre_coffin_pick_ok
+  goto zfe_ogre_coffin_pick_fail
+
+zfe_ogre_coffin_pick_ok:
+  xp thieving 27
+  mes "You successfully pick the lock on the coffin."
+  goto zfe_ogre_coffin_loot
+
+zfe_ogre_coffin_pick_fail:
+  xp thieving 0.5
+  drain thieving 1
+  mes "You fail to pick the lock on the coffin."
+  end
+
+zfe_ogre_coffin_loot:
+  roll zfe_coffin_roll 128
+  if var zfe_coffin_roll <= 64 -> zfe_ogre_coffin_zogre
+  if var zfe_coffin_roll <= 78 -> zfe_ogre_coffin_fayrg
+  if var zfe_coffin_roll <= 88 -> zfe_ogre_coffin_raurg
+  if var zfe_coffin_roll <= 93 -> zfe_ogre_coffin_ourg
+  mes "You search the coffin, but find nothing."
+  end
+
+zfe_ogre_coffin_zogre:
+  give zogre_bones 1
+  mes "You find some Zogre bones inside the coffin."
+  end
+
+zfe_ogre_coffin_fayrg:
+  give zogre_ancestral_bones_fayg 1
+  mes "You find some Fayrg bones inside the coffin."
+  end
+
+zfe_ogre_coffin_raurg:
+  give zogre_ancestral_bones_raurg 1
+  mes "You find some Raurg bones inside the coffin."
+  end
+
+zfe_ogre_coffin_ourg:
+  give zogre_ancestral_bones_ourg 1
+  mes "You find some Ourg bones inside the coffin."
+  end
+
+zfe_ogre_coffin_guard:
+  npc zogre_ogre_coffin_guard "Hey! Yous stay away from da coffins! Go talk to Grish!"
+  end
+
+zfe_ogre_coffin_need_key:
+  mes "The coffin is locked. You need an Ogre coffin key or to pick the lock."
+  end
+
+zfe_ogre_coffin_lvl:
+  mes "You need a Thieving level of 20 to pick this lock."
+  end
+
+zfe_ogre_coffin_full:
+  mes "You don't have enough inventory space."
+  end

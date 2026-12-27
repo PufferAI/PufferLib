@@ -1,0 +1,337 @@
+# Elemental Workshop I. Messages: wiki Transcript:Elemental Workshop I (truth). Mechanics: lostcity-content quest_elemental_workshop
+# (quest_elemental_workshop.rs2, elemental_workshop_shield_book.rs2, elemental_earth.rs2). Progress is the cache's varbit (13718 on varp
+# 3403): 1 once the book is read and the quest started, 2 done. The workshop state is the cache's elemental_workshop_* varbits on varp 299,
+# which the valve, wheel, bellows and furnace multilocs read: book (read), key (slashed), gate1 the left water controls, gate2 the right
+# ones (turned only while the left are off), switch the water wheel, bellows repaired, fire the furnace lit, bellows_switch the air,
+# stairs, leather (the crate's leather taken); the needle's crate is a server var (lostcity's bit 15, which OSRS does not send). The
+# elemental rock (an npc that Mines) raises the agent's own earth elemental on the agent's tile, which drops the elemental ore (lostcity
+# npc_add(coord) and its ai_queue3). The troughs and the furnace have no ops, so world_loc_keep.tsv keeps them.
+# Not built: the book's interface pages (their text runs as messages), the key falling to the floor on a full inventory, the elemental's
+# "Grr... Ge'roff my rock!", other items on the wall, hatch and furnace, the tinderbox and Superheat refusals.
+# Rewards: wiki Elemental Workshop I, Rewards: 1 QP, 5,000 Crafting and 5,000 Smithing XP (cache row), the elemental shield.
+quest quest_elementalworkshop1
+world knife needle thread hammer coal bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe
+var ew_needle 1
+objset ew_pickaxes bronze_pickaxe iron_pickaxe steel_pickaxe black_pickaxe mithril_pickaxe adamant_pickaxe rune_pickaxe dragon_pickaxe
+objset ew_books elemental_workshop_shield_book elemental_workshop_shield_book_slashed
+
+on oploc elemental_workshop_bookcase "Search" -> ew_bookcase
+on opheld elemental_workshop_shield_book "Read" -> ew_read
+on opheld elemental_workshop_shield_book_slashed "Read" -> ew_read
+on useheld knife elemental_workshop_shield_book -> ew_slash
+on oploc elemental_workshop_oddwall_l "Open" -> ew_wall
+on oploc elemental_workshop_oddwall_r "Open" -> ew_wall
+on useloc elemental_workshop_key elemental_workshop_oddwall_l -> ew_wall_key
+on useloc elemental_workshop_key elemental_workshop_oddwall_r -> ew_wall_key
+on oploc elemental_workshop_spiralstairstop "Climb-down" -> ew_stairs
+on oploc elemental_workshop_box_1 "Search" -> ew_box_bowl
+on oploc elemental_workshop_box_2 "Search" -> ew_box_needle
+on oploc elemental_workshop_box_3 "Search" -> ew_box_empty
+on oploc elemental_workshop_box_4 "Search" -> ew_box_leather
+on oploc elemental_workshop_box_5 "Search" -> ew_box_empty
+on oploc elemental_workshop_box_6 "Search" -> ew_box_empty
+on oploc elemental_workshop_box_7 "Search" -> ew_box_empty
+on oploc elemental_workshop_box_8 "Search" -> ew_box_empty
+on oploc elemental_workshop_valve_1_red "Turn" at 2726 9908 0 -> ew_valve_right
+on oploc elemental_workshop_valve_1_green "Turn" at 2726 9908 0 -> ew_valve_right
+on oploc elemental_workshop_valve_1_red "Turn" at 2713 9908 0 -> ew_valve_left
+on oploc elemental_workshop_valve_1_green "Turn" at 2713 9908 0 -> ew_valve_left
+on oploc elemental_workshop_water_lever "Pull" -> ew_water_lever
+on oploc elemental_workshop_air_lever "Pull" -> ew_air_lever
+on oploc elemental_workshop_bellows_noanim "Fix" -> ew_bellows
+on useloc elemental_workshop_lava_bowl elemental_workshop_trough_1 -> ew_trough
+on useloc elemental_workshop_lava_bowl elemental_workshop_trough_2 -> ew_trough
+on useloc elemental_workshop_lava_bowl elemental_workshop_trough_3 -> ew_trough
+on useloc elemental_workshop_lava_bowl elemental_workshop_trough_4 -> ew_trough
+on useloc elemental_workshop_lava_bowl elemental_workshop_trough_5 -> ew_trough
+on useloc elemental_workshop_lava_bowl_full elemental_workshop_furnace_out -> ew_furnace_lava
+on useloc elemental_workshop_lava_bowl_full elemental_workshop_furnace_lit -> ew_furnace_lava
+on useloc elemental_workshop_ore elemental_workshop_furnace_out -> ew_furnace_cold
+on useloc elemental_workshop_ore elemental_workshop_furnace_lit -> ew_furnace_ore
+on opnpc elem1_qip_earth_elemental_rock_version_rock "Mine" -> ew_rock
+on kill elem1_qip_earth_elemental_rock_version -> ew_elemental_dead
+on oploc elemental_workshop_workbench "Smith" -> ew_workbench
+on useloc elemental_workshop_bar elemental_workshop_workbench -> ew_workbench
+
+ew_bookcase:
+  if carries ew_books -> ew_bookcase_nothing
+  ifnot slots >= 1 -> ew_bookcase_full
+  give elemental_workshop_shield_book 1
+  mesbox "You search the bookcase and find a battered book. You take it."
+  end
+
+ew_bookcase_full:
+  mesbox "You search the bookcase and find a battered book. However, you don't have enough room to take it."
+  end
+
+ew_bookcase_nothing:
+  mes "You search the bookcase but find nothing of interest."
+  end
+
+ew_read:
+  mes "The book has two parts: an introduction and an instruction section."
+  mes "You flip the book open to the introduction and start reading."
+  if var progress >= 1 -> ew_book_pages
+  if combat >= 15 -> ew_start
+  mesbox "Before starting this quest, be aware that your combat level is lower than the recommended level of 15."
+  goto ew_start
+
+ew_start:
+  menu "Start the Elemental Workshop I quest?"
+    "Yes." -> ew_start_yes
+    "No." -> end
+
+ew_start_yes:
+  set elemental_workshop_book 1
+  set progress 1
+  goto ew_book_pages
+
+ew_book_pages:
+  mes "Within the pages of this book you will find the secret to working the very elements themselves. Early in the fifth age, a new ore was discovered. This ore has a unique property of absorbing, transforming or focusing elemental energy."
+  mes "A workshop was erected close by to work this new material. The workshop was set up for artisans and inventors to be able to come and create devices made from the unique ore, found only in the village of the Seer's."
+  mes "After some time of successful industry the true power of this ore became apparent, as greater and more powerful weapons were created. Realising the threat this posed, the magi of the time closed down the workshop and bound it under lock and key, also trying to destroy all knowledge of manufacturing processes."
+  mes "Yet this book remains and you may still find a way to enter the workshop within this leather bound volume."
+  end
+
+ew_slash:
+  ifnot var elemental_workshop_book == 1 -> ew_slash_no
+  if has elemental_workshop_key -> ew_slash_no
+  mes "You make a small cut in the spine of the book."
+  mes "Inside you find a small, old, battered key."
+  swap elemental_workshop_shield_book elemental_workshop_shield_book_slashed
+  give elemental_workshop_key 1
+  set elemental_workshop_key 1
+  end
+
+ew_slash_no:
+  mes "You don't want to damage the book."
+  end
+
+ew_wall:
+  if side north -> ew_wall_pass
+  mes "You see a small hole in the wall but no way to open it."
+  end
+
+ew_wall_key:
+  goto ew_wall_pass
+
+ew_wall_pass:
+  pass
+  end
+
+ew_stairs:
+  traverse
+  if var elemental_workshop_stairs == 1 -> end
+  set elemental_workshop_stairs 1
+  player "Now to explore this area thoroughly, to find what forgotten secrets it contains."
+  end
+
+ew_box_bowl:
+  if has elemental_workshop_lava_bowl -> ew_box_empty
+  if has elemental_workshop_lava_bowl_full -> ew_box_empty
+  give elemental_workshop_lava_bowl 1
+  mes "You find a stone bowl."
+  end
+
+ew_box_needle:
+  if has needle -> ew_box_empty
+  if var ew_needle == 1 -> ew_box_empty
+  give needle 1
+  set ew_needle 1
+  mes "You find a needle."
+  end
+
+ew_box_leather:
+  if has leather -> ew_box_empty
+  if var elemental_workshop_leather == 1 -> ew_box_empty
+  give leather 1
+  set elemental_workshop_leather 1
+  mes "You find some leather."
+  end
+
+ew_box_empty:
+  mes "It's empty."
+  end
+
+ew_valve_right:
+  if var elemental_workshop_switch == 1 -> ew_valve_locked
+  mes "You turn the handle."
+  if var elemental_workshop_gate1 == 1 -> end
+  if var elemental_workshop_gate2 == 1 -> ew_valve_right_off
+  set elemental_workshop_gate2 1
+  end
+
+ew_valve_right_off:
+  set elemental_workshop_gate2 0
+  end
+
+ew_valve_left:
+  if var elemental_workshop_switch == 1 -> ew_valve_locked
+  mes "You turn the handle."
+  if var elemental_workshop_gate1 == 1 -> ew_valve_left_off
+  set elemental_workshop_gate1 1
+  end
+
+ew_valve_left_off:
+  set elemental_workshop_gate1 0
+  end
+
+ew_valve_locked:
+  mes "Now that the water wheel is running, the valve seems locked off."
+  end
+
+ew_water_lever:
+  mes "You pull the lever."
+  if var elemental_workshop_switch == 1 -> ew_wheel_stop
+  if var elemental_workshop_gate1 == 1 & var elemental_workshop_gate2 == 1 -> ew_wheel_start
+  set elemental_workshop_gate1 0
+  set elemental_workshop_gate2 0
+  mes "You hear the sound of the flow gates resetting."
+  end
+
+ew_wheel_start:
+  set elemental_workshop_switch 1
+  mes "You hear the sound of a water wheel starting up."
+  end
+
+ew_wheel_stop:
+  set elemental_workshop_switch 0
+  set elemental_workshop_bellows_switch 0
+  mes "You hear the sound of a water wheel coming to a standstill."
+  end
+
+ew_air_lever:
+  mes "You pull the lever."
+  if var elemental_workshop_bellows_switch == 1 -> ew_air_stop
+  ifnot var elemental_workshop_switch == 1 -> ew_air_still
+  ifnot var elemental_workshop_bellows == 1 -> ew_air_hole
+  set elemental_workshop_bellows_switch 1
+  mes "The bellows pump air down the pipe."
+  end
+
+ew_air_stop:
+  set elemental_workshop_bellows_switch 0
+  mes "The bellows stop pumping air."
+  end
+
+ew_air_still:
+  mes "Nothing happens; the lever resets itself."
+  end
+
+ew_air_hole:
+  mes "The bellows pump air out of the hole."
+  mes "Looks like they need fixing. You reset the lever."
+  end
+
+ew_bellows:
+  if var elemental_workshop_bellows == 1 -> ew_bellows_fixed
+  ifnot stat crafting >= 20 -> ew_bellows_level
+  ifnot has needle & has leather & has thread -> ew_bellows_kit
+  set elemental_workshop_bellows 1
+  take thread 1
+  take leather 1
+  mes "You stitch the leather over the hole in the bellows."
+  end
+
+ew_bellows_fixed:
+  mes "The bellows already look fixed to you."
+  end
+
+ew_bellows_level:
+  mes "You need a Crafting level of 20 to fix this."
+  end
+
+ew_bellows_kit:
+  mes "You need a piece of leather, some thread and a needle to fix this."
+  end
+
+ew_trough:
+  swap elemental_workshop_lava_bowl elemental_workshop_lava_bowl_full
+  mes "You fill the bowl with hot lava."
+  end
+
+ew_furnace_lava:
+  swap elemental_workshop_lava_bowl_full elemental_workshop_lava_bowl
+  mes "You empty the lava into the furnace."
+  delay 4
+  if var elemental_workshop_fire == 1 -> ew_furnace_hot
+  set elemental_workshop_fire 1
+  mes "The furnace bursts to life."
+  end
+
+ew_furnace_hot:
+  mes "The lava makes little difference to the furnace's searing heat."
+  end
+
+ew_furnace_cold:
+  mes "The furnace is cold and useless for anything."
+  end
+
+ew_furnace_ore:
+  ifnot var elemental_workshop_bellows_switch == 1 -> ew_furnace_cool
+  ifnot has coal 4 -> ew_furnace_coal
+  mes "You place the elemental ore and four heaps of coal into the furnace."
+  take elemental_workshop_ore 1
+  take coal 4
+  delay 3
+  xp smithing 8
+  give elemental_workshop_bar 1
+  mes "You retrieve a bar of elemental metal."
+  end
+
+ew_furnace_cool:
+  mes "The furnace needs to be hotter to be of any use."
+  end
+
+ew_furnace_coal:
+  mes "You need four heaps of coal to smelt elemental ore."
+  end
+
+ew_rock:
+  ifnot stat mining >= 20 -> ew_rock_level
+  ifnot carries ew_pickaxes -> ew_rock_pickaxe
+  spawn elem1_qip_earth_elemental_rock_version here
+  end
+
+ew_rock_level:
+  mes "You need a Mining level of at least 20 to mine elemental ore."
+  end
+
+ew_rock_pickaxe:
+  mesbox "You do not have a pickaxe which you have the Mining level to use."
+  end
+
+ew_elemental_dead:
+  drop elemental_workshop_ore 1
+  end
+
+ew_workbench:
+  ifnot has elemental_workshop_bar -> ew_bench_metal
+  ifnot has hammer -> ew_bench_hammer
+  ifnot stat smithing >= 20 -> ew_bench_level
+  ifnot has elemental_workshop_shield_book_slashed -> ew_bench_book
+  take elemental_workshop_bar 1
+  delay 3
+  give elemental_shield 1
+  xp smithing 20
+  mes "Following the instructions in the book, you make an elemental shield."
+  if var progress >= 2 -> end
+  set elemental_workshop_finished 1
+  complete
+  end
+
+ew_bench_metal:
+  mesbox "You don't have any suitable metals to use with this workbench."
+  end
+
+ew_bench_hammer:
+  mesbox "You need a hammer to work the metal with."
+  end
+
+ew_bench_level:
+  mesbox "You need a Smithing level of at least 20 to work elemental bars."
+  end
+
+ew_bench_book:
+  mesbox "This workbench is too complicated. You need instructions to follow."
+  end
