@@ -220,7 +220,7 @@ __global__ void cast_rew_term(
 struct AllocEntry {
     void** data_ptr;
     long* shape;
-    int elem_size;
+    long byte_offset;
 };
 
 struct Allocator {
@@ -231,15 +231,20 @@ struct Allocator {
     long total_bytes;
 };
 
+// Flat parameter and gradient views span the gaps between aligned tensors.
+static long alloc_prec_span(const Allocator* alloc) {
+    return alloc->total_bytes / sizeof(precision_t);
+}
+
 void _alloc_register(Allocator* alloc,
         void** data_ptr, long* shape, int elem_size) {
     alloc->regs = (AllocEntry*)realloc(alloc->regs,
         (alloc->num_regs + 1) * sizeof(AllocEntry));
-    alloc->regs[alloc->num_regs++] = {data_ptr, shape, elem_size};
+    long offset = (alloc->total_bytes + 15) & ~15;
+    alloc->regs[alloc->num_regs++] = {data_ptr, shape, offset};
     long n = numel(shape);
     alloc->total_elems += n;
-    alloc->total_bytes = (alloc->total_bytes + 15) & ~15;
-    alloc->total_bytes += n * elem_size;
+    alloc->total_bytes = offset + n * elem_size;
 }
 void alloc_register(Allocator* a, Prec* t) {
     _alloc_register(a, (void**)&t->data, t->shape, sizeof(precision_t));
@@ -258,11 +263,9 @@ void alloc_create(Allocator* alloc) {
     assert(cudaMalloc(&alloc->mem, alloc->total_bytes) == cudaSuccess
         && "alloc_create: cudaMalloc failed");
     cudaMemset(alloc->mem, 0, alloc->total_bytes);
-    long offset = 0;
     for (int i = 0; i < alloc->num_regs; i++) {
-        offset = (offset + 15) & ~15;
-        *alloc->regs[i].data_ptr = (char*)alloc->mem + offset;
-        offset += numel(alloc->regs[i].shape) * alloc->regs[i].elem_size;
+        AllocEntry& e = alloc->regs[i];
+        *e.data_ptr = (char*)alloc->mem + e.byte_offset;
     }
 }
 
@@ -2000,7 +2003,7 @@ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
         }
         pol->param = {
             .data = (precision_t*)pol->params_alloc.mem,
-            .shape = {pol->params_alloc.total_elems},
+            .shape = {alloc_prec_span(&pol->params_alloc)},
         };
     }
     if (hypers.async) {
@@ -2009,11 +2012,11 @@ PuffeRL* create_pufferl(Ini* ini, TrainContext* ctx) {
     alloc_create(grads);
     alloc_create(acts);
 
-    pufferl->grad = {.data = (precision_t*)grads->mem, .shape = {grads->total_elems}};
+    pufferl->grad = {.data = (precision_t*)grads->mem, .shape = {alloc_prec_span(grads)}};
     if (hypers.async) {
         pufferl->actor_param = {
             .data = (precision_t*)pufferl->weight_alloc.mem,
-            .shape = {pufferl->weight_alloc.total_elems},
+            .shape = {alloc_prec_span(&pufferl->weight_alloc)},
         };
     }
 
@@ -2223,7 +2226,7 @@ void puf_dashboard_print(Ini* ini, PuffeRL* p, Dict* log, int epoch) {
     double perf_total = rollout + train_time;
 
     char params[32], steps_s[32], sps_s[32], uptime[64], remaining[64], epoch_s[32];
-    dash_abbrev(params, sizeof(params), (double)numel(p->policies[0].master_weights.shape));
+    dash_abbrev(params, sizeof(params), (double)p->policies[0].params_alloc.total_elems);
     dash_abbrev(steps_s, sizeof(steps_s), steps);
     dash_abbrev(sps_s, sizeof(sps_s), sps);
     double up = dash_num(log, "uptime", wall_clock() - p->start_time);
@@ -2974,7 +2977,7 @@ EvalResult run_eval(Ini* ini, TrainContext* ctx, int mode, int verbose,
     if (!render) {
         long nparams = 0;
         if (p && p->policies) {
-            nparams = numel(p->policies[0].master_weights.shape);
+            nparams = p->policies[0].params_alloc.total_elems;
         }
         printf("CUDA_EVAL env=%s score=%.6f perf=%.6f games=%d params=%ld\n",
             puf_ini_get_str(ini, "base", "env_name"),
