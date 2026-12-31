@@ -1050,38 +1050,35 @@ void muon_init(Muon* m, Allocator* param_alloc, double momentum, Allocator* allo
     m->momentum = momentum;
     cudaMalloc((void**)&m->lr, sizeof(float));
     cudaMalloc((void**)&m->grad_norm, sizeof(float));
-    m->mb = {.shape = {param_alloc->total_elems}};
+    m->mb = {.shape = {alloc_prec_span(param_alloc)}};
     alloc_register(alloc, &m->mb);
     m->batches = (MuonBatch*)calloc(param_alloc->num_regs, sizeof(MuonBatch));
     m->num_batches = 0;
-    long offset = 0, max_gram = 1, max_x = 1;
+    long max_gram = 1, max_x = 1;
     int max_batch = 1;
     for (int i = 0; i < param_alloc->num_regs; i++) {
         AllocEntry& e = param_alloc->regs[i];
-        long ne = numel(e.shape);
         if (ndim(e.shape) < 2) {
-            offset += ne;
             continue;
         }
+        long offset = e.byte_offset / sizeof(precision_t);
+        long ne = numel(e.shape);
         long R = e.shape[0], C = ne / R, M = min(R, C);
-        // Group consecutive equal-shape 2D params for strided batched NS.
+        // Group contiguous equal-shape 2D params for strided batched NS.
         int batch = 1;
-        if ((ne*(long)sizeof(precision_t)) % 16 == 0) {
-            while (i + batch < param_alloc->num_regs) {
-                AllocEntry& nxt = param_alloc->regs[i + batch];
-                if (ndim(nxt.shape) < 2 || nxt.shape[0] != R
-                        || numel(nxt.shape) != ne) {
-                    break;
-                }
-                batch++;
+        while (i + batch < param_alloc->num_regs) {
+            AllocEntry& nxt = param_alloc->regs[i + batch];
+            if (ndim(nxt.shape) < 2 || nxt.shape[0] != R || numel(nxt.shape) != ne
+                    || nxt.byte_offset != e.byte_offset + batch*ne*(long)sizeof(precision_t)) {
+                break;
             }
+            batch++;
         }
         m->batches[m->num_batches++] = {
             .offset = offset, .R = R, .C = C, .batch = batch};
         max_gram = max(max_gram, (long)batch*M*M);
         max_x = max(max_x, (long)batch*ne);
         max_batch = max(max_batch, batch);
-        offset += (long)batch*ne;
         i += batch - 1;
     }
     cudaMalloc((void**)&m->ns_norm, max_batch*sizeof(float));
